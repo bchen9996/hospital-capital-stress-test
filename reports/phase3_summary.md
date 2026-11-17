@@ -1,23 +1,23 @@
 # Phase 3 stress test summary
 
-99 hospitals in scope; 74 have every input needed.
+99 hospitals in scope; 89 have every input needed.
 
 ## Headroom (extra annual payment the hospital could carry)
 
 | measure      |   hospitals with a value |   negative |   median ($M) |   25th pct ($M) |   75th pct ($M) |
 |:-------------|-------------------------:|-----------:|--------------:|----------------:|----------------:|
-| baseline     |                       74 |         24 |          4.08 |           -0.94 |           15.59 |
-| medicaid_cut |                       74 |         26 |          3.43 |           -1.1  |           14.5  |
-| volume_drop  |                       74 |         37 |         -0.2  |           -3.24 |            8.1  |
-| labor_shock  |                       74 |         29 |          2.38 |           -1.76 |           13.33 |
-| combined     |                       74 |         42 |         -1.23 |           -7.11 |            4.13 |
-| stressed     |                       74 |         42 |         -1.23 |           -7.11 |            4.13 |
+| baseline     |                       89 |         29 |          4.02 |           -0.98 |           16.47 |
+| medicaid_cut |                       89 |         32 |          3.26 |           -1.24 |           15.09 |
+| volume_drop  |                       89 |         45 |         -0.59 |           -4.3  |            8.44 |
+| labor_shock  |                       89 |         35 |          2.36 |           -1.89 |           14.68 |
+| combined     |                       89 |         51 |         -1.34 |           -7.53 |            4.27 |
+| stressed     |                       89 |         51 |         -1.34 |           -7.53 |            4.27 |
 
 ## Which case sets stressed headroom
 
 | lowest-headroom case   |   hospitals |
 |:-----------------------|------------:|
-| combined               |          74 |
+| combined               |          89 |
 
 ## Affordable principal at stressed headroom
 
@@ -25,9 +25,9 @@ Rates and terms are PLACEHOLDERS from config.yaml, not official program terms.
 
 | capital type                                        |   rate |   term (years) |   median principal, hospitals with positive stressed headroom ($M) |
 |:----------------------------------------------------|-------:|---------------:|-------------------------------------------------------------------:|
-| USDA Community Facilities loan                      |  0.04  |             35 |                                                               90.2 |
-| CDFI / New Markets Tax Credit loan                  |  0.05  |             20 |                                                               60.2 |
-| HUD Section 242 insured mortgage                    |  0.055 |             25 |                                                               64.8 |
-| Bank loan                                           |  0.07  |             10 |                                                               33.9 |
-| Tax-exempt municipal bonds                          |  0.045 |             30 |                                                               78.7 |
-| Sale-leaseback / REIT (rent treated as the payment) |  0.075 |             20 |                                                               49.3 |
+| USDA Community Facilities loan                      |  0.04  |             35 |                                                              109.3 |
+| CDFI / New Markets Tax Credit loan                  |  0.05  |             20 |                                                               73   |
+| HUD Section 242 insured mortgage                    |  0.055 |             25 |                                                               78.6 |
+| Bank loan                                           |  0.07  |             10 |                                                               41.1 |
+| Tax-exempt municipal bonds                          |  0.045 |             30 |                                                               95.4 |
+| Sale-leaseback / REIT (rent treated as the payment) |  0.075 |             20 |                                                               59.7 |

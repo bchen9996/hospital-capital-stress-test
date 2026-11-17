@@ -58,3 +58,21 @@ def test_fixed_asset_rollup_flags_only_the_broken_report() -> None:
                        "hcris_total_fixed_assets": [1000.0, 900.0]})
     out = quality.fixed_asset_rollup(df)
     assert out["ccn"].tolist() == ["2"] and out.loc[0, "gap"] == 100.0
+
+
+def test_read_home_office_from_alpha_file(tmp_path) -> None:
+    alpha = tmp_path / "alpha.csv"
+    alpha.write_text(
+        "1,S200001,14000,00100,Y\n"
+        "1,S200001,14000,00200,HB1804\n"
+        "1,S200001,14100,00100,  BJC HEALTH SYSTEM  \n"
+        "1,S200001,14100,00200,WPS\n"           # contractor name: not wanted
+        "1,A000000,14100,00100,NOT S-2\n"        # other worksheet: ignored
+        "2,S200001,14000,00100,N\n"
+        "3,S200001,14100,00100,OTHER REPORT\n",  # report not asked for
+        encoding="utf-8")
+    out = hcris.read_home_office(alpha, ["1", "2"]).set_index("hcris_rpt_rec_num")
+    assert out.loc["1"].tolist() == ["Y", "HB1804", "BJC HEALTH SYSTEM"]
+    assert out.loc["2", "related_org_or_home_office"] == "N"
+    assert pd.isna(out.loc["2", "home_office_name"])
+    assert "3" not in out.index

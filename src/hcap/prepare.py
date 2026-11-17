@@ -73,6 +73,16 @@ def assume_zero_interest(
     return interest.mask(~reported & no_debt, 0.0)
 
 
+def estimate_interest_from_debt(interest: pd.Series, long_term_debt: pd.Series, rate: float) -> pd.Series:
+    """Fill missing interest with long-term debt x rate, where long-term debt is positive.
+
+    ASSUMPTION: the hospital pays roughly `rate` on its balance-sheet debt, and that cost is
+    already inside its reported expenses (so EBIDA adds it back like any booked interest).
+    Missing stays missing where debt is zero, negative or unknown.
+    """
+    return interest.fillna((long_term_debt * rate).where(long_term_debt > 0))
+
+
 def long_term_debt(mortgage: pd.Series, notes: pd.Series, unsecured: pd.Series) -> pd.Series:
     """Mortgages + notes + unsecured loans. Missing if any component is negative.
 
@@ -94,10 +104,11 @@ def build_flags(df: pd.DataFrame) -> pd.Series:
         "partial year scaled to 12 months": df["annualized"],
         "values taken from newer HCRIS version": df["values_from_hcris"],
         "no balance sheet": df["total_assets"].isna(),
-        "interest assumed zero (none reported, no debt on balance sheet)":
-            no_interest & df["interest_expense"].notna(),
-        "interest not reported, debt present or unknown": no_interest & df["interest_expense"].isna(),
-        "interest negative, unusable": ~no_interest & df["interest_expense"].isna(),
+        "interest assumed zero (none reported, no debt on balance sheet)": df["interest_source"] == "assumed zero",
+        "interest not reported": no_interest & (df["interest_source"] != "assumed zero"),
+        "interest negative, unusable": ~no_interest & df["interest_booked"].isna(),
+        "interest estimated from long-term debt (placeholder rate)": df["interest_source"] == "estimated",
+        "interest missing (headroom cannot be calculated)": df["interest_expense"].isna(),
         "long-term debt unusable (negative component)":
             df["total_assets"].notna() & df["long_term_debt"].isna(),
         "short-term notes negative, unusable": df["notes_loans_short_term"] < 0,
@@ -109,18 +120,41 @@ def build_flags(df: pd.DataFrame) -> pd.Series:
     return labels.apply(lambda row: "; ".join(labels.columns[row.to_numpy(dtype=bool)]), axis=1)
 
 
+def interest_source(booked: pd.Series, after_zero: pd.Series, final: pd.Series) -> pd.Series:
+    """Where each hospital's interest figure came from: booked, assumed zero, estimated, or missing."""
+    source = pd.Series("missing", index=booked.index)
+    source[final.notna()] = "estimated"
+    source[after_zero.notna()] = "assumed zero"
+    source[booked.notna()] = "booked"
+    return source
+
+
 def compute_metrics(
-    df: pd.DataFrame, includes_other_income: bool, days_in_year: int, zero_interest_when_no_debt: bool
+    df: pd.DataFrame,
+    includes_other_income: bool,
+    days_in_year: int,
+    zero_interest_when_no_debt: bool,
+    estimated_interest_rate: float | None = None,
 ) -> pd.DataFrame:
-    """Add derived inputs, the Phase 2 metrics, and the flags column."""
+    """Add derived inputs, the Phase 2 metrics, and the flags column.
+
+    `estimated_interest_rate`: None leaves missing interest blank; a rate fills it from
+    long-term debt (see estimate_interest_from_debt).
+    """
     out = df.copy()
     out["interest_reported"] = out["interest_ws_a"].notna() | out["interest_a7_booked"].notna()
-    out["interest_expense"] = interest_expense(out["interest_ws_a"], out["interest_a7_booked"])
+    out["interest_booked"] = interest_expense(out["interest_ws_a"], out["interest_a7_booked"])
     out["long_term_debt"] = long_term_debt(out["mortgage_payable"], out["notes_payable"], out["unsecured_loans"])
     out["current_portion_ltd"] = current_portion_proxy(out["notes_loans_short_term"])
+    interest = out["interest_booked"]
     if zero_interest_when_no_debt:
-        out["interest_expense"] = assume_zero_interest(
-            out["interest_expense"], out["interest_reported"], out["long_term_debt"], out["current_portion_ltd"])
+        interest = assume_zero_interest(
+            interest, out["interest_reported"], out["long_term_debt"], out["current_portion_ltd"])
+    after_zero = interest
+    if estimated_interest_rate is not None:
+        interest = estimate_interest_from_debt(interest, out["long_term_debt"], estimated_interest_rate)
+    out["interest_expense"] = interest
+    out["interest_source"] = interest_source(out["interest_booked"], after_zero, interest)
     out["operating_revenue"] = out["net_patient_revenue"] + (out["other_income"] if includes_other_income else 0)
     out["total_expenses"] = out["operating_expense"] + out["other_expenses"]
 

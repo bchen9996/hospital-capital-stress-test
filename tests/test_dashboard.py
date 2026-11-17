@@ -85,3 +85,21 @@ def test_nearest_label_finds_the_clicked_dot() -> None:
     hospitals = pd.DataFrame({"label": ["A", "B", "C"], "latitude": [38.0, 39.0, None], "longitude": [-92.0, -94.0, None]})
     assert dash.nearest_label(hospitals, {"lat": 39.0001, "lng": -94.0001}) == "B"
     assert dash.nearest_label(hospitals, None) is None
+
+
+def test_ring_color_marks_only_confirmed_system_members() -> None:
+    assert dash.ring_color(True) == dash.SYSTEM_RING
+    for value in (False, None, float("nan")):
+        assert dash.ring_color(value) == dash.INDEPENDENT_RING
+
+
+@pytest.mark.skipif(not (ROOT / "data" / "hospitals.duckdb").exists(), reason="database not built")
+def test_system_hospital_shows_its_standalone_result() -> None:
+    from streamlit.testing.v1 import AppTest
+
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
+    pick = next(o for o in app.selectbox[0].options if o.startswith("Mercy Hospital Springfield"))
+    app.selectbox[0].set_value(pick).run()
+    assert not app.exception
+    assert any("System-level financing" in box.value for box in app.info)
+    assert any("If it stood alone" in md.value for md in app.markdown)

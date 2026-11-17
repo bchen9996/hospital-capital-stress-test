@@ -32,6 +32,23 @@ def test_interest_negative_is_unusable() -> None:
     assert prepare.interest_expense(s(None), s(-500)).isna().all()
 
 
+def test_estimate_interest_only_fills_missing_with_positive_debt() -> None:
+    interest = s(300, None, None, None, None)
+    debt = s(1000, 2000, 0, None, -50)
+    out = prepare.estimate_interest_from_debt(interest, debt, 0.05)
+    assert out.iloc[0] == 300           # booked interest is never replaced
+    assert out.iloc[1] == 100           # 2000 x 5%
+    assert out.iloc[2:].isna().all()    # zero, unknown or negative debt: nothing to estimate from
+
+
+def test_interest_source_records_which_rule_applied() -> None:
+    booked = s(10, None, None, None)
+    after_zero = s(10, 0, None, None)
+    final = s(10, 0, 5, None)
+    assert prepare.interest_source(booked, after_zero, final).tolist() == [
+        "booked", "assumed zero", "estimated", "missing"]
+
+
 def test_long_term_debt_sums_three_lines() -> None:
     assert prepare.long_term_debt(s(10), s(20), s(5)).tolist() == [35]
 

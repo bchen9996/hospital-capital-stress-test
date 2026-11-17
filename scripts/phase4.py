@@ -21,11 +21,17 @@ from hcap.config import load_config  # noqa: E402
 
 def summary(matches: pd.DataFrame) -> str:
     """Markdown summary: how many hospitals land on each rung, and location coverage."""
-    order = [*matcher.LADDER.values(), matcher.CANNOT_ASSESS_LABEL]
+    order = list(matcher.LABELS.values())
     primary = matches["primary_label"].value_counts().reindex(order, fill_value=0)
+    standalone = matches["standalone_label"].value_counts().reindex(order, fill_value=0)
+    members = matches["primary_match"] == matcher.SYSTEM_LEVEL
+    in_system = matches.loc[members, "standalone_label"].value_counts().reindex(order, fill_value=0)
     alternates = matches["alternates"].str.split(" | ", regex=False).explode()
     alt = alternates[alternates != ""].value_counts().reindex(order, fill_value=0)
-    table = pd.DataFrame({"primary match": primary, "listed as alternate": alt}).rename_axis("rung").reset_index()
+    table = pd.DataFrame({
+        "primary match": primary, "if it stood alone (all hospitals)": standalone,
+        "if it stood alone (system members only)": in_system, "listed as alternate": alt,
+    }).rename_axis("rung").reset_index()
     location = pd.DataFrame([
         {"fact": "address geocoded (coordinates and census tract known)", "hospitals": int(matches["geocoded"].sum())},
         {"fact": "in an NMTC low-income tract", "hospitals": int((matches["nmtc_eligible"] == True).sum())},  # noqa: E712
@@ -34,8 +40,9 @@ def summary(matches: pd.DataFrame) -> str:
         {"fact": "town population unknown", "hospitals": int((matches["town_source"] == "unknown").sum())},
     ])
     return "\n\n".join([
-        f"# Phase 4 capital match summary\n\n{len(matches)} hospitals. Thresholds are screening PLACEHOLDERS "
-        "from config.yaml, not official program requirements.",
+        f"# Phase 4 capital match summary\n\n{len(matches)} hospitals, {int(members.sum())} of them in a "
+        "multi-hospital system (primary match: system-level financing). Thresholds are screening "
+        "PLACEHOLDERS from config.yaml, not official program requirements.",
         "## Matches by rung\n\n" + table.to_markdown(index=False),
         "## Location data coverage\n\n" + location.to_markdown(index=False),
     ])

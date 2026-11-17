@@ -26,7 +26,10 @@ def add_hcris(hospitals: pd.DataFrame, url: str, year: int, raw_dir: Path) -> pd
     )
     checks = {**hcris.CHECKS, "gross_fixed_assets": hcris.GROSS_FIXED}
     out = out.merge(hcris.build_fields(cells, hcris.FIELDS), on="hcris_rpt_rec_num", how="left")
-    return out.merge(hcris.build_fields(cells, checks, prefix="hcris_"), on="hcris_rpt_rec_num", how="left")
+    out = out.merge(hcris.build_fields(cells, checks, prefix="hcris_"), on="hcris_rpt_rec_num", how="left")
+    home_office = hcris.read_home_office(
+        folder / f"HOSP10_{year}_alpha.csv", out["hcris_rpt_rec_num"].dropna().tolist())
+    return out.merge(home_office, on="hcris_rpt_rec_num", how="left")
 
 
 def section(title: str, frame: pd.DataFrame, note: str = "") -> str:

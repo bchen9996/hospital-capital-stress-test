@@ -13,6 +13,14 @@ DISCLAIMER = (
 # Diverging scale: red = negative headroom, blue = positive, grey = cannot assess.
 BAND_COLORS = ["#b3261e", "#eb9a93", "#7fb0ea", "#1c5cab"]
 NO_DATA_COLOR = "#8c8c88"
+# Dot outline: dark ring for hospitals in a multi-hospital system, white for independents.
+SYSTEM_RING = "#1f1f1f"
+INDEPENDENT_RING = "#ffffff"
+
+
+def ring_color(system_member: object) -> str:
+    """Outline colour for a map dot."""
+    return SYSTEM_RING if system_member is True or system_member == True else INDEPENDENT_RING  # noqa: E712
 
 SCENARIO_LABELS = {
     "baseline": "Baseline", "medicaid_cut": "Medicaid cut", "volume_drop": "Volume drop",
@@ -103,14 +111,16 @@ def principal_table(row: pd.Series, capital_types: dict[str, dict]) -> pd.DataFr
 
 
 TABLE_COLUMNS = {
-    "hospital_name": "Hospital", "town_name": "Town", "ccn_facility_type": "Type", "beds": "Beds",
+    "hospital_name": "Hospital", "town_name": "Town", "system_name": "System",
+    "ccn_facility_type": "Type", "beds": "Beds",
     "star_rating": "Stars", "operating_margin": "Operating margin", "days_cash_on_hand": "Days cash",
     "avg_age_of_plant": "Age of plant (yrs)", "debt_to_capitalization": "Debt / capitalization",
     "medicaid_share_days": "Medicaid share of days", "medicare_share_days": "Medicare share of days",
     "ebida": "EBIDA ($)", "existing_debt_service": "Existing debt service ($)",
     "headroom_baseline": "Baseline headroom ($)", "headroom_stressed": "Stressed headroom ($)",
     "headroom_stressed_margin": "Stressed headroom / revenue", "primary_label": "Primary match",
-    "alternates": "Alternates", "flags": "Data caveats", "ccn": "CCN",
+    "standalone_label": "If it stood alone", "alternates": "Other rungs it fits", "flags": "Data caveats",
+    "ccn": "CCN",
 }
 
 

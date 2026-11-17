@@ -157,6 +157,36 @@ def apply_newer_version(df: pd.DataFrame, fields: list[str]) -> pd.DataFrame:
     return out
 
 
+# Worksheet S-2 Part I, text cells. Line 140 asks "Are there any related organization or
+# home office costs?" (column 1, Y/N) and gives the home office chain number (column 2);
+# line 141 column 1 is the home office's name.
+HOME_OFFICE_CELLS: dict[str, tuple[str, str]] = {
+    "related_org_or_home_office": ("14000", "00100"),
+    "home_office_chain": ("14000", "00200"),
+    "home_office_name": ("14100", "00100"),
+}
+HOME_OFFICE_WORKSHEET = "S200001"
+
+
+def read_home_office(alpha_path: Path, rpt_nums: list[str]) -> pd.DataFrame:
+    """One row per report: the S-2 home office answer, chain number and home office name.
+
+    Blank text cells stay missing. Names are kept exactly as filed (spelling varies).
+    """
+    con = duckdb.connect()
+    con.register("wanted", pd.DataFrame({"rpt": rpt_nums}))
+    schema = "{'rpt':'VARCHAR','ws':'VARCHAR','line':'VARCHAR','col':'VARCHAR','txt':'VARCHAR'}"
+    cells = con.execute(
+        f"SELECT a.* FROM read_csv(?, header=false, columns={schema}) a JOIN wanted USING (rpt) WHERE a.ws = ?",
+        [str(alpha_path), HOME_OFFICE_WORKSHEET],
+    ).df()
+    out = pd.DataFrame({"hcris_rpt_rec_num": pd.Series(rpt_nums, dtype=str).unique()})
+    for name, (line, col) in HOME_OFFICE_CELLS.items():
+        found = cells[(cells["line"] == line) & (cells["col"] == col)].set_index("rpt")["txt"].str.strip()
+        out[name] = out["hcris_rpt_rec_num"].map(found)
+    return out
+
+
 def worksheets_needed() -> list[str]:
     """Distinct worksheet codes used by any spec."""
     return sorted({c.worksheet for c in [*FIELDS.values(), *CHECKS.values(), GROSS_FIXED]})

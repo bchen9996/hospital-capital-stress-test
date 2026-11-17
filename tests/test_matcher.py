@@ -102,6 +102,44 @@ def test_missing_headroom_cannot_be_assessed() -> None:
     assert "interest negative" in out["primary_reason"]
 
 
+SYSTEM_CFG = {**CFG, "system_members": {"primary_is_system_level": True}}
+
+
+def test_system_member_gets_system_level_primary_and_keeps_standalone_result() -> None:
+    out = matcher.match_hospital(hospital(system_member=True, system_name="Mercy"), SYSTEM_CFG)
+    assert out["primary"] == matcher.SYSTEM_LEVEL and "Part of Mercy" in out["primary_reason"]
+    assert out["standalone"] == "bonds"  # what the default strong hospital gets on its own figures
+    assert out["alternates"] == ["sale_leaseback", "hud_bank"]
+
+
+def test_system_track_can_be_switched_off() -> None:
+    cfg = {**CFG, "system_members": {"primary_is_system_level": False}}
+    out = matcher.match_hospital(hospital(system_member=True, system_name="Mercy"), cfg)
+    assert out["primary"] == out["standalone"] == "bonds"
+
+
+def test_independent_and_unknown_membership_use_their_own_figures() -> None:
+    for member in (False, None, float("nan")):
+        out = matcher.match_hospital(hospital(system_member=member), SYSTEM_CFG)
+        assert out["primary"] == "bonds"
+
+
+def test_system_member_without_headroom_is_still_system_level() -> None:
+    row = hospital(system_member=True, system_name="SSM Health", headroom_baseline=float("nan"))
+    out = matcher.match_hospital(row, SYSTEM_CFG)
+    assert out["primary"] == matcher.SYSTEM_LEVEL and out["standalone"] == matcher.CANNOT_ASSESS
+
+
+def test_run_writes_standalone_columns() -> None:
+    df = pd.DataFrame([hospital(ccn="1", system_member=True, system_name="Mercy"),
+                       hospital(ccn="2", system_member=False, system_name=None)])
+    matches, details = matcher.run(df, SYSTEM_CFG)
+    assert matches["primary_label"].tolist() == [matcher.SYSTEM_LEVEL_LABEL, "Tax-exempt municipal bonds"]
+    assert matches["standalone_label"].tolist() == ["Tax-exempt municipal bonds"] * 2
+    assert len(details) == 12  # six rungs each
+    assert (matches["sale_leaseback_warning"] != "").all()  # both fit sale-leaseback, so both warn
+
+
 def test_money_format() -> None:
     assert matcher.money(3_200_000) == "$3.2M" and matcher.money(-450_000) == "-$450K"
 

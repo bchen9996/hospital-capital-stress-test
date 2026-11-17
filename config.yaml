@@ -42,6 +42,38 @@ metrics:
   # ASSUMPTION: a hospital that reports no interest and shows no debt on its balance
   # sheet pays zero interest. Others with no reported interest stay blank.
   assume_zero_interest_when_no_debt: true
+  # ASSUMPTION: where interest is missing (not reported, or negative and unusable) but
+  # the balance sheet shows long-term debt, estimate interest = long-term debt x this rate.
+  # The estimate is flagged on every hospital it touches. Set to false to leave them blank.
+  estimate_missing_interest_from_debt: true
+  estimated_interest_rate: 0.05         # PLACEHOLDER: not a market quote
+
+# Health-system membership (Phase 2), from the home office named on Worksheet S-2.
+# Names are free text, so these keywords group spelling variants under one system.
+# Keywords match whole words in the home office name; the first match wins.
+systems:
+  # A home office no alias covers still counts as a system when at least this many
+  # in-state hospitals name it. One hospital naming its own holding company does not.
+  min_hospitals_in_state: 2
+  aliases:
+    BJC: BJC HealthCare
+    # Saint Luke's Health System combined with BJC in 2024; its other hospitals in this
+    # file already name BJC as their home office.
+    SAINT LUKES HEALTH SYSTEM: BJC HealthCare
+    SSM: SSM Health
+    MERCY: Mercy
+    SISTERS OF MERCY: Mercy
+    # Home office of Mercy Hospital Southeast and Mercy Hospital Stoddard.
+    SOUTHEAST HOSPITAL: Mercy
+    HCA: HCA Healthcare
+    HOSPITAL CORPORATION OF AMERICA: HCA Healthcare
+    COMMUNITY HEALTH SYSTEMS: Community Health Systems
+    COXHEALTH: CoxHealth
+    MOSAIC: Mosaic Health System
+    PRIME HEALTHCARE: Prime Healthcare
+    UNIVERSITY HEALTH: University Health
+    FREEMAN: Freeman Health System
+    CITIZENS MEMORIAL: Citizens Memorial Healthcare
 
 # Stress test (Phase 3). Every number here is an ASSUMPTION to tune, not a forecast.
 stress:
@@ -90,6 +122,11 @@ location:
 # a bond underwriter or a REIT. Verify each against the real program rules.
 # "Headroom margin" = headroom / net patient revenue.
 capital_ladder:
+  system_members:
+    # true: a hospital in a multi-hospital system gets "System-level financing" as its
+    # primary match, because the parent usually borrows for its hospitals. Its own
+    # ladder result is still shown, labelled "if it stood alone".
+    primary_is_system_level: true
   usda:
     max_town_population: 20000          # PLACEHOLDER
   hud_bank:

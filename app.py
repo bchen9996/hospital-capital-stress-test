@@ -60,19 +60,24 @@ def draw_map(hospitals: pd.DataFrame, cfg: dict) -> str | None:
     fmap = folium.Map(location=cfg["dashboard"]["map_center"], zoom_start=cfg["dashboard"]["map_zoom"],
                       tiles="OpenStreetMap")
     for _, row in hospitals[hospitals["latitude"].notna()].iterrows():
+        system = "" if pd.isna(row["system_name"]) else f"<br>System: {row['system_name']}"
         folium.CircleMarker(
-            location=[row["latitude"], row["longitude"]], radius=8, weight=2, color="#ffffff",
+            location=[row["latitude"], row["longitude"]], radius=8,
+            weight=3 if row["system_member"] else 2, color=dash.ring_color(row["system_member"]),
             fill=True, fill_color=dash.band_color(row["headroom_stressed_margin"], bands), fill_opacity=0.95,
             tooltip=row["label"],
             popup=folium.Popup(
-                f"<b>{row['label']}</b><br>Stressed headroom: {dash.fmt_money(row['headroom_stressed'])} a year"
+                f"<b>{row['label']}</b>{system}<br>Stressed headroom: {dash.fmt_money(row['headroom_stressed'])} a year"
                 f"<br>Primary match: {row['primary_label']}", max_width=320),
         ).add_to(fmap)
     chips = [*zip(dash.BAND_COLORS, dash.band_labels(bands)), (dash.NO_DATA_COLOR, "cannot assess")]
     legend = " &nbsp; ".join(
         f"<span style='display:inline-block;width:12px;height:12px;border-radius:50%;background:{c};"
         f"margin-right:4px;vertical-align:middle'></span>{text}" for c, text in chips)
-    st.markdown(f"<div style='font-size:0.85rem'>Stressed headroom as a share of patient revenue: &nbsp; {legend}</div>",
+    ring = (f"<span style='display:inline-block;width:10px;height:10px;border-radius:50%;"
+            f"border:3px solid {dash.SYSTEM_RING};margin-right:4px;vertical-align:middle'></span>")
+    st.markdown(f"<div style='font-size:0.85rem'>Stressed headroom as a share of patient revenue: &nbsp; {legend}"
+                f" &nbsp;&nbsp;|&nbsp;&nbsp; {ring}dark ring = part of a health system</div>",
                 unsafe_allow_html=True)
     out = st_folium(fmap, height=520, use_container_width=True, returned_objects=["last_object_clicked"], key="map")
     return dash.nearest_label(hospitals, (out or {}).get("last_object_clicked"))
@@ -83,8 +88,9 @@ def show_hospital(row: pd.Series, details: pd.DataFrame, cfg: dict) -> None:
     st.subheader(row["label"])
     stars = "no star rating" if pd.isna(row["star_rating"]) else f"{row['star_rating']:.0f} of 5 stars"
     population = "" if pd.isna(row["town_population"]) else f" (population {row['town_population']:,.0f})"
-    st.caption(f"{row['hospital_type'] or row['ccn_facility_type']} · {row['town_name']}{population} · {stars} · "
-               f"fiscal year ending {pd.Timestamp(row['fy_end']):%b %Y}")
+    system = "independent" if pd.isna(row["system_name"]) else f"part of {row['system_name']}"
+    st.caption(f"{row['hospital_type'] or row['ccn_facility_type']} · {row['town_name']}{population} · {system} · "
+               f"{stars} · fiscal year ending {pd.Timestamp(row['fy_end']):%b %Y}")
     if row["flags"]:
         st.caption(f"Data caveats: {row['flags']}")
 
@@ -101,6 +107,10 @@ def show_hospital(row: pd.Series, details: pd.DataFrame, cfg: dict) -> None:
     for start in (0, 4):
         for column, (name, value) in zip(st.columns(4), tiles[start:start + 4]):
             column.metric(name, value)
+    in_system = row["primary_match"] == matcher.SYSTEM_LEVEL
+    if in_system:
+        st.caption("These are this hospital's own books. Health systems often carry debt and interest at the "
+                   "parent, so its debt service may be understated and its headroom overstated.")
 
     left, right = st.columns(2)
     with left:
@@ -116,10 +126,15 @@ def show_hospital(row: pd.Series, details: pd.DataFrame, cfg: dict) -> None:
     with right:
         st.markdown("**Capital match**")
         st.info(f"**Primary: {row['primary_label']}**\n\n{row['primary_reason']}")
+        if in_system:
+            with st.container(border=True):
+                st.markdown(f"**If it stood alone: {row['standalone_label']}**  \n{row['standalone_reason']}")
         mine = details[details["ccn"] == row["ccn"]].set_index("rung")
-        for rung in [r for r in reversed(list(matcher.LADDER)) if r in mine.index and r != row["primary_match"]]:
+        shown = {row["primary_match"], row["standalone_match"]}
+        prefix = "Also fits on its own figures" if in_system else "Alternate"
+        for rung in [r for r in reversed(list(matcher.LADDER)) if r in mine.index and r not in shown]:
             if mine.loc[rung, "qualifies"] is True or mine.loc[rung, "qualifies"] == True:  # noqa: E712
-                st.success(f"**Alternate: {mine.loc[rung, 'label']}**\n\n{mine.loc[rung, 'reason']}")
+                st.success(f"**{prefix}: {mine.loc[rung, 'label']}**\n\n{mine.loc[rung, 'reason']}")
         if row["sale_leaseback_warning"]:
             st.warning(row["sale_leaseback_warning"])
         with st.expander("Why each rung of the ladder does or does not fit"):
@@ -151,8 +166,9 @@ def main() -> None:
 
     st.title(f"Hospital capital stress test: {cfg['location']['state_name']}")
     assessed = hospitals["headroom_stressed"].notna()
-    for column, (name, value) in zip(st.columns(4), [
+    for column, (name, value) in zip(st.columns(5), [
         ("Hospitals", len(hospitals)),
+        ("In a health system", int(hospitals["system_member"].fillna(False).astype(bool).sum())),
         ("Positive under stress", int((hospitals["headroom_stressed"] > 0).sum())),
         ("Negative under stress", int((hospitals["headroom_stressed"] <= 0).sum())),
         ("Cannot assess", int((~assessed).sum())),

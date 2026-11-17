@@ -21,6 +21,9 @@ LADDER: dict[str, str] = {
 }
 CANNOT_ASSESS = "cannot_assess"
 CANNOT_ASSESS_LABEL = "Cannot assess"
+SYSTEM_LEVEL = "system_level"
+SYSTEM_LEVEL_LABEL = "System-level financing"
+LABELS: dict[str, str] = {SYSTEM_LEVEL: SYSTEM_LEVEL_LABEL, **LADDER, CANNOT_ASSESS: CANNOT_ASSESS_LABEL}
 
 SALE_LEASEBACK_WARNING = (
     "WARNING: a sale-leaseback gives up ownership of the buildings in exchange for a long lease "
@@ -160,8 +163,8 @@ def all_verdicts(row: Row, cfg: dict) -> list[Verdict]:
     ]
 
 
-def match_hospital(row: Row, cfg: dict) -> dict[str, Any]:
-    """Primary match, alternates and reasons for one hospital.
+def standalone_match(row: Row, cfg: dict) -> dict[str, Any]:
+    """The ladder result from the hospital's own figures, as if it stood alone.
 
     Primary = the highest rung it qualifies for (sale-leaseback only if config allows).
     Alternates = every other rung it qualifies for, highest first.
@@ -188,18 +191,49 @@ def match_hospital(row: Row, cfg: dict) -> dict[str, Any]:
     }
 
 
+def system_reason(system: str) -> str:
+    """Why a system member's primary match is system-level financing."""
+    return (f"Part of {system}, which its cost report names as its home office. Health systems usually "
+            "borrow centrally for their hospitals (often through an obligated group), so the system's "
+            "finances, not this hospital's own figures, decide what capital it can get. Debt and interest "
+            "are often carried by the parent, so this hospital's own headroom is likely overstated. "
+            "The result 'if it stood alone' is shown for reference.")
+
+
+def is_system_member(row: Row) -> bool:
+    """True only for a hospital positively identified as a system member."""
+    member = row.get("system_member")
+    return bool(member) and not pd.isna(member)
+
+
+def match_hospital(row: Row, cfg: dict) -> dict[str, Any]:
+    """Primary match, alternates and reasons for one hospital.
+
+    Independents: the standalone ladder result. System members (when config says so):
+    primary is system-level financing; the standalone result is kept alongside.
+    """
+    alone = standalone_match(row, cfg)
+    result = {**alone, "standalone": alone["primary"], "standalone_reason": alone["primary_reason"]}
+    if is_system_member(row) and cfg["system_members"]["primary_is_system_level"]:
+        result["primary"] = SYSTEM_LEVEL
+        result["primary_reason"] = system_reason(row["system_name"])
+    return result
+
+
 def run(df: pd.DataFrame, cfg: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Match every hospital. Returns (one row per hospital, one row per hospital x rung)."""
     summaries, details = [], []
     for _, row in df.iterrows():
         result = match_hospital(row, cfg)
-        labels = {**LADDER, CANNOT_ASSESS: CANNOT_ASSESS_LABEL}
-        offered = [result["primary"], *result["alternates"]]
+        offered = [result["primary"], result["standalone"], *result["alternates"]]
         summaries.append({
             "ccn": row["ccn"],
             "primary_match": result["primary"],
-            "primary_label": labels[result["primary"]],
+            "primary_label": LABELS[result["primary"]],
             "primary_reason": result["primary_reason"],
+            "standalone_match": result["standalone"],
+            "standalone_label": LABELS[result["standalone"]],
+            "standalone_reason": result["standalone_reason"],
             "alternates": " | ".join(LADDER[a] for a in result["alternates"]),
             "sale_leaseback_warning": SALE_LEASEBACK_WARNING if "sale_leaseback" in offered else "",
         })
