@@ -7,11 +7,11 @@
 |                        |   hospitals with a value |             min |             25% |              50% |          75% |            max |
 |:-----------------------|-------------------------:|----------------:|----------------:|-----------------:|-------------:|---------------:|
 | operating_margin       |                     4373 |   -37.993       |    -0.134       |     -0.024       |  0.074       |    0.853       |
-| ebida                  |                     3866 |    -3.86625e+09 |     1.42443e+06 |      9.06649e+06 |  3.70496e+07 |    2.20268e+09 |
+| ebida                  |                     3866 |    -3.86625e+09 |     1.41727e+06 |      9.05781e+06 |  3.65484e+07 |    2.20268e+09 |
 | days_cash_on_hand      |                     4293 | -3801.83        |     0.072       |     13.625       | 72.055       | 3438.61        |
 | avg_age_of_plant       |                     4154 |   -47.352       |     7.589       |     12.571       | 18.804       |    9.3267e+06  |
 | debt_to_capitalization |                     3749 |     0           |     0           |      0.023       |  0.291       |   87.684       |
-| existing_debt_service  |                     3863 |     0           | 13367.5         | 846022           |  4.42118e+06 |    1.3166e+09  |
+| existing_debt_service  |                     3863 |     0           | 12446.5         | 821676           |  4.27035e+06 |    1.31071e+09 |
 | medicaid_share_days    |                     3947 |     0           |     0.019       |      0.045       |  0.092       |    0.999       |
 | medicare_share_days    |                     4372 |     0.001       |     0.206       |      0.282       |  0.406       |    1           |
 
@@ -23,6 +23,8 @@
 | estimated         |         870 |
 | assumed zero      |         835 |
 | missing           |         542 |
+
+Estimated interest = long-term debt x 4.29%, the median of booked interest / long-term debt across 1,495 hospitals.
 
 ## Health systems (home office on Worksheet S-2)
 
@@ -237,7 +239,7 @@ Expected where an alias merges regional home offices (for example Mercy). Elsewh
 |:----------------------------------------------------------------|------------:|
 | values taken from newer HCRIS version                           |        1529 |
 | interest not reported                                           |        1367 |
-| interest estimated from long-term debt (placeholder rate)       |         870 |
+| interest estimated from long-term debt (median reported rate)   |         870 |
 | interest assumed zero (none reported, no debt on balance sheet) |         835 |
 | negative net assets                                             |         542 |
 | interest missing (headroom cannot be calculated)                |         542 |

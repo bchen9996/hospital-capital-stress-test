@@ -68,7 +68,8 @@ def summary(matches: pd.DataFrame) -> str:
     return "\n\n".join([
         f"# Phase 4 capital match summary\n\n{len(matches)} hospitals in {matches['state'].nunique()} states "
         f"(incl. DC), {members} of them in a multi-hospital system (primary match: system-level financing). "
-        "Thresholds are screening PLACEHOLDERS from config.yaml, not official program requirements.",
+        "Each rung is a screen, not an eligibility decision. Thresholds come from config.yaml, where each is "
+        "labelled SOURCED, ONE-YEAR STAND-IN or PLACEHOLDER (see the README's 'Where the numbers come from').",
         "## Matches by rung\n\n" + rung_table(matches, order).to_markdown(index=False),
         "## Location data coverage\n\n" + location_coverage(matches).to_markdown(index=False),
         "## Location data coverage by state\n\n" + location_by_state(matches).to_markdown(index=False),

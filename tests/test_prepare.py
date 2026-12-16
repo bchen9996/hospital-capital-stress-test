@@ -74,3 +74,38 @@ def test_fill_blank_lines_only_when_statement_was_filed() -> None:
     out = prepare.fill_blank_lines(df)
     assert out.loc[0, "cash"] == 0 and pd.isna(out.loc[1, "cash"])
     assert pd.isna(out.loc[0, "other_expenses"]) and out.loc[1, "other_expenses"] == 0
+
+
+def _interest_frame(ws_a: list, a7: list, mortgage: list) -> pd.DataFrame:
+    """Raw cost report columns for the interest-rate median: interest on two worksheets, debt on three lines."""
+    n = len(ws_a)
+    return pd.DataFrame({
+        "interest_ws_a": ws_a, "interest_a7_booked": a7,
+        "mortgage_payable": mortgage, "notes_payable": [0.0] * n, "unsecured_loans": [0.0] * n,
+    }, dtype="float64")
+
+
+def test_median_reported_rate_uses_only_hospitals_reporting_both() -> None:
+    df = _interest_frame(
+        ws_a=[40, 60, 100, 0, 50, None],
+        a7=[None, None, None, None, None, None],
+        mortgage=[1000, 1000, 1000, 1000, 0, 1000],
+    )
+    rate, used = prepare.median_reported_rate(df)
+    # usable: 4%, 6%, 10% ; skipped: zero interest, zero debt, no interest
+    assert used == 3 and rate == pytest.approx(0.06)
+
+
+def test_median_reported_rate_needs_at_least_one_hospital() -> None:
+    with pytest.raises(ValueError):
+        prepare.median_reported_rate(_interest_frame([0.0], [None], [1000.0]))
+
+
+def test_resolve_interest_rate_from_data_or_a_number() -> None:
+    df = _interest_frame([40, 60], [None, None], [1000, 1000])
+    rate, note = prepare.resolve_interest_rate("median_reported", df)
+    assert rate == pytest.approx(0.05) and "2 hospitals" in note
+    rate, note = prepare.resolve_interest_rate(0.07, df)
+    assert rate == 0.07 and "config.yaml" in note
+    with pytest.raises(ValueError):
+        prepare.resolve_interest_rate("five percent", df)

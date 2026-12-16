@@ -92,6 +92,33 @@ def long_term_debt(mortgage: pd.Series, notes: pd.Series, unsecured: pd.Series) 
     return parts.sum(axis=1, skipna=False).where((parts >= 0).all(axis=1))
 
 
+def median_reported_rate(df: pd.DataFrame) -> tuple[float, int]:
+    """Median of booked interest / long-term debt, over hospitals that report both above zero.
+
+    Returns (rate, number of hospitals used). This is the rate used to estimate interest
+    for hospitals that report debt but no usable interest figure.
+    """
+    booked = interest_expense(df["interest_ws_a"], df["interest_a7_booked"])
+    debt = long_term_debt(df["mortgage_payable"], df["notes_payable"], df["unsecured_loans"])
+    usable = (booked > 0) & (debt > 0)
+    if not usable.any():
+        raise ValueError("No hospital reports both interest and long-term debt, so no median rate exists.")
+    return float((booked[usable] / debt[usable]).median()), int(usable.sum())
+
+
+def resolve_interest_rate(setting: float | str, df: pd.DataFrame) -> tuple[float, str]:
+    """Turn the config setting into a rate and a sentence saying where it came from.
+
+    "median_reported" computes the rate from `df`; a number is used as given.
+    """
+    if setting == "median_reported":
+        rate, used = median_reported_rate(df)
+        return rate, f"{rate:.2%}, the median of booked interest / long-term debt across {used:,} hospitals"
+    if isinstance(setting, (int, float)) and not isinstance(setting, bool):
+        return float(setting), f"{setting:.2%}, set in config.yaml"
+    raise ValueError(f"metrics.estimated_interest_rate must be 'median_reported' or a number, not {setting!r}")
+
+
 def current_portion_proxy(notes_loans_short_term: pd.Series) -> pd.Series:
     """Short-term notes and loans, standing in for current portion of long-term debt."""
     return notes_loans_short_term.where(notes_loans_short_term >= 0)
@@ -107,7 +134,7 @@ def build_flags(df: pd.DataFrame) -> pd.Series:
         "interest assumed zero (none reported, no debt on balance sheet)": df["interest_source"] == "assumed zero",
         "interest not reported": no_interest & (df["interest_source"] != "assumed zero"),
         "interest negative, unusable": ~no_interest & df["interest_booked"].isna(),
-        "interest estimated from long-term debt (placeholder rate)": df["interest_source"] == "estimated",
+        "interest estimated from long-term debt (median reported rate)": df["interest_source"] == "estimated",
         "interest missing (headroom cannot be calculated)": df["interest_expense"].isna(),
         "long-term debt unusable (negative component)":
             df["total_assets"].notna() & df["long_term_debt"].isna(),

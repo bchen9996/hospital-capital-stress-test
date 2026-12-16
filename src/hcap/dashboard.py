@@ -110,11 +110,13 @@ def scenario_table(row: pd.Series) -> pd.DataFrame:
 
 
 def principal_table(row: pd.Series, capital_types: dict[str, dict]) -> pd.DataFrame:
-    """Loan size each capital type's placeholder rate and term would support at stressed headroom."""
+    """Loan size each capital type's rate (including fees) and term would support at stressed headroom,
+    with where each rate and term comes from."""
     return pd.DataFrame({
         "Capital type": [t["label"] for t in capital_types.values()],
-        "Rate (placeholder)": [f"{t['annual_rate']:.2%}" for t in capital_types.values()],
-        "Term (placeholder)": [f"{t['term_years']} years" for t in capital_types.values()],
+        "Rate": [f"{stress.all_in_rate(t):.2%}" for t in capital_types.values()],
+        "Term": [f"{t['term_years']} years" for t in capital_types.values()],
+        "Basis": [stress.basis_text(t) for t in capital_types.values()],
         "Affordable principal": [fmt_money(row[f"principal_{k}"]) for k in capital_types],
     })
 

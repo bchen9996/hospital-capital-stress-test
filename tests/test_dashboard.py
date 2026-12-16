@@ -52,7 +52,7 @@ def test_disclaimer_wording_is_exact() -> None:
 def test_bigger_shock_never_raises_stressed_headroom() -> None:
     cfg = load_config()
     base = pd.DataFrame({
-        "ccn": ["1"], "hospital_name": ["test"], "flags": [""], "ebida": [100.0],
+        "ccn": ["1"], "hospital_name": ["test"], "flags": [""], "ebida": [100.0], "operating_margin": [0.04],
         "existing_debt_service": [30.0], "net_patient_revenue": [1000.0], "medicaid_net_revenue": [200.0],
         "medicaid_share_days": [0.2], "salaries": [400.0], "operating_expense": [960.0],
         "depreciation": [50.0], "interest_expense": [10.0], "total_fixed_assets": [500.0],
@@ -139,3 +139,14 @@ def test_system_hospital_shows_its_standalone_result() -> None:
     assert not app.exception
     assert any("System-level financing" in box.value for box in app.info)
     assert any("If it stood alone" in md.value for md in app.markdown)
+
+
+def test_principal_table_shows_rate_with_fees_and_basis() -> None:
+    types = load_config()["capital_types"]
+    row = pd.Series({f"principal_{k}": 1_000_000.0 for k in types})
+    table = dash.principal_table(row, types)
+    assert list(table.columns) == ["Capital type", "Rate", "Term", "Basis", "Affordable principal"]
+    hud = table[table["Capital type"] == types["hud_242"]["label"]].iloc[0]
+    expected = types["hud_242"]["annual_rate"] + types["hud_242"]["annual_fee"]
+    assert hud["Rate"] == f"{expected:.2%}"  # interest plus the insurance premium
+    assert hud["Basis"].startswith("rate placeholder, term sourced")

@@ -49,7 +49,11 @@ metrics:
   # the balance sheet shows long-term debt, estimate interest = long-term debt x this rate.
   # The estimate is flagged on every hospital it touches. Set to false to leave them blank.
   estimate_missing_interest_from_debt: true
-  estimated_interest_rate: 0.05         # PLACEHOLDER: not a market quote
+  # SOURCED (from the data): "median_reported" = the median of booked interest / long-term
+  # debt across every in-scope hospital in the file (territories included) that reports both
+  # above zero: 4.29% over 1,495 hospitals in the FY2024 file. Computed before the state filter,
+  # so a one-state run uses the same rate. A number here (e.g. 0.05) overrides it.
+  estimated_interest_rate: median_reported
 
 # Health-system membership (Phase 2), from the home office on Worksheet S-2: its CMS
 # chain number (line 140, column 2) and its name (line 141). Hospitals are grouped by
@@ -114,32 +118,109 @@ systems:
     - NORIDIAN
     - CGS ADMINISTRATORS
 
-# Stress test (Phase 3). Every number here is an ASSUMPTION to tune, not a forecast.
+# Stress test (Phase 3). Scenarios are "what if" tests, not forecasts. Each shock is sized
+# to a real recent episode, so the combined scenario is all three happening in one year.
 stress:
-  # Required cushion: EBIDA must be at least this multiple of total debt payments.
+  # SOURCED: required cushion. EBIDA must be at least this multiple of total debt payments.
+  # HUD Section 242's minimum debt service coverage, 24 CFR 242.16(a)(2)(ii) and (a)(4)(ii).
   target_dscr: 1.25
-  # Share of cash operating expenses that falls in step with patient volume.
+  # ASSUMPTION: share of cash operating expenses that falls in step with patient volume.
+  # No public source used. (A 1999 JAMA study, Roberts et al., put hospitals' short-run
+  # variable costs at about 16% of total; that would make the volume scenario much harsher.)
   variable_cost_share: 0.40
   # Each scenario lists the shocks it applies; a shock left out is zero.
   #   medicaid_cut:   fractional fall in Medicaid net revenue
   #   volume_drop:    fractional fall in net patient revenue
   #   labor_increase: fractional rise in salary expense
+  # ANCHORED SCENARIOS (as of 2026-12):
+  #   medicaid_cut 14%: CBO's estimate of the 2025 reconciliation law (Public Law 119-21),
+  #     $911B less federal Medicaid spending over 2025-2034, which KFF puts at 14% of federal
+  #     Medicaid spending in that period. It phases in, and it is the federal share only.
+  #   volume_drop 11%: U.S. hospital adjusted discharges fell 11.1% in Jan-Nov 2020 vs. 2019
+  #     (Kaufman Hall National Hospital Flash Report, December 2020). Revenue fell less
+  #     (gross operating revenue -3.8%) because the remaining patients were sicker.
+  #   labor_increase 6%: the largest 12-month rise in the last ten years in the BLS Employment
+  #     Cost Index for private hospital workers' wages and salaries (series CIU2026220000000I):
+  #     5.98% in the year to Q3 2022. The latest (Q3 2026) is 3.8%.
   scenarios:
-    medicaid_cut: {medicaid_cut: 0.10}
-    volume_drop: {volume_drop: 0.10}
-    labor_shock: {labor_increase: 0.05}
-    combined: {medicaid_cut: 0.10, volume_drop: 0.10, labor_increase: 0.05}
+    medicaid_cut: {medicaid_cut: 0.14}
+    volume_drop: {volume_drop: 0.11}
+    labor_shock: {labor_increase: 0.06}
+    combined: {medicaid_cut: 0.14, volume_drop: 0.11, labor_increase: 0.06}
 
-# Capital types. Rate and term turn an annual payment into a principal amount.
-# PLACEHOLDERS: illustrative values only, NOT official program terms or current
-# market rates. Verify each against the real program before relying on it.
+# Capital types. Rate and term turn an annual payment into a principal amount:
+# principal = payment x (1 - (1 + r)^-n) / r, where r = annual_rate + annual_fee.
+# rate_basis / term_basis say whether each number is SOURCED (with source and as_of) or a
+# PLACEHOLDER (no public figure exists). Market rates move: re-check them before relying on them.
 capital_types:
-  usda_community_facilities: {label: "USDA Community Facilities loan", annual_rate: 0.040, term_years: 35}
-  cdfi_nmtc: {label: "CDFI / New Markets Tax Credit loan", annual_rate: 0.050, term_years: 20}
-  hud_242: {label: "HUD Section 242 insured mortgage", annual_rate: 0.055, term_years: 25}
-  bank_loan: {label: "Bank loan", annual_rate: 0.070, term_years: 10}
-  tax_exempt_bonds: {label: "Tax-exempt municipal bonds", annual_rate: 0.045, term_years: 30}
-  sale_leaseback: {label: "Sale-leaseback / REIT (rent treated as the payment)", annual_rate: 0.075, term_years: 20}
+  usda_community_facilities:
+    label: "USDA Community Facilities loan"
+    annual_rate: 0.0475
+    term_years: 40
+    rate_basis: sourced
+    term_basis: sourced
+    source: >-
+      USDA Rural Development Community Facilities direct loan rates for Oct 1 - Dec 31, 2026:
+      market 4.750% (intermediate 4.625%, poverty 4.500%; the market tier is used as the cautious
+      choice). Term: up to 40 years, or less if the facility's useful life or state law is shorter.
+    as_of: "2026-10-01"
+  cdfi_nmtc:
+    label: "CDFI / New Markets Tax Credit loan"
+    annual_rate: 0.050
+    term_years: 20
+    rate_basis: placeholder
+    term_basis: placeholder
+    source: >-
+      No public rate or term. The CDFI Fund reports that almost all NMTC investments carry
+      below-market rates (about 98%) and interest-only periods (about 97%); the tax credit's
+      compliance period is 7 years. Real NMTC deals do not fit a level-payment loan.
+    as_of: ""
+  hud_242:
+    label: "HUD Section 242 insured mortgage"
+    annual_rate: 0.055
+    annual_fee: 0.0070
+    term_years: 25
+    rate_basis: placeholder
+    term_basis: sourced
+    source: >-
+      Interest rate: no public quote (set by the market for each loan). Annual mortgage insurance
+      premium 0.70% (70 basis points), FHA Office of Healthcare Programs premium table, Federal
+      Register notice 2025-11808 (June 26, 2025), unchanged since 2016. Term: up to 25 years
+      (HUD Section 242 program description).
+    as_of: "2025-06-26"
+  bank_loan:
+    label: "Bank loan"
+    annual_rate: 0.0725
+    term_years: 10
+    rate_basis: sourced
+    term_basis: placeholder
+    source: >-
+      Bank prime loan rate, 7.25% from Dec 10, 2026, after the Federal Reserve's Dec 9 increase
+      (Federal Reserve H.15 showed 7.00% through Dec 8). Real hospital loans are priced off prime
+      or SOFR plus a spread. Term: no public figure.
+    as_of: "2026-12-10"
+  tax_exempt_bonds:
+    label: "Tax-exempt municipal bonds"
+    annual_rate: 0.0544
+    term_years: 30
+    rate_basis: sourced
+    term_basis: sourced
+    source: >-
+      Bond Buyer Revenue Bond Index, 5.44% (25 revenue bonds with 30-year maturities, average
+      rating about A1/A+), via Piper Sandler's Weekly Healthcare Market Update, Nov 30, 2026.
+      BBB-rated hospitals pay more than this. Term matches the index's 30-year maturities.
+    as_of: "2026-11-30"
+  sale_leaseback:
+    label: "Sale-leaseback / REIT (rent treated as the payment)"
+    annual_rate: 0.0705
+    term_years: 20
+    rate_basis: sourced
+    term_basis: sourced
+    source: >-
+      Rent yield: average healthcare cap rate 7.05% in Q2 2026 (Northmarq, data from Revista;
+      mostly medical office, no hospital-specific figure is published, so hospital rents are
+      likely higher). Term: Medical Properties Trust's recent hospital leases run 15 and 20 years.
+    as_of: "2026-08-26"
 
 # Location data (Phase 4).
 location:
@@ -160,11 +241,10 @@ location:
   # CDFI Fund NMTC Low-Income Community eligibility by 2020 census tract (2016-2020 ACS).
   nmtc_tracts_url: "https://www.cdfifund.gov/system/files?file=2026-09/NMTC_LIC_Eligibility_Dataset_9_3_2026.xlsx"
 
-# Capital ladder rules (Phase 4).
-# PLACEHOLDERS: every number below is a screening threshold invented for this tool.
-# None is an official eligibility requirement of USDA, the CDFI Fund, HUD, a bank,
-# a bond underwriter or a REIT. Verify each against the real program rules.
-# "Headroom margin" = headroom / net patient revenue.
+# Capital ladder rules (Phase 4). These are SCREENS, not eligibility decisions: passing one
+# means the hospital looks like a candidate, nothing more. Each value is labelled SOURCED,
+# ONE-YEAR STAND-IN or PLACEHOLDER. Each section's `source` text is quoted in the reasons
+# the tool gives, so a citation only needs changing here.
 capital_ladder:
   system_members:
     # true: a hospital in a multi-hospital system gets "System-level financing" as its
@@ -172,17 +252,43 @@ capital_ladder:
     # ladder result is still shown, labelled "if it stood alone".
     primary_is_system_level: true
   usda:
-    max_town_population: 20000          # PLACEHOLDER
+    # SOURCED: Community Facilities programs serve places of 20,000 people or fewer.
+    max_town_population: 20000
+    source: "federal law for Community Facilities, 7 U.S.C. 1991(a)(13)(C)"
   hud_bank:
-    min_baseline_headroom_margin: 0.02  # PLACEHOLDER: what counts as "moderate"
+    # ONE-YEAR STAND-IN for HUD Section 242's three-year tests, 24 CFR 242.16(a)(2):
+    # aggregate operating margin over the 3 most recent audited years of at least 0%, and
+    # average debt service coverage of at least 1.25. This tool has one year of data, so it
+    # applies both to that year. HUD's coverage ratio is (net income + interest + depreciation
+    # + amortization) / (current portion of long-term debt + interest), which is how this tool
+    # computes EBIDA / debt service. Banks publish no standard, so HUD's floors stand in for both.
+    min_operating_margin: 0.0
+    min_debt_service_coverage: 1.25
+    source: "HUD Section 242, 24 CFR 242.16(a)(2), applied to one year; HUD uses three audited years"
   bonds:
-    min_stressed_headroom_margin: 0.03  # PLACEHOLDER: what counts as "solid"
-    min_net_patient_revenue: 75000000   # PLACEHOLDER: what counts as "enough scale"
+    # SOURCED: "solid" = even in the worst stress scenario, EBIDA covers existing debt service
+    # at least this many times. Fitch's median EBITDA debt service coverage for BBB-rated
+    # (lowest investment grade) not-for-profit hospitals and systems was 2.0x on FY2022 data
+    # and 4.0x on FY2021 data ("2023 Median Ratios: Not-for-Profit Hospitals and Healthcare
+    # Systems", July 25, 2023; public copy posted by the Vermont Legislature). 3.0x is the average
+    # of the two, so neither the trough year nor the relief-fund year sets the bar alone.
+    min_stressed_debt_service_coverage: 3.0
+    # PLACEHOLDER: "enough scale". No public minimum size for issuing bonds exists. Fitch's BBB
+    # median revenue ($791M) is the middle of rated systems, not a floor, and small hospitals do
+    # issue bonds (often unrated or with credit support).
+    min_net_patient_revenue: 75000000
+    source: "Fitch's BBB median coverage, average of FY2021 and FY2022"
   sale_leaseback:
-    # Hypothetical rent = this yield x net book value of fixed assets.
-    rent_yield_on_fixed_assets: 0.075   # PLACEHOLDER
-    # Combined-scenario EBIDA / (existing debt service + hypothetical rent) must be at least this.
-    min_combined_rent_coverage: 2.0     # PLACEHOLDER: the "high threshold"
+    # SOURCED: hypothetical rent = this yield x net book value of fixed assets. Same figure as
+    # capital_types.sale_leaseback.annual_rate (Northmarq/Revista healthcare cap rate, Q2 2026).
+    rent_yield_on_fixed_assets: 0.0705
+    # SOURCED: combined-scenario EBIDA / (existing debt service + hypothetical rent) must be at
+    # least this. Medical Properties Trust's general acute care hospital tenants covered their
+    # rent 2.8x (EBITDARM / rent, 12 months to Q1 2026; MPT 2Q 2026 supplemental, p. 13). That is
+    # the typical coverage of current REIT hospital tenants, not an underwriting minimum, and this
+    # tool's test is stricter (stressed cash flow, and existing debt service counts too).
+    min_combined_rent_coverage: 2.8
+    source: "rent coverage of Medical Properties Trust's general acute care hospital tenants, 12 months to Q1 2026"
     # false: sale-leaseback is only ever listed as an alternate, never the primary match.
     can_be_primary: false
 

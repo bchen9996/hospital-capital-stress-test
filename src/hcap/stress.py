@@ -70,6 +70,18 @@ def affordable_principal(annual_payment: pd.Series, annual_rate: float, term_yea
     return annual_payment.clip(lower=0) * annuity_factor(annual_rate, term_years)
 
 
+def all_in_rate(terms: dict) -> float:
+    """Interest rate plus any annual fee charged on the balance (e.g. HUD's mortgage insurance)."""
+    return terms["annual_rate"] + terms.get("annual_fee", 0.0)
+
+
+def basis_text(terms: dict) -> str:
+    """Short label for where a capital type's rate and term come from, e.g.
+    'rate sourced, term placeholder (as of 2026-12-10)'."""
+    text = f"rate {terms['rate_basis']}, term {terms['term_basis']}"
+    return f"{text} (as of {terms['as_of']})" if terms.get("as_of") else text
+
+
 def run(
     df: pd.DataFrame,
     scenarios: dict[str, Scenario],
@@ -80,7 +92,9 @@ def run(
     """Add baseline and scenario headroom, stressed headroom, and principal per capital type.
 
     `df` is the Phase 2 metrics table. Stressed headroom is the lowest of the baseline
-    and every scenario; it is missing if any of them could not be computed.
+    and every scenario; it is missing if any of them could not be computed. Stressed EBIDA
+    is the lowest EBIDA on the same basis (debt service is the same in every scenario, so
+    it comes from the same scenario as stressed headroom).
     """
     out = df.copy()
     out["medicaid_revenue_est"] = medicaid_revenue(
@@ -88,7 +102,7 @@ def run(
     cash_opex = out["operating_expense"] - out["depreciation"] - out["interest_expense"]
 
     out["headroom_baseline"] = headroom(out["ebida"], out["existing_debt_service"], target_dscr)
-    columns = ["headroom_baseline"]
+    columns, ebida_columns = ["headroom_baseline"], ["ebida"]
     for name, scenario in scenarios.items():
         ebida_s = stressed_ebida(
             out["ebida"], out["net_patient_revenue"], out["medicaid_revenue_est"],
@@ -96,11 +110,13 @@ def run(
         out[f"ebida_{name}"] = ebida_s
         out[f"headroom_{name}"] = headroom(ebida_s, out["existing_debt_service"], target_dscr)
         columns.append(f"headroom_{name}")
+        ebida_columns.append(f"ebida_{name}")
 
     out["headroom_stressed"] = out[columns].min(axis=1, skipna=False)
+    out["ebida_stressed"] = out[ebida_columns].min(axis=1, skipna=False)
     complete = out.loc[out["headroom_stressed"].notna(), columns]
     out["binding_scenario"] = complete.idxmin(axis=1).str.removeprefix("headroom_")
     for key, terms in capital_types.items():
         out[f"principal_{key}"] = affordable_principal(
-            out["headroom_stressed"], terms["annual_rate"], terms["term_years"])
+            out["headroom_stressed"], all_in_rate(terms), terms["term_years"])
     return out

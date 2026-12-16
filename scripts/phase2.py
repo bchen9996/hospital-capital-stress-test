@@ -49,8 +49,11 @@ def state_counts(result: pd.DataFrame) -> pd.DataFrame:
     return members.join(sources.add_prefix("interest ")).fillna(0).astype(int).reset_index()
 
 
-def summary(result: pd.DataFrame, review: pd.DataFrame) -> str:
-    """Markdown summary: coverage and spread of each metric, systems, states, and flag counts."""
+def summary(result: pd.DataFrame, review: pd.DataFrame, interest_note: str) -> str:
+    """Markdown summary: coverage and spread of each metric, systems, states, and flag counts.
+
+    `interest_note` says which rate estimated missing interest, and where it came from.
+    """
     stats = result[METRICS].describe(percentiles=[0.25, 0.5, 0.75]).T
     stats = stats[["count", "min", "25%", "50%", "75%", "max"]].rename(columns={"count": "hospitals with a value"})
     flags = result["flags"].str.split("; ").explode()
@@ -64,7 +67,8 @@ def summary(result: pd.DataFrame, review: pd.DataFrame) -> str:
         f"# Phase 2 metrics summary\n\n{len(result)} hospitals in scope in {result['state'].nunique()} "
         f"states (incl. DC); {members} are in a multi-hospital system.",
         "## Coverage and spread\n\n" + stats.round(3).to_markdown(),
-        "## Where interest expense came from\n\n" + sources.to_markdown(index=False),
+        "## Where interest expense came from\n\n" + sources.to_markdown(index=False)
+        + f"\n\nEstimated interest = long-term debt x {interest_note}.",
         "## Health systems (home office on Worksheet S-2)\n\n"
         "Membership is counted over every in-scope hospital nationwide. Independents include hospitals "
         "whose home office is only their own holding company. "
@@ -93,17 +97,22 @@ def main() -> None:
     # Counted nationwide first, so the state filter below cannot hide a system's other hospitals.
     selected = systems.assign_systems(selected, sys_cfg["chain_aliases"], sys_cfg["name_aliases"],
                                       sys_cfg["ignore_names"], sys_cfg["min_hospitals"])
+    # Also nationwide, so a one-state run estimates interest with the same rate.
+    rate, interest_note = None, "no rate (estimation is turned off)"
+    if m["estimate_missing_interest_from_debt"]:
+        rate, interest_note = prepare.resolve_interest_rate(m["estimated_interest_rate"], selected)
     selected = selected[selected["state"].isin(states.resolve_states(cfg["states"]))].reset_index(drop=True)
     result = prepare.compute_metrics(
         selected, m["operating_revenue_includes_other_income"], m["days_in_year"],
-        m["assume_zero_interest_when_no_debt"],
-        m["estimated_interest_rate"] if m["estimate_missing_interest_from_debt"] else None,
+        m["assume_zero_interest_when_no_debt"], rate,
     )[OUTPUT]
 
     ingest.write_duckdb(ROOT / data["db_path"], {"metrics": result})
     report_dir = ROOT / data["report_dir"]
     result.to_csv(report_dir / "phase2_metrics.csv", index=False)
-    (report_dir / "phase2_summary.md").write_text(summary(result, systems.review_table(result)), encoding="utf-8")
+    (report_dir / "phase2_summary.md").write_text(
+        summary(result, systems.review_table(result), interest_note), encoding="utf-8")
+    print(f"Estimated interest uses {interest_note}.")
     print(f"{len(hospitals)} reports -> {len(result)} hospitals in scope. Wrote table 'metrics', "
           "reports/phase2_metrics.csv and reports/phase2_summary.md")
 

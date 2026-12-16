@@ -39,7 +39,7 @@ the Windows certificate store. Do not turn certificate checking off.
 
 | Path | What it is |
 |---|---|
-| `config.yaml` | Every data source, threshold, rate and scenario assumption |
+| `config.yaml` | Every data source, threshold, rate and scenario, each labelled with where it comes from |
 | `src/hcap/columns.py` | CMS column names as verified in the downloaded files, mapped to short names |
 | `src/hcap/ingest.py` | Download, join, write DuckDB (every state) |
 | `src/hcap/states.py` | The 50 states and DC: postal code, FIPS code, name |
@@ -145,7 +145,10 @@ which would understate both shares, Medicaid especially. Not yet confirmed.
 - **Zero interest:** a hospital that reports no interest and shows no debt on its balance
   sheet is assumed to pay none (`assume_zero_interest_when_no_debt`).
 - **Estimated interest:** where interest is still missing but long-term debt is positive,
-  interest = long-term debt × 5% (`estimated_interest_rate`, a **placeholder**). The estimate is
+  interest = long-term debt × the median rate hospitals actually report (`estimated_interest_rate:
+  median_reported`). That is booked interest ÷ long-term debt, over every in-scope hospital in the
+  file that reports both above zero: 4.29% across 1,495 hospitals. It is worked out before the
+  state filter, so a one-state run uses the same rate. The estimate is
   treated like booked interest: it is assumed to sit inside the hospital's reported expenses, so
   EBIDA adds it back and debt service includes it. Turn off with `estimate_missing_interest_from_debt`.
   This covers 870 hospitals; 542 still have no usable interest figure.
@@ -195,28 +198,39 @@ Known limits:
 **Missouri, as a check:** the national method gives the same 59 system members among Missouri's
 99 hospitals as the earlier Missouri-only method (Mercy 15, BJC 14, SSM 7, HCA 5, CoxHealth 4,
 Mosaic 3, Community Health Systems 3, two each for Citizens Memorial, Freeman, Prime and
-University Health), and every financial figure is unchanged.
+University Health). At the time of that change every Missouri financial figure also matched.
 
 **Why it matters:** system hospitals' debt and interest often sit at the parent. Of the 2,234
 system hospitals with a headroom figure, 634 show zero debt service of their own.
 
 ## Stress test (Phase 3)
 
-Formulas are in `src/hcap/stress.py`. Every parameter is under `stress:` in `config.yaml`
-and is an assumption to tune, not a forecast.
+Formulas are in `src/hcap/stress.py`. Every parameter is under `stress:` in `config.yaml`.
+The scenarios are "what if" tests, not forecasts.
 
 **Headroom** = (EBIDA / target DSCR) − existing debt service.
 The extra annual debt or rent payment the hospital could take on and still keep EBIDA at
-1.25 times its total payments. Negative means it is already below that cushion.
+1.25 times its total payments. Negative means it is already below that cushion. The 1.25 is
+HUD Section 242's minimum debt service coverage.
 
-**Scenarios.** Each one recomputes EBIDA, then headroom. Debt service does not change.
+**Scenarios.** Each one recomputes EBIDA, then headroom. Debt service does not change. Each
+shock is sized to a real recent episode, so the combined scenario is all three in one year.
 
-| Scenario | What happens | Default |
-|---|---|---|
-| Medicaid cut | Medicaid net revenue falls; no expense falls with it | 10% |
-| Volume drop | Net patient revenue falls; only the variable share of cash operating expenses falls with it | 10% drop, 40% variable |
-| Labor shock | Salary expense rises | 5% |
-| Combined | All three, compounding | as above |
+| Scenario | What happens | Size | Sized to |
+|---|---|---|---|
+| Medicaid cut | Medicaid net revenue falls; no expense falls with it | 14% | CBO's estimate of the 2025 reconciliation law: federal Medicaid spending 14% lower over 2025–2034 |
+| Volume drop | Net patient revenue falls; only the variable share of cash operating expenses falls with it | 11% drop, 40% variable | U.S. hospital adjusted discharges, down 11.1% in January–November 2020 against 2019 |
+| Labor shock | Salary expense rises | 6% | Hospital wages and salaries, largest 12-month rise of the last ten years (5.98%, year to Q3 2022) |
+| Combined | All three, compounding | as above | |
+
+- The Medicaid figure is the federal share only and phases in over several years, so applying all
+  of it in one year is severe.
+- In 2020, hospital revenue fell less than volume (gross operating revenue −3.8% over the same
+  months), because the patients who still came were sicker. Applying the volume drop to revenue
+  in full is therefore harsh.
+- The 40% variable cost share is still an **assumption** with no public source behind it. One
+  academic estimate (Roberts et al., JAMA 1999) put hospitals' short-run variable costs at about
+  16% of the total; using that would make the volume scenario much harsher.
 
 - Medicaid revenue is the figure reported on Worksheet S-10 where it is positive and no larger
   than net patient revenue; otherwise Medicaid's share of inpatient days times net patient revenue.
@@ -227,24 +241,40 @@ The extra annual debt or rent payment the hospital could take on and still keep 
 **Stressed headroom** is the lowest of the baseline and the four scenarios.
 
 **Affordable principal** converts stressed headroom to a loan amount for each capital type with
-the level-payment annuity formula, principal = payment × (1 − (1 + r)^−n) / r. The rates and
-terms under `capital_types:` are **placeholders**, not official program terms or market quotes.
+the level-payment annuity formula, principal = payment × (1 − (1 + r)^−n) / r, where r is the
+interest rate plus any annual fee (HUD's 0.70% mortgage insurance premium). Each rate and term
+under `capital_types:` is labelled sourced (with its date) or placeholder; see
+[Where the numbers come from](#where-the-numbers-come-from).
 
 ## Capital ladder (Phase 4)
 
 Rules are in `src/hcap/matcher.py`, one small function per rung. No machine learning.
-**Every threshold under `capital_ladder:` in `config.yaml` is a placeholder invented for
-screening. None is an official eligibility rule of any program, lender or investor.**
+**Each rung is a screen, not an eligibility decision.** Passing one means the hospital looks
+like a candidate; the program, lender or investor makes the real decision on far more
+information. Thresholds come from `capital_ladder:` in `config.yaml`, and each is labelled
+there (see [Where the numbers come from](#where-the-numbers-come-from)). Every reason the tool
+gives quotes the source of the threshold it used.
 
 | Rung | Screening rule used here |
 |---|---|
 | System-level financing (not a rung) | The hospital is a system member. Its parent usually borrows for it, so the system's credit decides. Applied before the ladder; switch: `capital_ladder.system_members.primary_is_system_level`. |
 | 1. Grants / affiliation / Rural Emergency Hospital conversion | Baseline headroom is negative. Also the fallback when headroom is positive but no other rung fits. |
-| 2. USDA Community Facilities loan | Baseline headroom is not negative, and the town has 20,000 people or fewer |
+| 2. USDA Community Facilities loan | Baseline headroom is not negative, and the town has 20,000 people or fewer (the limit in federal law) |
 | 3. CDFI / New Markets Tax Credits | Baseline headroom is not negative, and the census tract is on the CDFI Fund's NMTC low-income list |
-| 4. HUD Section 242 / bank loan | Baseline headroom is at least 2% of patient revenue and stressed headroom stays above zero |
-| 5. Tax-exempt municipal bonds | Stressed headroom is at least 3% of patient revenue and net patient revenue is at least $75M |
-| 6. Sale-leaseback / REIT capital | Combined-scenario EBIDA covers existing debt service plus an estimated rent at least 2.0 times. Always shown with a warning; never the primary match. |
+| 4. HUD Section 242 / bank loan | Operating margin of at least 0% and debt service coverage of at least 1.25x (HUD's floors, applied to one year), and stressed headroom stays above zero |
+| 5. Tax-exempt municipal bonds | Even in the worst stress scenario, EBIDA covers existing debt service at least 3.0 times (Fitch's BBB median), and net patient revenue is at least $75M (placeholder) |
+| 6. Sale-leaseback / REIT capital | Combined-scenario EBIDA covers existing debt service plus an estimated rent at least 2.8 times (the coverage of a hospital REIT's current tenants). Always shown with a warning; never the primary match. |
+
+- **HUD Section 242** looks at three audited years: an operating margin of at least 0% for the
+  three years combined, and debt service coverage averaging at least 1.25. This tool has one
+  year, so it applies both floors to that year. HUD counts some non-patient income (cafeteria,
+  parking) as operating revenue; this tool does not (`operating_revenue_includes_other_income`),
+  so its operating margin can be slightly lower than HUD's. Banks publish no standard, so HUD's
+  floors stand in for both.
+- **Debt service coverage** is EBIDA ÷ (interest + current portion of long-term debt), the same
+  shape as HUD's definition. With no debt payments at all, coverage counts as met when cash flow
+  is positive. This means a debt-free hospital with only slightly positive stressed cash flow
+  passes the bond coverage test (11 do, with stressed cash flow under 1% of revenue).
 
 - **If it stood alone** (`standalone_match`) is the highest rung a hospital qualifies for on its
   own figures. For an independent hospital it is also the **primary match**. For a system member
@@ -255,8 +285,9 @@ screening. None is an official eligibility rule of any program, lender or invest
 - **Cannot assess:** hospitals with no baseline or no stressed headroom figure get no
   standalone match: 676 of 4,444 hospitals. 504 of them are system members, whose primary
   match is still system-level, which leaves 172 independent hospitals with no match at all.
-- **Estimated rent** for rung 6 = 7.5% of the net book value of fixed assets. This is a
-  construction of this tool, not how a real lease would be priced.
+- **Estimated rent** for rung 6 = 7.05% (an average healthcare property yield) × the net book
+  value of fixed assets. Book value is a stand-in for what a buyer would pay; a real lease would
+  be priced on an appraisal.
 
 ### Location data
 
@@ -292,6 +323,46 @@ screening. None is an official eligibility rule of any program, lender or invest
 - The CMS rural/urban flag in the cost report is not used. It marks Barnes-Jewish Hospital in
   St. Louis as rural, so it is not trusted here.
 
+## Where the numbers come from
+
+Every threshold, rate and scenario size lives in `config.yaml` with a label:
+
+- **Sourced:** taken from a law, a regulation, a published rate or a published report, with a date.
+- **One-year stand-in:** a real rule that needs more years of data than this tool has.
+- **Anchored scenario:** a stress size taken from a real recent episode. It is still a "what if".
+- **Placeholder:** no public figure exists, so the number is this tool's choice.
+- **Assumption:** a modelling choice, not a published figure.
+
+Market rates move. The dated ones below were checked in December 2026; check them again before
+relying on them.
+
+| Setting | Value | Source | As of | Label |
+|---|---|---|---|---|
+| USDA town population limit | 20,000 | [7 U.S.C. 1991(a)(13)(C)](https://www.law.cornell.edu/uscode/text/7/1991); [7 CFR 3570.53](https://www.law.cornell.edu/cfr/text/7/3570.53) | law | sourced |
+| USDA Community Facilities rate, term | 4.75%, 40 years | [USDA Rural Development](https://www.rd.usda.gov/programs-services/community-facilities/community-facilities-direct-loan-grant-program): market tier (intermediate 4.625%, poverty 4.50%); up to 40 years or the facility's useful life | Oct–Dec 2026 | sourced |
+| HUD / bank floors | operating margin ≥ 0%, coverage ≥ 1.25x | [24 CFR 242.16(a)(2)](https://www.law.cornell.edu/cfr/text/24/242.16), three audited years | regulation | one-year stand-in |
+| Target coverage for headroom | 1.25x | [24 CFR 242.16(a)(2)(ii) and (a)(4)(ii)](https://www.law.cornell.edu/cfr/text/24/242.16) | regulation | sourced |
+| HUD Section 242 term, premium | 25 years; 0.70% a year | [HUD Section 242](https://hud.gov/federal_housing_administration/healthcare_facilities/section_242/About_242); premium table in [Federal Register 2025-11808](https://www.govinfo.gov/content/pkg/FR-2025-06-26/html/2025-11808.htm) | Jun 2025 | sourced |
+| HUD Section 242 interest rate | 5.5% | none: set by the market for each loan | | placeholder |
+| Bank loan rate | 7.25% | Bank prime rate after the Federal Reserve's December 9, 2026 increase ([H.15 / FRED](https://fred.stlouisfed.org/series/DPRIME) showed 7.00% through December 8) | Dec 10, 2026 | sourced |
+| Bank loan term | 10 years | none | | placeholder |
+| Bond rate, term | 5.44%, 30 years | Bond Buyer Revenue Bond Index (30-year revenue bonds rated about A1/A+), in [Piper Sandler's Weekly Healthcare Market Update](https://www.pipersandler.com/sites/default/files/document/whu113026.pdf). BBB hospitals pay more. | Nov 30, 2026 | sourced |
+| Bond coverage bar | 3.0x | Fitch BBB median EBITDA debt service coverage: 2.0x (FY2022) and 4.0x (FY2021), averaged. "2023 Median Ratios: Not-for-Profit Hospitals and Healthcare Systems", July 2023, [public copy posted by the Vermont Legislature](https://legislature.vermont.gov/Documents/2026/Workgroups/Senate%20Health%20and%20Welfare/Bills/H.482/Witness%20Documents/H.482~Nancy%20Kane~2023%20Median%20Ratios-%20Not-for-Profit%20Hospitals%20and%20Healthcare%20Systems~5-6-2025.pdf) | FY2021–22 data | sourced |
+| Bond scale floor | $75M net patient revenue | none: no public minimum size exists. Fitch's BBB median revenue ($791M) is a midpoint of rated systems, not a floor. | | placeholder |
+| NMTC rate, term | 5.0%, 20 years | none. The [CDFI Fund](https://www.cdfifund.gov/documents/data-releases) reports almost all NMTC investments carry below-market rates and interest-only periods; the credit's compliance period is 7 years. | | placeholder |
+| Sale-leaseback rent yield | 7.05% | Average healthcare cap rate, Q2 2026 ([Northmarq](https://www.northmarq.com/insights/research/healthcare-vital-signs-investors-buying-income), Revista data; mostly medical office). No hospital figure is published, so hospital rents are likely higher. | Aug 2026 | sourced |
+| Sale-leaseback lease term | 20 years | Medical Properties Trust's recent hospital leases (15 and 20 years) | 2026 | sourced |
+| Sale-leaseback coverage bar | 2.8x | General acute care tenants' rent coverage (EBITDARM ÷ rent, 12 months to Q1 2026), [Medical Properties Trust 2Q 2026 supplemental](https://s206.q4cdn.com/146646187/files/doc_financials/2026/q2/2Q-2026-Supplemental-FINAL.pdf), p. 13. That is typical coverage of current tenants, not an underwriting minimum. | Q1 2026 | sourced |
+| Estimated interest rate | 4.29% | Median of booked interest ÷ long-term debt in the cost reports themselves (1,495 hospitals) | FY2024 file | sourced (data) |
+| Medicaid cut | 14% | CBO via [KFF](https://www.kff.org/medicaid/allocating-cbos-estimates-of-federal-medicaid-spending-reductions-across-the-states-enacted-reconciliation-package/): $911B, 14% of federal Medicaid spending, 2025–2034 | 2025 law | anchored scenario |
+| Volume drop | 11% | [Kaufman Hall National Hospital Flash Report, December 2020](https://www.kaufmanhall.com/sites/default/files/documents/2020-12/Dec.%202020%20National%20Hospital%20Flash%20Report_KaufmanHall.pdf): adjusted discharges −11.1%, January–November 2020 | 2020 | anchored scenario |
+| Labor shock | 6% | [BLS Employment Cost Index](https://data.bls.gov/timeseries/CIU2026220000000I), private hospital wages and salaries: largest 12-month rise of the last ten years, 5.98% (year to Q3 2022) | 2016–2026 | anchored scenario |
+| Variable cost share | 40% | none | | assumption |
+
+What a change in any of these does: edit `config.yaml` and rerun phases 2–4 (or move the
+sliders on the dashboard, for the stress settings). The tests in `tests/test_config.py` check that
+every capital type carries a label, a source and, if sourced, a date.
+
 ## Dashboard (Phase 5)
 
 ```bash
@@ -322,7 +393,7 @@ streamlit run app.py
   the parent borrows. Their debt service reads as zero and their headroom is overstated. They
   are identified and routed to system-level financing, but the system's own debt is not
   measured: that needs the system's audited financial statements, which are not CMS data.
-- 870 hospitals' interest is an estimate (long-term debt × a placeholder rate).
+- 870 hospitals' interest is an estimate (long-term debt × the 4.29% median reported rate).
 - 676 of the 4,444 hospitals get no stressed headroom:
   - 617 have no baseline headroom. 542 of them have no usable interest figure and no
     long-term debt to estimate it from. The other 75 have no balance sheet, unusable debt

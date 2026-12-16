@@ -2,7 +2,9 @@
 
 Each rung has one function that looks at a hospital and returns a Verdict: does it
 qualify (yes / no / unknown), and a plain-English reason. Thresholds come from
-config.yaml and are screening PLACEHOLDERS, not official program requirements.
+config.yaml, where each is labelled SOURCED, ONE-YEAR STAND-IN or PLACEHOLDER. Each
+config section's `source` text is quoted in the reasons. Passing a rung is a screen,
+not an eligibility decision by any program or lender.
 """
 
 from dataclasses import dataclass
@@ -53,9 +55,16 @@ def money(value: float) -> str:
     return f"{sign}${value / 1e6:.1f}M" if value >= 1e6 else f"{sign}${value / 1e3:.0f}K"
 
 
-def margin(headroom: float, revenue: float) -> float:
-    """Headroom as a share of net patient revenue (0 if revenue is not positive)."""
-    return headroom / revenue if revenue and revenue > 0 else 0.0
+def debt_service_coverage(ebida: float, debt_service: float) -> float:
+    """EBIDA / existing debt service, as HUD defines it. Infinite when there is no debt service."""
+    if debt_service <= 0:
+        return float("inf") if ebida > 0 else float("-inf")
+    return ebida / debt_service
+
+
+def times(value: float) -> str:
+    """A coverage ratio as text: 2.4x, or 'no debt payments' when infinite."""
+    return "no debt payments" if value == float("inf") else f"{value:.2f}x"
 
 
 def grants_affiliation(row: Row) -> Verdict:
@@ -80,8 +89,9 @@ def usda(row: Row, cfg: dict) -> Verdict:
     if pop <= limit:
         return Verdict("usda", True,
                        f"Baseline headroom is positive ({money(base)} a year) and it is in {where}, "
-                       f"within this tool's {limit:,} screening limit for a rural town.")
-    return Verdict("usda", False, f"It is in {where}, above this tool's {limit:,} screening limit for a rural town.")
+                       f"within the {limit:,}-person limit ({cfg['source']}). USDA's own eligibility map is "
+                       "the real test.")
+    return Verdict("usda", False, f"It is in {where}, above the {limit:,}-person limit ({cfg['source']}).")
 
 
 def cdfi_nmtc(row: Row) -> Verdict:
@@ -99,37 +109,45 @@ def cdfi_nmtc(row: Row) -> Verdict:
 
 
 def hud_bank(row: Row, cfg: dict) -> Verdict:
-    """Rung 4: moderate baseline headroom that stays positive under stress."""
-    base, stressed = row["headroom_baseline"], row["headroom_stressed"]
-    base_margin, floor = margin(base, row["net_patient_revenue"]), cfg["min_baseline_headroom_margin"]
-    if base_margin < floor:
+    """Rung 4: meets HUD Section 242's operating margin and coverage floors (on one year)
+    and headroom stays positive under stress."""
+    op_margin, stressed = row["operating_margin"], row["headroom_stressed"]
+    coverage = debt_service_coverage(row["ebida"], row["existing_debt_service"])
+    margin_floor, coverage_floor = cfg["min_operating_margin"], cfg["min_debt_service_coverage"]
+    if pd.isna(op_margin):
+        return Verdict("hud_bank", None, "Operating margin could not be calculated.")
+    floors = f"{margin_floor:.0%} operating margin and {coverage_floor:.2f}x coverage ({cfg['source']})"
+    if op_margin < margin_floor:
+        return Verdict("hud_bank", False, f"Operating margin is {op_margin:.1%}, under the floors of {floors}.")
+    if coverage < coverage_floor:
         return Verdict("hud_bank", False,
-                       f"Baseline headroom is {base_margin:.1%} of patient revenue, under this tool's "
-                       f"{floor:.0%} screening floor for 'moderate'.")
+                       f"Cash flow covers debt payments {times(coverage)}, under the floors of {floors}.")
     if stressed <= 0:
         return Verdict("hud_bank", False,
-                       f"Headroom falls to {money(stressed)} a year in the {row['binding_scenario']} scenario; "
-                       "it does not stay positive under stress.")
+                       f"It meets the floors of {floors}, but headroom falls to {money(stressed)} a year in the "
+                       f"{row['binding_scenario']} scenario, so it does not stay positive under stress.")
     return Verdict("hud_bank", True,
-                   f"Baseline headroom is {base_margin:.1%} of patient revenue and stays positive under stress "
+                   f"Operating margin is {op_margin:.1%} and cash flow covers debt payments {times(coverage)}, "
+                   f"meeting the floors of {floors}. Headroom stays positive under stress "
                    f"({money(stressed)} a year in the worst scenario).")
 
 
 def bonds(row: Row, cfg: dict) -> Verdict:
-    """Rung 5: solid stressed headroom plus enough scale."""
-    stressed, revenue = row["headroom_stressed"], row["net_patient_revenue"]
-    stressed_margin = margin(stressed, revenue)
-    floor, scale = cfg["min_stressed_headroom_margin"], cfg["min_net_patient_revenue"]
-    if stressed_margin < floor:
-        return Verdict("bonds", False,
-                       f"Stressed headroom is {stressed_margin:.1%} of patient revenue, under this tool's "
-                       f"{floor:.0%} screening floor for 'solid'.")
+    """Rung 5: solid coverage even under the worst stress scenario, plus enough scale."""
+    stressed_ebida, debt_service, revenue = row["ebida_stressed"], row["existing_debt_service"], row["net_patient_revenue"]
+    coverage = debt_service_coverage(stressed_ebida, debt_service)
+    floor, scale = cfg["min_stressed_debt_service_coverage"], cfg["min_net_patient_revenue"]
+    bar = f"the {floor:.1f}x bar ({cfg['source']})"
+    if coverage < floor:
+        shown = "cash flow is negative" if coverage == float("-inf") else f"cash flow covers debt payments {times(coverage)}"
+        return Verdict("bonds", False, f"In the worst stress scenario {shown}, under {bar}.")
     if revenue < scale:
         return Verdict("bonds", False,
-                       f"Net patient revenue is {money(revenue)}, under this tool's {money(scale)} screening floor for scale.")
+                       f"Net patient revenue is {money(revenue)}, under this tool's {money(scale)} placeholder for scale "
+                       "(no public minimum size for issuing bonds exists).")
     return Verdict("bonds", True,
-                   f"Stressed headroom is {stressed_margin:.1%} of patient revenue ({money(stressed)} a year) "
-                   f"and net patient revenue is {money(revenue)}.")
+                   f"Even in the worst stress scenario cash flow covers debt payments {times(coverage)}, "
+                   f"at or above {bar}, and net patient revenue is {money(revenue)}.")
 
 
 def rent_coverage(row: Row, rent_yield: float) -> float | None:
@@ -150,9 +168,10 @@ def sale_leaseback(row: Row, cfg: dict) -> Verdict:
         return Verdict("sale_leaseback", None, "No fixed assets are reported, so a rent figure cannot be estimated.")
     detail = (f"Under the combined stress scenario, cash flow would cover existing payments plus an estimated "
               f"rent {coverage:.1f} times")
+    bar = f"the {floor:.1f}x bar ({cfg['source']})"
     if coverage >= floor:
-        return Verdict("sale_leaseback", True, f"{detail}, at or above this tool's {floor:.1f}x screening threshold.")
-    return Verdict("sale_leaseback", False, f"{detail}, below this tool's {floor:.1f}x screening threshold.")
+        return Verdict("sale_leaseback", True, f"{detail}, at or above {bar}.")
+    return Verdict("sale_leaseback", False, f"{detail}, below {bar}.")
 
 
 def all_verdicts(row: Row, cfg: dict) -> list[Verdict]:

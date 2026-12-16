@@ -160,8 +160,9 @@ def show_hospital(row: pd.Series, details: pd.DataFrame, cfg: dict) -> None:
                 st.markdown(f"**{item['label']}** — {mark}  \n{item['reason']}")
                 if rung == "sale_leaseback":
                     st.caption(matcher.SALE_LEASEBACK_WARNING)
-        st.caption("Thresholds, rates and terms are placeholders set in config.yaml. "
-                   "They are not official program eligibility rules.")
+        st.caption("Each rung is a screen, not an eligibility decision. Thresholds, rates and terms are set in "
+                   "config.yaml, each labelled as sourced (with its source and date) or a placeholder; the "
+                   "README's 'Where the numbers come from' table lists them all.")
 
 
 def main() -> None:

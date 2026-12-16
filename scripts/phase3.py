@@ -41,17 +41,20 @@ def summary(result: pd.DataFrame, scenario_names: list[str], capital_types: dict
     binding = result["binding_scenario"].value_counts().rename_axis("lowest-headroom case").reset_index(name="hospitals")
     positive = result[result["headroom_stressed"] > 0]
     principal = pd.DataFrame([{
-        "capital type": t["label"], "rate": t["annual_rate"], "term (years)": t["term_years"],
+        "capital type": t["label"], "rate incl. fees": f"{stress.all_in_rate(t):.2%}", "term (years)": t["term_years"],
+        "basis": stress.basis_text(t),
         "median principal, hospitals with positive stressed headroom ($M)":
             round(positive[f"principal_{k}"].median() / 1e6, 1),
     } for k, t in capital_types.items()])
+    sources = "\n".join(f"- **{t['label']}:** {t['source']}" for t in capital_types.values())
     return "\n\n".join([
         f"# Phase 3 stress test summary\n\n{len(result)} hospitals in scope; "
         f"{int(result['headroom_stressed'].notna().sum())} have every input needed.",
         "## Headroom (extra annual payment the hospital could carry)\n\n" + pd.DataFrame(rows).to_markdown(index=False),
         "## Which case sets stressed headroom\n\n" + binding.to_markdown(index=False),
-        "## Affordable principal at stressed headroom\n\nRates and terms are PLACEHOLDERS from config.yaml, "
-        "not official program terms.\n\n" + principal.to_markdown(index=False),
+        "## Affordable principal at stressed headroom\n\nRates and terms come from config.yaml. Each is "
+        "labelled sourced (with its date) or placeholder (no public figure exists). Market rates move, so "
+        "check them before relying on them.\n\n" + principal.to_markdown(index=False) + "\n\n" + sources,
         "## By state\n\n" + by_state(result).to_markdown(index=False),
     ])
 

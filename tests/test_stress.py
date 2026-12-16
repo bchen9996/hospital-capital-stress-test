@@ -98,3 +98,35 @@ def test_assume_zero_interest_only_without_debt() -> None:
     out = prepare.assume_zero_interest(interest, reported, s(0, 100, None, 0), s(0, 0, 0, 0))
     # no debt -> 0 ; has debt -> stays blank ; debt unknown -> stays blank ; reported value untouched
     assert out.iloc[0] == 0 and pd.isna(out.iloc[1]) and pd.isna(out.iloc[2]) and out.iloc[3] == 50
+
+
+def test_run_adds_stressed_ebida_from_the_same_scenario() -> None:
+    df = pd.DataFrame({
+        "ebida": [100.0], "existing_debt_service": [30.0], "net_patient_revenue": [1000.0],
+        "medicaid_net_revenue": [200.0], "medicaid_share_days": [0.2], "salaries": [400.0],
+        "operating_expense": [960.0], "depreciation": [50.0], "interest_expense": [10.0],
+    })
+    scenarios = {"medicaid_cut": Scenario(medicaid_cut=0.10), "volume_drop": Scenario(volume_drop=0.10)}
+    out = stress.run(df, scenarios, 1.25, 0.40, {"loan": {"annual_rate": 0.10, "term_years": 2}}).iloc[0]
+    assert out["ebida_stressed"] == pytest.approx(36.0)  # the volume-drop EBIDA, which also sets stressed headroom
+    assert out["headroom_stressed"] == pytest.approx(out["ebida_stressed"] / 1.25 - 30)
+
+
+def test_annual_fee_is_added_to_the_rate() -> None:
+    with_fee = {"annual_rate": 0.055, "annual_fee": 0.007, "term_years": 25}
+    assert stress.all_in_rate(with_fee) == pytest.approx(0.062)
+    assert stress.all_in_rate({"annual_rate": 0.05, "term_years": 10}) == 0.05
+    df = pd.DataFrame({
+        "ebida": [100.0], "existing_debt_service": [0.0], "net_patient_revenue": [1000.0],
+        "medicaid_net_revenue": [200.0], "medicaid_share_days": [0.2], "salaries": [400.0],
+        "operating_expense": [900.0], "depreciation": [0.0], "interest_expense": [0.0],
+    })
+    out = stress.run(df, {}, 1.0, 0.40, {"no_fee": {"annual_rate": 0.055, "term_years": 25}, "fee": with_fee}).iloc[0]
+    assert out["principal_fee"] == pytest.approx(100 * stress.annuity_factor(0.062, 25))
+    assert out["principal_fee"] < out["principal_no_fee"]
+
+
+def test_basis_text_says_what_is_sourced() -> None:
+    terms = {"rate_basis": "sourced", "term_basis": "placeholder", "as_of": "2026-12-10"}
+    assert stress.basis_text(terms) == "rate sourced, term placeholder (as of 2026-12-10)"
+    assert stress.basis_text({**terms, "as_of": ""}) == "rate sourced, term placeholder"
