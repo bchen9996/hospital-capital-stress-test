@@ -16,6 +16,17 @@ from hcap import ingest, stress  # noqa: E402
 from hcap.config import load_config  # noqa: E402
 
 
+def by_state(result: pd.DataFrame) -> pd.DataFrame:
+    """Per state: hospitals, how many have a headroom figure, how many are negative, and the median."""
+    return result.groupby("state").agg(
+        hospitals=("ccn", "size"),
+        with_headroom=("headroom_stressed", "count"),
+        negative_baseline=("headroom_baseline", lambda s: int((s < 0).sum())),
+        negative_stressed=("headroom_stressed", lambda s: int((s < 0).sum())),
+        median_stressed_m=("headroom_stressed", lambda s: round(s.median() / 1e6, 2)),
+    ).reset_index().rename(columns={"median_stressed_m": "median stressed ($M)"})
+
+
 def summary(result: pd.DataFrame, scenario_names: list[str], capital_types: dict[str, dict]) -> str:
     """Markdown summary of headroom by scenario and principal by capital type."""
     cols = ["headroom_baseline", *[f"headroom_{n}" for n in scenario_names], "headroom_stressed"]
@@ -41,6 +52,7 @@ def summary(result: pd.DataFrame, scenario_names: list[str], capital_types: dict
         "## Which case sets stressed headroom\n\n" + binding.to_markdown(index=False),
         "## Affordable principal at stressed headroom\n\nRates and terms are PLACEHOLDERS from config.yaml, "
         "not official program terms.\n\n" + principal.to_markdown(index=False),
+        "## By state\n\n" + by_state(result).to_markdown(index=False),
     ])
 
 

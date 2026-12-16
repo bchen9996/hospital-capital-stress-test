@@ -12,45 +12,69 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from hcap import ingest, prepare, systems  # noqa: E402
+from hcap import ingest, prepare, states, systems  # noqa: E402
 from hcap.config import load_config  # noqa: E402
 
 METRICS = [
     "operating_margin", "ebida", "days_cash_on_hand", "avg_age_of_plant",
     "debt_to_capitalization", "existing_debt_service", "medicaid_share_days", "medicare_share_days",
 ]
+SYSTEMS_SHOWN = 40
 OUTPUT = [
-    "ccn", "hospital_name", "city", "county", "ccn_facility_type", "hospital_type", "ownership",
+    "ccn", "hospital_name", "state", "city", "county", "ccn_facility_type", "hospital_type", "ownership",
     "star_rating", "rural_urban", "beds", "fy_begin", "fy_end", "period_days",
     "operating_revenue", "operating_expense", "net_income", "depreciation", "interest_expense",
     "cash", "temp_investments", "long_term_debt", "current_portion_ltd", "total_fund_balances",
     "accumulated_depreciation", "total_fixed_assets", "salaries", "medicaid_net_revenue", "total_patient_revenue",
     "net_patient_revenue", "other_income", "other_expenses", "total_expenses", "interest_source",
-    "home_office_name", "system_name", "system_member",
+    "home_office_name", "home_office_chain", "system_name", "system_member",
     *METRICS, "flags",
 ]
 
 
-def summary(result: pd.DataFrame) -> str:
-    """Markdown summary: coverage and spread of each metric, and how often each flag fires."""
+def system_counts(result: pd.DataFrame) -> pd.DataFrame:
+    """Hospitals per system (independents as one row), with the interest caveats for each."""
+    return (result.assign(system=result["system_name"].fillna("(independent)"))
+            .groupby("system").agg(hospitals=("ccn", "size"),
+                                   debt_service_zero=("existing_debt_service", lambda x: int((x == 0).sum())),
+                                   interest_estimated=("interest_source", lambda x: int((x == "estimated").sum())),
+                                   interest_missing=("interest_source", lambda x: int((x == "missing").sum())))
+            .sort_values("hospitals", ascending=False).reset_index())
+
+
+def state_counts(result: pd.DataFrame) -> pd.DataFrame:
+    """Hospitals per state: system members and where interest expense came from."""
+    sources = pd.crosstab(result["state"], result["interest_source"])
+    members = result.groupby("state")["system_member"].agg(hospitals="size", system_members="sum")
+    return members.join(sources.add_prefix("interest ")).fillna(0).astype(int).reset_index()
+
+
+def summary(result: pd.DataFrame, review: pd.DataFrame) -> str:
+    """Markdown summary: coverage and spread of each metric, systems, states, and flag counts."""
     stats = result[METRICS].describe(percentiles=[0.25, 0.5, 0.75]).T
     stats = stats[["count", "min", "25%", "50%", "75%", "max"]].rename(columns={"count": "hospitals with a value"})
     flags = result["flags"].str.split("; ").explode()
     flag_counts = flags[flags != ""].value_counts().rename_axis("flag").reset_index(name="hospitals")
-    by_system = (result.assign(system=result["system_name"].fillna("(independent)"))
-               .groupby("system").agg(hospitals=("ccn", "size"),
-                                      debt_service_zero=("existing_debt_service", lambda x: int((x == 0).sum())),
-                                      interest_estimated=("interest_source", lambda x: int((x == "estimated").sum())),
-                                      interest_missing=("interest_source", lambda x: int((x == "missing").sum())))
-               .sort_values("hospitals", ascending=False).reset_index())
+    by_system = system_counts(result)
+    shown = by_system.head(SYSTEMS_SHOWN + 1)  # +1: the independents row is usually first
+    rest = by_system.iloc[len(shown):]
     sources = result["interest_source"].value_counts().rename_axis("interest source").reset_index(name="hospitals")
+    members = int(result["system_member"].sum())
     return "\n\n".join([
-        f"# Phase 2 metrics summary\n\n{len(result)} hospitals in scope.",
+        f"# Phase 2 metrics summary\n\n{len(result)} hospitals in scope in {result['state'].nunique()} "
+        f"states (incl. DC); {members} are in a multi-hospital system.",
         "## Coverage and spread\n\n" + stats.round(3).to_markdown(),
         "## Where interest expense came from\n\n" + sources.to_markdown(index=False),
-        "## Health systems (home office named on Worksheet S-2)\n\n"
-        "Independents include hospitals whose home office is only their own holding company.\n\n"
-        + by_system.to_markdown(index=False),
+        "## Health systems (home office on Worksheet S-2)\n\n"
+        "Membership is counted over every in-scope hospital nationwide. Independents include hospitals "
+        "whose home office is only their own holding company. "
+        f"Largest {SYSTEMS_SHOWN} systems; {len(rest)} smaller systems with {int(rest['hospitals'].sum())} "
+        "hospitals are not listed.\n\n" + shown.to_markdown(index=False),
+        "## Systems to check: hospitals filed under more than one chain number\n\n"
+        "Expected where an alias merges regional home offices (for example Mercy). Elsewhere it can mean "
+        "a shared name is grouping unrelated hospitals, or a chain number was mistyped.\n\n"
+        + (review.to_markdown(index=False) if len(review) else "_None._"),
+        "## By state\n\n" + state_counts(result).to_markdown(index=False),
         "## Flags\n\n" + flag_counts.to_markdown(index=False),
     ])
 
@@ -65,8 +89,11 @@ def main() -> None:
     if m["blank_lines_are_zero_when_statement_filed"]:
         selected = prepare.fill_blank_lines(selected)
     selected = prepare.annualize(selected, m["days_in_year"])
-    selected = systems.assign_systems(
-        selected, cfg["systems"]["aliases"], cfg["systems"]["min_hospitals_in_state"])
+    sys_cfg = cfg["systems"]
+    # Counted nationwide first, so the state filter below cannot hide a system's other hospitals.
+    selected = systems.assign_systems(selected, sys_cfg["chain_aliases"], sys_cfg["name_aliases"],
+                                      sys_cfg["ignore_names"], sys_cfg["min_hospitals"])
+    selected = selected[selected["state"].isin(states.resolve_states(cfg["states"]))].reset_index(drop=True)
     result = prepare.compute_metrics(
         selected, m["operating_revenue_includes_other_income"], m["days_in_year"],
         m["assume_zero_interest_when_no_debt"],
@@ -76,7 +103,7 @@ def main() -> None:
     ingest.write_duckdb(ROOT / data["db_path"], {"metrics": result})
     report_dir = ROOT / data["report_dir"]
     result.to_csv(report_dir / "phase2_metrics.csv", index=False)
-    (report_dir / "phase2_summary.md").write_text(summary(result), encoding="utf-8")
+    (report_dir / "phase2_summary.md").write_text(summary(result, systems.review_table(result)), encoding="utf-8")
     print(f"{len(hospitals)} reports -> {len(result)} hospitals in scope. Wrote table 'metrics', "
           "reports/phase2_metrics.csv and reports/phase2_summary.md")
 

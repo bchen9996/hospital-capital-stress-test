@@ -1,61 +1,250 @@
 # Phase 2 metrics summary
 
-99 hospitals in scope.
+4444 hospitals in scope in 51 states (incl. DC); 2738 are in a multi-hospital system.
 
 ## Coverage and spread
 
-|                        |   hospitals with a value |          min |       25% |              50% |          75% |           max |
-|:-----------------------|-------------------------:|-------------:|----------:|-----------------:|-------------:|--------------:|
-| operating_margin       |                       99 | -0.511       |    -0.125 |     -0.047       |  0.049       |   0.713       |
-| ebida                  |                       90 | -3.08617e+07 | 78471.5   |      6.00387e+06 |  2.81544e+07 |   3.87246e+08 |
-| days_cash_on_hand      |                       99 | -9.05        |     0.094 |      9.179       | 28.801       | 283.398       |
-| avg_age_of_plant       |                       99 |  0.392       |    11.521 |     14.555       | 20.862       | 346.04        |
-| debt_to_capitalization |                       91 |  0           |     0     |      0.008       |  0.264       |  25.794       |
-| existing_debt_service  |                       89 |  0           |  2468     | 661707           |  2.82413e+06 |   3.57103e+07 |
-| medicaid_share_days    |                       98 |  0.001       |     0.033 |      0.058       |  0.093       |   0.329       |
-| medicare_share_days    |                       98 |  0.075       |     0.22  |      0.281       |  0.398       |   0.781       |
+|                        |   hospitals with a value |             min |             25% |              50% |          75% |            max |
+|:-----------------------|-------------------------:|----------------:|----------------:|-----------------:|-------------:|---------------:|
+| operating_margin       |                     4373 |   -37.993       |    -0.134       |     -0.024       |  0.074       |    0.853       |
+| ebida                  |                     3866 |    -3.86625e+09 |     1.42443e+06 |      9.06649e+06 |  3.70496e+07 |    2.20268e+09 |
+| days_cash_on_hand      |                     4293 | -3801.83        |     0.072       |     13.625       | 72.055       | 3438.61        |
+| avg_age_of_plant       |                     4154 |   -47.352       |     7.589       |     12.571       | 18.804       |    9.3267e+06  |
+| debt_to_capitalization |                     3749 |     0           |     0           |      0.023       |  0.291       |   87.684       |
+| existing_debt_service  |                     3863 |     0           | 13367.5         | 846022           |  4.42118e+06 |    1.3166e+09  |
+| medicaid_share_days    |                     3947 |     0           |     0.019       |      0.045       |  0.092       |    0.999       |
+| medicare_share_days    |                     4372 |     0.001       |     0.206       |      0.282       |  0.406       |    1           |
 
 ## Where interest expense came from
 
 | interest source   |   hospitals |
 |:------------------|------------:|
-| booked            |          54 |
-| assumed zero      |          20 |
-| estimated         |          16 |
-| missing           |           9 |
+| booked            |        2197 |
+| estimated         |         870 |
+| assumed zero      |         835 |
+| missing           |         542 |
 
-## Health systems (home office named on Worksheet S-2)
+## Health systems (home office on Worksheet S-2)
 
-Independents include hospitals whose home office is only their own holding company.
+Membership is counted over every in-scope hospital nationwide. Independents include hospitals whose home office is only their own holding company. Largest 40 systems; 347 smaller systems with 1572 hospitals are not listed.
 
-| system                       |   hospitals |   debt_service_zero |   interest_estimated |   interest_missing |
-|:-----------------------------|------------:|--------------------:|---------------------:|-------------------:|
-| (independent)                |          40 |                   3 |                    6 |                  1 |
-| Mercy                        |          15 |                  12 |                    0 |                  1 |
-| BJC HealthCare               |          14 |                   3 |                    0 |                  0 |
-| SSM Health                   |           7 |                   0 |                    0 |                  4 |
-| HCA Healthcare               |           5 |                   0 |                    3 |                  2 |
-| CoxHealth                    |           4 |                   0 |                    0 |                  0 |
-| Mosaic Health System         |           3 |                   0 |                    2 |                  1 |
-| Community Health Systems     |           3 |                   0 |                    3 |                  0 |
-| Citizens Memorial Healthcare |           2 |                   0 |                    0 |                  0 |
-| Freeman Health System        |           2 |                   0 |                    0 |                  0 |
-| Prime Healthcare             |           2 |                   2 |                    0 |                  0 |
-| University Health            |           2 |                   0 |                    2 |                  0 |
+| system                         |   hospitals |   debt_service_zero |   interest_estimated |   interest_missing |
+|:-------------------------------|------------:|--------------------:|---------------------:|-------------------:|
+| (independent)                  |        1706 |                 186 |                  275 |                 97 |
+| HCA Healthcare                 |         152 |                   0 |                   35 |                102 |
+| LIFEPOINT HEALTH               |          63 |                   0 |                   12 |                 40 |
+| Community Health Systems       |          56 |                   0 |                   55 |                  1 |
+| TENET HEALTHCARE CORPORATION   |          45 |                   2 |                    2 |                  2 |
+| ADVENTHEALTH                   |          41 |                   0 |                   15 |                  1 |
+| PROVIDENCE HEALTH SERVICES     |          40 |                   1 |                   27 |                 12 |
+| Prime Healthcare               |          39 |                  31 |                    0 |                  6 |
+| COMMONSPIRIT HEALTH FKA CHI    |          38 |                  11 |                   10 |                  3 |
+| KAISER FOUNDATION HOSPITALS    |          36 |                   1 |                    0 |                 35 |
+| TRINITY HEALTH                 |          35 |                   5 |                   11 |                  7 |
+| DIGNITY HEALTH                 |          34 |                   0 |                    1 |                  0 |
+| Mercy                          |          32 |                  26 |                    3 |                  1 |
+| UNIVERSAL HEALTH SERVICES INC  |          28 |                   1 |                    8 |                 13 |
+| BANNER HEALTH                  |          28 |                   6 |                   17 |                  1 |
+| INTERMOUNTAIN HEALTHCARE INC   |          27 |                   1 |                    0 |                  0 |
+| AHS MANAGEMENT COMPANY INC     |          25 |                  25 |                    0 |                  0 |
+| SSM Health                     |          24 |                   3 |                    4 |                  5 |
+| BON SECOURS MERCY HEALTH       |          23 |                  21 |                    2 |                  0 |
+| SUTTER HEALTH                  |          23 |                   1 |                    5 |                  2 |
+| STEWARD HEALTH CARE SYSTEM LLC |          22 |                   6 |                    4 |                  2 |
+| SANFORD                        |          22 |                  10 |                    1 |                  3 |
+| ADVENTIST HEALTH               |          21 |                   0 |                    1 |                  0 |
+| ADVOCATE HEALTH CARE           |          20 |                   8 |                    9 |                  3 |
+| UPMC                           |          20 |                   5 |                   12 |                  3 |
+| MERCY HEALTH NETWORK INC       |          19 |                   2 |                    3 |                  0 |
+| BAYLOR SCOTT WHITE HEALTH      |          19 |                   9 |                    5 |                  5 |
+| BJC HealthCare                 |          19 |                   6 |                    0 |                  0 |
+| CHRISTUS HEALTH                |          18 |                   5 |                    5 |                  6 |
+| BAPTIST MEM HEALTH CARE CORP   |          18 |                   7 |                    7 |                  4 |
+| COREWELL HEALTH                |          18 |                   7 |                    0 |                 11 |
+| CATHOLIC HEALTH INITIATIVES    |          17 |                   3 |                    4 |                  4 |
+| WVUHS                          |          17 |                   0 |                   16 |                  0 |
+| PIEDMONT HEALTHCARE INC        |          17 |                   4 |                    2 |                  0 |
+| CMHA D B A ATRIUM HEALTH       |          17 |                  12 |                    0 |                  2 |
+| BALLAD HEALTH                  |          17 |                   2 |                    2 |                  0 |
+| CLEVELAND CLINIC               |          16 |                   4 |                    6 |                  1 |
+| COMMONSPIRIT MOUNTAIN REGION   |          16 |                   1 |                    8 |                  1 |
+| OSF HEALTHCARE SYSTEM          |          15 |                  15 |                    0 |                  0 |
+| ASPIRUS INC                    |          15 |                   2 |                    7 |                  1 |
+| ASCENSION ST VINCENT           |          14 |                   3 |                    4 |                  0 |
+
+## Systems to check: hospitals filed under more than one chain number
+
+Expected where an alias merges regional home offices (for example Mercy). Elsewhere it can mean a shared name is grouping unrelated hospitals, or a chain number was mistyped.
+
+| system_name                          |   hospitals | chain_numbers                                                                          |   chain_count | home_office_names                                                                                       |
+|:-------------------------------------|------------:|:---------------------------------------------------------------------------------------|--------------:|:--------------------------------------------------------------------------------------------------------|
+| HCA Healthcare                       |         152 | (none), 44H070                                                                         |             2 | HCA | HCA INC | HCA HEALTHCARE                                                                          |
+| LIFEPOINT HEALTH                     |          63 | 44H097, HB0616                                                                         |             2 | LIFEPOINT HEALTH | LIFEPOINT HOSPITALS | LIFEPOINT HEALTH INC                                           |
+| ADVENTHEALTH                         |          41 | 108013, HF8013                                                                         |             2 | ADVENTHEALTH | ADVENTIST HEALTH SYSTEM | ADVENTIST HEALTH SYSTEMS                                       |
+| PROVIDENCE HEALTH SERVICES           |          40 | (none), HB0456                                                                         |             2 | PROVIDENCE HEALTH SERVICES | PROVIDENCE HEALTH AND SERVICES | PROVIDENCE HEALTH SYSTEM WASHINGT         |
+| KAISER FOUNDATION HOSPITALS          |          36 | (none), HB0532                                                                         |             2 | KAISER FOUNDATION HOSPITALS | KAISER FOUNDATIONS HOSPITALS                                              |
+| TRINITY HEALTH                       |          35 | 902022, 902049, HB1432, HB2396                                                         |             4 | TRINITY HEALTH | TRINITY HEALTH CORPORATION | TRINITY HEALTH HOME OFFICE                                |
+| DIGNITY HEALTH                       |          34 | 051199, 951199, HB1184                                                                 |             3 | DIGNITY HEALTH                                                                                          |
+| Mercy                                |          32 | (none), 269018, 269034, 269037, 37H009, HB0285, HB0719, HB0845, HB0858, HB1812, HB1815 |            11 | MERCY HEALTH OKLAHOMA COMMUNITIES | MERCY HEALTH EAST COMMUNITIES | MERCY HOSPITAL FORT SMITH           |
+| BANNER HEALTH                        |          28 | (none), H56900                                                                         |             2 | BANNER HEALTH | BANNER HEALTH SYSTEM | NAME BANNER HEALTH                                               |
+| SSM Health                           |          24 | (none), 269020, HB0982, HB1798, HB2404                                                 |             5 | SSM HEALTH CARE OKLAHOMA | SSM HEALTH CARE CORPORATION | SSM HEALTH                                     |
+| SANFORD                              |          22 | (none), HB0667                                                                         |             2 | SANFORD                                                                                                 |
+| UPMC                                 |          20 | (none), H00067, H00164, HB0164                                                         |             4 | UPMC | UPMC HEALTH SYSTEM | UNIVERSITY OF PITTBURGH MEDICAL CENT                                        |
+| BAYLOR SCOTT WHITE HEALTH            |          19 | (none), H09963                                                                         |             2 | BAYLOR SCOTT WHITE HEALTH | BAYLOR SCOTT AND WHITE HEALTHCARE | BAYLOR SCOTT WHITE                      |
+| BJC HealthCare                       |          19 | 269038, HB1804, HB1816                                                                 |             3 | BJC HEALTH SYSTEM | BJC HEALTHCARE | SAINT LUKES HEALTH SYSTEM                                          |
+| CHRISTUS HEALTH                      |          18 | (none), H09452                                                                         |             2 | CHRISTUS HEALTH                                                                                         |
+| BAPTIST MEM HEALTH CARE CORP         |          18 | (none), 44H026                                                                         |             2 | BAPTIST MEM HEALTH CARE CORP | BAPTIST MEMORIAL HEALTH CARE CORP | BAPTIST MEMORIAL HEALTH CARE CORPORA |
+| COREWELL HEALTH                      |          18 | (none), HB1353, HB1434, HB1438                                                         |             4 | COREWELL HEALTH | SPECTRUM HEALTH SYSTEM | COREWELL HEALTH SYSTEM                                       |
+| PIEDMONT HEALTHCARE INC              |          17 | (none), HB0138                                                                         |             2 | PIEDMONT HEALTHCARE INC | PIEDMONT HEALTHCARE                                                           |
+| OSF HEALTHCARE SYSTEM                |          15 | 149006, HB1728                                                                         |             2 | OSF HEALTHCARE SYSTEM                                                                                   |
+| TEXAS HEALTH RESOURCES               |          14 | 459333, H09933                                                                         |             2 | TEXAS HEALTH RESOURCES | CHRISTUS TMF HEALTH SYSTEM | NAME TEXAS HEALTH RESOURCES                       |
+| DEACONESS HEALTH SYSTEM              |          13 | (none), HB0778                                                                         |             2 | DEACONESS HEALTH SYSTEM                                                                                 |
+| BAPTIST HEALTH                       |          13 | HB0280, HB1916                                                                         |             2 | BAPTIST HEALTH                                                                                          |
+| HOSPITAL SISTERS HEALTH SYSTEM       |          13 | (none), 14H005                                                                         |             2 | HOSPITAL SISTERS HEALTH SYSTEM | HOSPITAL SISTERS HEALTH SYSTEMS                                        |
+| UNIVERSITY OF COLORADO HEALTH        |          12 | (none), HB0670                                                                         |             2 | UNIVERSITY OF COLORADO HEALTH                                                                           |
+| AVERA MCKENNAN HOSPITAL              |          12 | (none), 43H001                                                                         |             2 | AVERA MCKENNAN HOSPITAL                                                                                 |
+| NORTHWELL HEALTHCARE INC             |          12 | (none), HB2348                                                                         |             2 | NORTHWELL HEALTHCARE INC | NORTHWELL HEALTH                                                             |
+| KINDRED HEALTHCARE OPERATING LLC     |          11 | 44H017, HB1754                                                                         |             2 | KINDRED HEALTHCARE OPERATING LLC | KINDRED HEALTHCARE OPER LLC                                          |
+| MARSHFIELD CLINIC HEALTH SYSTEM      |          11 | (none), HB0813                                                                         |             2 | MARSHFIELD CLINIC HEALTH SYSTEM | MARSHFILED CLINIC HEALTH SYSTEM                                       |
+| RWJBARNABAS HEALTH                   |          11 | (none), H53560                                                                         |             2 | RWJBARNABAS HEALTH                                                                                      |
+| ST JOSEPH HEALTH SYSTEM              |          10 | H09484, HB0533                                                                         |             2 | ST JOSEPH HEALTH SYSTEM | ST JOSEPH HEALTH | PROVIDENCE HEALTH SERVICES                                 |
+| PARKVIEW HEALTH SYSTEM INC           |          10 | (none), 15H032                                                                         |             2 | PARKVIEW HEALTH SYSTEM INC                                                                              |
+| BAYCARE HEALTH SYSTEM                |          10 | H08170, HF8170                                                                         |             2 | BAYCARE HEALTH SYSTEM                                                                                   |
+| UNIVERSITY HOSPITALS HEALTH SYSTEM   |          10 | (none), HB0405                                                                         |             2 | UNIVERSITY HOSPITALS HEALTH SYSTEM | UNIVERSITY HOSPITAL HEALTH SYSTEM | UNIVERSITY HOSPITALS           |
+| ST LUKES HEALTH SYSTEM               |           9 | HB0664, HB0754                                                                         |             2 | ST LUKES HEALTH SYSTEM | ST LUKES HEALTH SYSTEM INC                                                     |
+| PEACEHEALTH                          |           9 | (none), HB0438                                                                         |             2 | PEACEHEALTH                                                                                             |
+| CENTRACARE HEALTH SYSTEM             |           9 | HB0496, HB4096                                                                         |             2 | CENTRACARE HEALTH SYSTEM | CENTRACARE HEALTH SYSTEMS | CENTRACARE HEALTH                                |
+| HENRY FORD HEALTH SYSTEM             |           9 | HB1354, HF1354                                                                         |             2 | HENRY FORD HEALTH SYSTEM                                                                                |
+| ROCHESTER REGIONAL HEALTH            |           9 | (none), HB0946                                                                         |             2 | ROCHESTER REGIONAL HEALTH                                                                               |
+| BAPTIST HEALTHCARE SYSTEM            |           8 | (none), 189901, 18H001                                                                 |             3 | BAPTIST HEALTHCARE SYSTEM                                                                               |
+| CENTRAL IOWA HOSPITAL CORPORATION    |           8 | (none), H48280                                                                         |             2 | CENTRAL IOWA HOSPITAL CORPORATION | CIHS | CENTRAL IOWA HOSPITAL CORPORTION                             |
+| WELLSTAR HEALTH SYSTEM               |           8 | (none), H09908                                                                         |             2 | WELLSTAR HEALTH SYSTEM | WELLSTAR HEALTH SYSTEM INC                                                     |
+| HACKENSACK MERIDIAN HEALTH INC       |           8 | H53670, HB5367                                                                         |             2 | HACKENSACK MERIDIAN HEALTH INC | HACKENSACK MERIDIAN HEALTH | HACKENSACK MERIDAN HEALTH INC             |
+| MULTICARE HEALTH SYSTEM              |           8 | HB0016, HB0355                                                                         |             2 | MULTICARE HEALTH SYSTEM | ST THOMAS HEALTH SERVICE                                                      |
+| NORTHWESTERN MEMORIAL HEALTHCARE     |           7 | (none), HB0640                                                                         |             2 | NORTHWESTERN MEMORIAL HEALTHCARE | NORTHWESTERN HEALTH | NORTHWESTERN MEMORIAL HEALTHCARE AND           |
+| PENN HIGHLANDS HEALTHCARE INC        |           7 | (none), HB0674                                                                         |             2 | PENN HIGHLANDS HEALTHCARE INC                                                                           |
+| NORTH MS HEALTH SERVICES             |           7 | (none), H02930                                                                         |             2 | NORTH MS HEALTH SERVICES | NORTH MISSISSIPPI HEALTH SERVICES                                            |
+| HAWAII HEALTH SYSTEMS CORP           |           7 | 952005, HB1242                                                                         |             2 | HAWAII HEALTH SYSTEMS CORP | NAME HAWAII HEALTH SYSTEMS CORPORA | HAWAII HEALTH SYSTEMS CORPORATION     |
+| AVERA HEALTH                         |           7 | (none), H15762                                                                         |             2 | AVERA HEALTH                                                                                            |
+| BILLINGS CLINIC HOME OFFICE          |           7 | (none), HB0827                                                                         |             2 | BILLINGS CLINIC HOME OFFICE | BILLINGS CLINIC                                                           |
+| KETTERING MEDICAL ADMIN SUPPORT      |           7 | 36H147, HB0416                                                                         |             2 | KETTERING MEDICAL ADMIN SUPPORT | KETTERING HEALTH NETWORK                                              |
+| HARTFORD HEALTHCARE                  |           7 | HB0947, HB9047                                                                         |             2 | HARTFORD HEALTHCARE                                                                                     |
+| METHODIST HOSPITALS OF DALLAS        |           6 | (none), H09968                                                                         |             2 | METHODIST HOSPITALS OF DALLAS | METHODIST HOSPITAL OF DALLAS                                            |
+| VALLEY HEALTH                        |           6 | 941004, HB1508                                                                         |             2 | VALLEY HEALTH                                                                                           |
+| BRYAN HEALTH                         |           6 | 280003, HB0203                                                                         |             2 | BRYAN HEALTH                                                                                            |
+| FRANCISCAN ALLIANCE                  |           6 | (none), 15H014                                                                         |             2 | FRANCISCAN ALLIANCE | FRANCISCAN ALLIANCE INC AND AFFLI | FRANCISCAN ALLIANCE INC AND AFFILI            |
+| MAINEHEALTH                          |           6 | (none), HB0090                                                                         |             2 | MAINEHEALTH | MAINE HEALTH                                                                              |
+| JOHNS HOPKINS HEALTH SYSTEM          |           5 | (none), H37260                                                                         |             2 | JOHNS HOPKINS HEALTH SYSTEM | JOHNS HOPKINS HEALTH SYSYTEM REG FIN                                      |
+| LAFAYETTE GENERAL HOME OFFICE        |           5 | (none), HB0100                                                                         |             2 | LAFAYETTE GENERAL HOME OFFICE                                                                           |
+| SAMARITAN HEALTH SERVICES            |           5 | (none), HB0452                                                                         |             2 | SAMARITAN HEALTH SERVICES                                                                               |
+| SOUTHERN ILLINOIS HEALTHCARE         |           5 | (none), 14H124                                                                         |             2 | SOUTHERN ILLINOIS HEALTHCARE                                                                            |
+| YALE NEW HAVEN HEALTH SERVICES CORP  |           5 | (none), HB0948                                                                         |             2 | YALE NEW HAVEN HEALTH SERVICES CORP                                                                     |
+| UNIVERSITY OF VERMONT HEALTH NETWORK |           5 | (none), HB0680                                                                         |             2 | UNIVERSITY OF VERMONT HEALTH NETWORK | UVM HEALTH NETWORK                                               |
+| COMMONSPIRIT HEALTH                  |           4 | (none), HB2317                                                                         |             2 | COMMONSPIRIT HEALTH                                                                                     |
+| ASCENSION ST VINCENTS HEALTH CARE    |           4 | H08035, HF8035                                                                         |             2 | ASCENSION ST VINCENTS HEALTH CARE | ST VINCENTS HEALTH CARE | ST VINCENTS HEALTH SYSTEM                 |
+| SCRIPPS HEALTH                       |           4 | 951111, HB1104                                                                         |             2 | SCRIPPS HEALTH                                                                                          |
+| ST LUKES HEALTHCARE                  |           4 | (none), H58570                                                                         |             2 | ST LUKES HEALTHCARE | NAME NAME ST LUKES HEALTHCARE                                                     |
+| VIA CHRISTI HEALTH                   |           4 | 178006, H08006                                                                         |             2 | VIA CHRISTI HEALTH | SISTS OF MERCY HEALTH SYSTEM                                                       |
+| UNIVERSITY OF KANSAS HEALTH SYSTEM   |           4 | (none), HB0861                                                                         |             2 | UNIVERSITY OF KANSAS HEALTH SYSTEM | UNIVERSITY OF KANASAS HEALTH SYSTEM                                |
+| KPC HEALTHCARE INC                   |           4 | (none), 559033                                                                         |             2 | KPC HEALTHCARE INC | KPC HEALTHCARE LLC                                                                 |
+| PENN STATE HEALTH                    |           4 | H80829, HB0829                                                                         |             2 | PENN STATE HEALTH                                                                                       |
+| MONONGALIA HEALTH SYSTEM             |           4 | (none), HB1529                                                                         |             2 | MONONGALIA HEALTH SYSTEM                                                                                |
+| MAYO CLINIC                          |           4 | HB0480, HB0847                                                                         |             2 | MAYO CLINIC | MAYO CLINIC ROCHESTER | MAYO FOUNDATION                                                   |
+| BEACON HEALTH SYSTEM                 |           4 | 15H013, HB0683                                                                         |             2 | BEACON HEALTH SYSTEM                                                                                    |
+| BAYSTATE ADMINISTRATIVE SERVICES     |           4 | (none), H41190                                                                         |             2 | BAYSTATE ADMINISTRATIVE SERVICES                                                                        |
+| USC HEALTH SYSTEM                    |           4 | (none), HB0993                                                                         |             2 | USC HEALTH SYSTEM | USC HEALTH SYSTEMS                                                                  |
+| BRADEN HEALTH INC                    |           3 | (none), HB2520                                                                         |             2 | BRADEN HEALTH INC                                                                                       |
+| UNITY HEALTH                         |           3 | (none), HB2507                                                                         |             2 | UNITY HEALTH                                                                                            |
+| CHI HEALTH                           |           3 | (none), HB1835                                                                         |             2 | CHI HEALTH                                                                                              |
+| EPHRAIM MCDOWELL HEALTH INC          |           3 | (none), 18H029                                                                         |             2 | EPHRAIM MCDOWELL HEALTH INC | EPHRIAM MCDOWELL HEALTH INC                                               |
+| CENTRA HEALTH                        |           3 | 942014, HB1536                                                                         |             2 | CENTRA HEALTH | CENTRA HEALTH INC                                                                       |
+| ST PETERS HEALTH PARTNERS            |           3 | HB0673, HB0763                                                                         |             2 | ST PETERS HEALTH PARTNERS                                                                               |
+| RENOWN HEALTH                        |           3 | (none), 299003                                                                         |             2 | RENOWN HEALTH                                                                                           |
+| ST CHARLES HEALTH SYSTEM             |           3 | H09041, HB0454                                                                         |             2 | ST CHARLES HEALTH SYSTEM                                                                                |
+| LCMC HEALTH                          |           3 | (none), HB0745                                                                         |             2 | LCMC HEALTH                                                                                             |
+| TOWER HEALTH                         |           3 | 390044, HB2297                                                                         |             2 | TOWER HEALTH                                                                                            |
+| ASCENSION HEALTH                     |           2 | (none), 269008                                                                         |             2 | ASCENSION HEALTH                                                                                        |
+| CAREPOINT HEALTH MANAGEMENT          |           2 | (none), HB0794                                                                         |             2 | CAREPOINT HEALTH MANAGEMENT                                                                             |
+| COGNIZANT MANAGEMENT SOLUTIONS LLC   |           2 | (none), HB2585                                                                         |             2 | COGNIZANT MANAGEMENT SOLUTIONS LLC                                                                      |
+| COMMUNITY MEMORIAL HEALTH SYSTEM     |           2 | (none), HB0556                                                                         |             2 | COMMUNITY MEMORIAL HEALTH SYSTEM                                                                        |
+| Citizens Memorial Healthcare         |           2 | (none), HB0874                                                                         |             2 | CITIZENS MEMORIAL HOSPITAL DISTRICT                                                                     |
+| INTERHEALTH                          |           2 | (none), 559003                                                                         |             2 | INTERHEALTH                                                                                             |
+| GRAND COLUMBIA HEALTH ALLIANCE       |           2 | (none), HB2509                                                                         |             2 | GRAND COLUMBIA HEALTH ALLIANCE                                                                          |
+| MEADVILLE MEDICAL CENTER             |           2 | (none), HB0786                                                                         |             2 | MEADVILLE MEDICAL CENTER                                                                                |
+| SALEM HEALTH                         |           2 | (none), HB0575                                                                         |             2 | SALEM HEALTH                                                                                            |
+| REGIONAL WEST HEALTH SERVICES        |           2 | (none), HB0931                                                                         |             2 | REGIONAL WEST HEALTH SERVICES                                                                           |
+| WAYNE MEMORIAL HEALTH SYSTEM INC     |           2 | (none), HB2620                                                                         |             2 | WAYNE MEMORIAL HEALTH SYSTEM INC                                                                        |
+
+## By state
+
+| state   |   hospitals |   system_members |   interest assumed zero |   interest booked |   interest estimated |   interest missing |
+|:--------|------------:|-----------------:|------------------------:|------------------:|---------------------:|-------------------:|
+| AK      |          21 |               14 |                       5 |                 5 |                    4 |                  7 |
+| AL      |          85 |               41 |                      11 |                48 |                   17 |                  9 |
+| AR      |          75 |               39 |                      14 |                46 |                    9 |                  6 |
+| AZ      |          79 |               59 |                      11 |                28 |                   27 |                 13 |
+| CA      |         316 |              216 |                      48 |               149 |                   63 |                 56 |
+| CO      |          83 |               47 |                       1 |                50 |                   25 |                  7 |
+| CT      |          27 |               19 |                       2 |                13 |                    5 |                  7 |
+| DC      |           6 |                4 |                       4 |                 1 |                    0 |                  1 |
+| DE      |           6 |                3 |                       0 |                 5 |                    1 |                  0 |
+| FL      |         181 |              145 |                      17 |                64 |                   43 |                 57 |
+| GA      |         127 |               60 |                      22 |                74 |                   23 |                  8 |
+| HI      |          20 |               18 |                       7 |                 8 |                    5 |                  0 |
+| IA      |         112 |               76 |                      20 |                76 |                   12 |                  4 |
+| ID      |          43 |               21 |                       8 |                32 |                    2 |                  1 |
+| IL      |         170 |              100 |                      46 |                78 |                   36 |                 10 |
+| IN      |         114 |               81 |                      28 |                41 |                   38 |                  7 |
+| KS      |         130 |               41 |                      23 |                69 |                   26 |                 12 |
+| KY      |          88 |               62 |                      37 |                24 |                   13 |                 14 |
+| LA      |         110 |               43 |                      16 |                69 |                   16 |                  9 |
+| MA      |          60 |               40 |                       5 |                44 |                    7 |                  4 |
+| MD      |          43 |               32 |                       0 |                13 |                   23 |                  7 |
+| ME      |          33 |               18 |                       1 |                24 |                    5 |                  3 |
+| MI      |         127 |               98 |                      25 |                66 |                   16 |                 20 |
+| MN      |         123 |               80 |                      18 |                70 |                   22 |                 13 |
+| MO      |          99 |               59 |                      20 |                54 |                   16 |                  9 |
+| MS      |          93 |               41 |                      11 |                41 |                   30 |                 11 |
+| MT      |          61 |               23 |                       6 |                44 |                    6 |                  5 |
+| NC      |         100 |               78 |                      29 |                38 |                   22 |                 11 |
+| ND      |          44 |               22 |                       3 |                29 |                    4 |                  8 |
+| NE      |          88 |               32 |                      12 |                59 |                   13 |                  4 |
+| NH      |          26 |               21 |                       1 |                18 |                    4 |                  3 |
+| NJ      |          61 |               36 |                       8 |                42 |                   11 |                  0 |
+| NM      |          40 |               25 |                      12 |                13 |                    6 |                  9 |
+| NV      |          35 |               24 |                       5 |                12 |                    7 |                 11 |
+| NY      |         153 |               71 |                      17 |                99 |                   28 |                  9 |
+| OH      |         149 |               98 |                      49 |                55 |                   26 |                 19 |
+| OK      |         117 |               73 |                      35 |                65 |                    8 |                  9 |
+| OR      |          57 |               40 |                       4 |                31 |                    9 |                 13 |
+| PA      |         149 |              103 |                      27 |                56 |                   53 |                 13 |
+| RI      |          10 |                9 |                       3 |                 6 |                    1 |                  0 |
+| SC      |          53 |               42 |                      14 |                16 |                    7 |                 16 |
+| SD      |          58 |               31 |                      13 |                31 |                    6 |                  8 |
+| TN      |          93 |               79 |                      22 |                37 |                   23 |                 11 |
+| TX      |         366 |              209 |                     100 |               152 |                   60 |                 54 |
+| UT      |          45 |               33 |                       2 |                28 |                    5 |                 10 |
+| VA      |          72 |               56 |                      22 |                14 |                   22 |                 14 |
+| VT      |          14 |                5 |                       0 |                11 |                    3 |                  0 |
+| WA      |          86 |               39 |                      12 |                53 |                   15 |                  6 |
+| WI      |         123 |               91 |                      31 |                52 |                   30 |                 10 |
+| WV      |          46 |               33 |                       6 |                22 |                   16 |                  2 |
+| WY      |          27 |                8 |                       2 |                22 |                    1 |                  2 |
 
 ## Flags
 
 | flag                                                            |   hospitals |
 |:----------------------------------------------------------------|------------:|
-| values taken from newer HCRIS version                           |          37 |
-| interest assumed zero (none reported, no debt on balance sheet) |          20 |
-| interest not reported                                           |          19 |
-| interest estimated from long-term debt (placeholder rate)       |          16 |
-| negative net assets                                             |          10 |
-| interest missing (headroom cannot be calculated)                |           9 |
-| negative cash                                                   |           7 |
-| interest negative, unusable                                     |           6 |
-| long-term debt unusable (negative component)                    |           4 |
-| short-term notes negative, unusable                             |           2 |
-| partial year scaled to 12 months                                |           2 |
-| no patient days reported                                        |           1 |
+| values taken from newer HCRIS version                           |        1529 |
+| interest not reported                                           |        1367 |
+| interest estimated from long-term debt (placeholder rate)       |         870 |
+| interest assumed zero (none reported, no debt on balance sheet) |         835 |
+| negative net assets                                             |         542 |
+| interest missing (headroom cannot be calculated)                |         542 |
+| negative cash                                                   |         383 |
+| long-term debt unusable (negative component)                    |         212 |
+| no balance sheet                                                |         113 |
+| partial year scaled to 12 months                                |         110 |
+| no patient days reported                                        |          51 |
+| interest negative, unusable                                     |          45 |
+| short-term notes negative, unusable                             |          32 |

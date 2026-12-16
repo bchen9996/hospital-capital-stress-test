@@ -3,7 +3,7 @@
 import pandas as pd
 import pytest
 
-from hcap import geo, matcher
+from hcap import matcher
 
 CFG = {
     "usda": {"max_town_population": 20000},
@@ -142,24 +142,3 @@ def test_run_writes_standalone_columns() -> None:
 
 def test_money_format() -> None:
     assert matcher.money(3_200_000) == "$3.2M" and matcher.money(-450_000) == "-$450K"
-
-
-def test_clean_street_and_town_names() -> None:
-    assert geo.clean_street("26136 US Highway 59, PO Box 107") == "26136 US HIGHWAY 59"
-    assert geo.clean_street("One Hospital Drive") == "1 HOSPITAL DRIVE"
-    assert geo.normalize_town("Jefferson City city", census_name=True) == "JEFFERSON CITY"
-    assert geo.normalize_town("JEFFERSON CITY") == "JEFFERSON CITY"
-    assert geo.normalize_town("Ste. Genevieve city", census_name=True) == geo.normalize_town("SAINTE GENEVIEVE")
-    assert geo.normalize_town("St. Louis city", census_name=True) == geo.normalize_town("SAINT LOUIS")
-
-
-def test_parse_geocoder_response() -> None:
-    payload = {"result": {"addressMatches": [{
-        "coordinates": {"x": -92.3, "y": 38.9},
-        "geographies": {"Census Tracts": [{"GEOID": "29019001100"}],
-                        "Incorporated Places": [{"GEOID": "2915670", "NAME": "Columbia city"}]},
-    }]}}
-    out = geo.parse_geocoder_response(payload)
-    assert out == {"latitude": 38.9, "longitude": -92.3, "tract_geoid": "29019001100",
-                   "place_geoid": "2915670", "place_name": "Columbia city"}
-    assert geo.parse_geocoder_response({"result": {"addressMatches": []}}) is None

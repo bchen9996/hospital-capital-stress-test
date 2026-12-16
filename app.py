@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
 
 from hcap import dashboard as dash  # noqa: E402
-from hcap import matcher  # noqa: E402
+from hcap import matcher, states  # noqa: E402
 from hcap.config import load_config  # noqa: E402
 
 LOCATION = ["ccn", "latitude", "longitude", "geocoded", "geocode_source", "tract_geoid", "nmtc_eligible",
@@ -30,6 +30,18 @@ def load_base(db_path: str) -> pd.DataFrame:
         metrics = con.execute("SELECT * FROM metrics").df()
         location = con.execute(f"SELECT {', '.join(LOCATION)} FROM matches").df()
     return metrics.merge(location, on="ccn")
+
+
+def sidebar_state(available: list[str], default: str) -> str:
+    """State picker. Changing state clears the selected hospital, which belongs to the old state."""
+    codes = sorted(available, key=lambda c: states.name(c) or c)
+    chosen = st.sidebar.selectbox("State", codes, index=codes.index(default) if default in codes else 0,
+                                  format_func=lambda c: states.name(c) or c, key="state")
+    if st.session_state.get("state_shown") != chosen:
+        st.session_state["state_shown"] = chosen
+        for key in ("selected", "last_click"):
+            st.session_state.pop(key, None)
+    return chosen
 
 
 def sidebar_sliders(cfg: dict) -> dict[str, float]:
@@ -54,11 +66,13 @@ def sidebar_sliders(cfg: dict) -> dict[str, float]:
     return values
 
 
-def draw_map(hospitals: pd.DataFrame, cfg: dict) -> str | None:
+def draw_map(hospitals: pd.DataFrame, cfg: dict, state: str) -> str | None:
     """Folium map coloured by stressed headroom. Returns the label of the hospital clicked, if any."""
     bands = cfg["dashboard"]["headroom_margin_bands"]
-    fmap = folium.Map(location=cfg["dashboard"]["map_center"], zoom_start=cfg["dashboard"]["map_zoom"],
-                      tiles="OpenStreetMap")
+    fmap = folium.Map(tiles="OpenStreetMap")
+    bounds = dash.map_bounds(hospitals)
+    if bounds:
+        fmap.fit_bounds(bounds)
     for _, row in hospitals[hospitals["latitude"].notna()].iterrows():
         system = "" if pd.isna(row["system_name"]) else f"<br>System: {row['system_name']}"
         folium.CircleMarker(
@@ -79,7 +93,8 @@ def draw_map(hospitals: pd.DataFrame, cfg: dict) -> str | None:
     st.markdown(f"<div style='font-size:0.85rem'>Stressed headroom as a share of patient revenue: &nbsp; {legend}"
                 f" &nbsp;&nbsp;|&nbsp;&nbsp; {ring}dark ring = part of a health system</div>",
                 unsafe_allow_html=True)
-    out = st_folium(fmap, height=520, use_container_width=True, returned_objects=["last_object_clicked"], key="map")
+    out = st_folium(fmap, height=520, use_container_width=True, returned_objects=["last_object_clicked"],
+                    key=f"map_{state}")
     return dash.nearest_label(hospitals, (out or {}).get("last_object_clicked"))
 
 
@@ -157,14 +172,17 @@ def main() -> None:
         st.error("No database found. Run scripts/phase1.py through scripts/phase4.py first.")
         st.stop()
 
+    base = load_base(str(db_path))
+    state = sidebar_state(base["state"].dropna().unique().tolist(), cfg["dashboard"]["default_state"])
     s = sidebar_sliders(cfg)
+    # Only the chosen state is recalculated, so slider moves stay quick even for Texas.
     hospitals, details = dash.recompute(
-        load_base(str(db_path)),
+        base[base["state"] == state].reset_index(drop=True),
         dash.build_scenarios(s["medicaid_cut"], s["volume_drop"], s["labor_increase"]),
         s["target_dscr"], s["variable_cost_share"], cfg["capital_types"], cfg["capital_ladder"])
     hospitals = hospitals.sort_values("label").reset_index(drop=True)
 
-    st.title(f"Hospital capital stress test: {cfg['location']['state_name']}")
+    st.title(f"Hospital capital stress test: {states.name(state) or state}")
     assessed = hospitals["headroom_stressed"].notna()
     for column, (name, value) in zip(st.columns(5), [
         ("Hospitals", len(hospitals)),
@@ -175,7 +193,7 @@ def main() -> None:
     ]):
         column.metric(name, value)
 
-    clicked = draw_map(hospitals, cfg)
+    clicked = draw_map(hospitals, cfg, state)
     off_map = int(hospitals["latitude"].isna().sum())
     if off_map:
         st.caption(f"{off_map} hospital(s) could not be located and are not on the map; they are in the list below.")
@@ -204,7 +222,7 @@ def main() -> None:
         "Stressed headroom ($)": st.column_config.NumberColumn(format="dollar"),
     })
     st.download_button("Download table as CSV", table.to_csv(index=False).encode("utf-8"),
-                       file_name="hospital_capital_matches.csv", mime="text/csv")
+                       file_name=f"hospital_capital_matches_{state}.csv", mime="text/csv")
 
     st.divider()
     st.caption(dash.DISCLAIMER)

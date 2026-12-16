@@ -1,0 +1,114 @@
+"""Location facts: addresses, geocoder replies, town population and the order it is taken in."""
+
+from pathlib import Path
+
+import pandas as pd
+
+from hcap import geo
+
+TOWNSHIP_STATES = ["NJ", "MA"]
+
+
+def test_clean_street_and_town_names() -> None:
+    assert geo.clean_street("26136 US Highway 59, PO Box 107") == "26136 US HIGHWAY 59"
+    assert geo.clean_street("One Hospital Drive") == "1 HOSPITAL DRIVE"
+    assert geo.normalize_town("Jefferson City city", census_name=True) == "JEFFERSON CITY"
+    assert geo.normalize_town("JEFFERSON CITY") == "JEFFERSON CITY"
+    assert geo.normalize_town("Ste. Genevieve city", census_name=True) == geo.normalize_town("SAINTE GENEVIEVE")
+    assert geo.normalize_town("St. Louis city", census_name=True) == geo.normalize_town("SAINT LOUIS")
+
+
+def test_census_type_words_are_dropped() -> None:
+    assert geo.normalize_town("Voorhees township", census_name=True) == "VOORHEES"
+    assert geo.normalize_town("Clinton charter township", census_name=True) == "CLINTON"
+    assert geo.normalize_town("State College borough", census_name=True) == "STATE COLLEGE"
+    assert geo.normalize_town("Agawam Town city", census_name=True) == "AGAWAM"
+
+
+def test_candidate_addresses_use_each_hospitals_own_state() -> None:
+    row = pd.Series({"hgi_address": "100 Main St", "hgi_city": "TOPEKA", "hgi_state": "KS", "hgi_zip": "66604",
+                     "street": "PO Box 9", "city": "TOPEKA", "state": "KS", "zip": "66604-1234"})
+    assert geo.candidate_addresses(row) == ["100 MAIN ST, TOPEKA, KS 66604"]
+    no_care_compare = pd.Series({"hgi_address": None, "hgi_city": None, "hgi_state": None, "hgi_zip": None,
+                                 "street": "1 Elm", "city": "CAMDEN", "state": "NJ", "zip": "08103"})
+    assert geo.candidate_addresses(no_care_compare) == ["1 ELM, CAMDEN, NJ 08103"]
+
+
+def test_parse_geocoder_response() -> None:
+    payload = {"result": {"addressMatches": [{
+        "coordinates": {"x": -92.3, "y": 38.9},
+        "geographies": {"Census Tracts": [{"GEOID": "29019001100"}],
+                        "Incorporated Places": [{"GEOID": "2915670", "NAME": "Columbia city"}],
+                        "County Subdivisions": [{"GEOID": "2901992578"}]},
+    }]}}
+    out = geo.parse_geocoder_response(payload)
+    assert out == {"latitude": 38.9, "longitude": -92.3, "tract_geoid": "29019001100",
+                   "place_geoid": "2915670", "place_name": "Columbia city", "cousub_geoid": "2901992578"}
+    assert geo.parse_geocoder_response({"result": {"addressMatches": []}}) is None
+
+
+def test_osm_hit_must_be_in_the_hospitals_state() -> None:
+    hits = [{"display_name": "Springfield, Illinois, United States", "lat": "39.8", "lon": "-89.6"},
+            {"display_name": "Springfield, Missouri, United States", "lat": "37.2", "lon": "-93.3"}]
+    assert geo.parse_osm_response(hits, "Missouri") == {"latitude": 37.2, "longitude": -93.3}
+    assert geo.parse_osm_response(hits, "Kansas") is None
+    # Whole parts only: Kansas is not Arkansas, Virginia is not West Virginia.
+    arkansas = [{"display_name": "Fort Smith, Sebastian County, Arkansas, 72901, United States",
+                 "lat": "35.4", "lon": "-94.4"}]
+    assert geo.parse_osm_response(arkansas, "Kansas") is None
+    assert geo.parse_osm_response(arkansas, "Arkansas") == {"latitude": 35.4, "longitude": -94.4}
+    west_virginia = [{"display_name": "Morgantown, West Virginia, United States", "lat": "39.6", "lon": "-79.9"}]
+    assert geo.parse_osm_response(west_virginia, "Virginia") is None
+
+
+def test_load_town_population_reads_places_and_townships(tmp_path: Path) -> None:
+    csv = tmp_path / "towns.csv"
+    csv.write_text(
+        "SUMLEV,STATE,COUNTY,PLACE,COUSUB,NAME,ESTIMATESBASE2020\n"
+        "162,29,000,70000,00000,Springfield city,169176\n"
+        "061,34,007,00000,76220,Voorhees township,30000\n"
+        "050,29,077,00000,00000,Greene County,298915\n", encoding="latin-1")
+    towns = geo.load_town_population(csv, "ESTIMATESBASE2020")
+    assert towns[["geoid", "geo_type", "town_population"]].values.tolist() == [
+        ["2970000", "place", 169176], ["3400776220", "township", 30000]]
+
+
+def towns() -> pd.DataFrame:
+    return pd.DataFrame([
+        {"geoid": "2970000", "geo_type": "place", "state_fips": "29", "town_name": "Springfield city", "town_population": 169_176},
+        {"geoid": "1772000", "geo_type": "place", "state_fips": "17", "town_name": "Springfield city", "town_population": 114_394},
+        {"geoid": "3400776220", "geo_type": "township", "state_fips": "34", "town_name": "Voorhees township", "town_population": 30_000},
+        {"geoid": "2900100000", "geo_type": "township", "state_fips": "29", "town_name": "Ozark township", "town_population": 900},
+        {"geoid": "2500100000", "geo_type": "township", "state_fips": "25", "town_name": "Plymouth town", "town_population": 61_000},
+        {"geoid": "2554000", "geo_type": "place", "state_fips": "25", "town_name": "Plymouth city", "town_population": 7_000},
+    ])
+
+
+def test_town_population_order_place_then_township_then_mailing_name() -> None:
+    hospitals = pd.DataFrame({
+        "ccn": ["A", "B", "C", "D", "E", "F"],
+        "state": ["MO", "NJ", "MO", "IL", "MO", "MA"],
+        "hgi_city": ["SPRINGFIELD", "VOORHEES", "NOWHERE", "SPRINGFIELD", "SPRINGFIELD", "PLYMOUTH"],
+        "city": [None] * 6,
+    })
+    geo_rows = pd.DataFrame({
+        "ccn": ["A", "B", "C", "D", "E", "F"],
+        "latitude": [37.2, 39.8, 38.0, None, 37.0, 41.9], "longitude": [-93.3, -74.9, -92.0, None, -93.0, -70.6],
+        "tract_geoid": ["t1", "t2", "t3", None, "t5", "t6"],
+        "place_geoid": ["2970000", None, None, None, None, None],
+        "place_name": ["Springfield city", None, None, None, None, None],
+        # C sits in a Missouri township, which is not used: Missouri is not a township state.
+        "cousub_geoid": [None, "3400776220", "2900100000", None, None, None],
+    })
+    nmtc = pd.DataFrame({"tract_geoid": ["t1", "t2"], "nmtc_eligible": [True, False]})
+    out = geo.attach_location(hospitals, geo_rows, towns(), nmtc, TOWNSHIP_STATES).set_index("ccn")
+    assert out["town_source"].to_dict() == {
+        "A": "geocoded address", "B": "town or township", "C": "unknown",
+        "D": "mailing city name", "E": "mailing city name", "F": "mailing city name"}
+    assert out.loc["B", "town_population"] == 30_000 and out.loc["B", "town_name"] == "Voorhees township"
+    # The mailing-name match stays inside the hospital's own state: Springfield IL vs MO.
+    assert out.loc["D", "town_population"] == 114_394 and out.loc["E", "town_population"] == 169_176
+    # A place and a town with the same name in a township state: the place is used.
+    assert out.loc["F", "town_population"] == 7_000
+    assert out.loc["A", "nmtc_eligible"] == True and pd.isna(out.loc["D", "nmtc_eligible"])  # noqa: E712
+    assert out["geocoded"].tolist() == [True, True, True, False, True, True]

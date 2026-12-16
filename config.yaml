@@ -1,7 +1,10 @@
 # Single source of truth for data sources, thresholds, rates and scenarios.
 # Nothing in the code should hard-code a value that lives here.
 
-state: MO
+# Which states are analysed: "all" (the 50 states and DC) or a list such as [MO, KS].
+# Phase 1 always loads the whole country; the filter is applied in Phase 2, after
+# health-system membership has been counted nationwide.
+states: all
 
 data:
   raw_dir: data/raw
@@ -23,7 +26,7 @@ data:
 # Which hospitals are analysed (Phase 2 onward).
 scope:
   # CMS "CCN Facility Type": STH = short-term acute, CAH = critical access.
-  # Missouri's one Rural Emergency Hospital is coded STH, so it is included.
+  # Rural Emergency Hospitals are coded STH in this file, so they are included.
   # Left out: PH psychiatric, LTCH long-term care, RH rehabilitation, CH children's.
   facility_types: [STH, CAH]
   # A report shorter than this is too short to scale up to a year and is dropped.
@@ -48,32 +51,68 @@ metrics:
   estimate_missing_interest_from_debt: true
   estimated_interest_rate: 0.05         # PLACEHOLDER: not a market quote
 
-# Health-system membership (Phase 2), from the home office named on Worksheet S-2.
-# Names are free text, so these keywords group spelling variants under one system.
-# Keywords match whole words in the home office name; the first match wins.
+# Health-system membership (Phase 2), from the home office on Worksheet S-2: its CMS
+# chain number (line 140, column 2) and its name (line 141). Hospitals are grouped by
+# chain alias, then name alias, then chain number, then cleaned name.
 systems:
-  # A home office no alias covers still counts as a system when at least this many
-  # in-state hospitals name it. One hospital naming its own holding company does not.
-  min_hospitals_in_state: 2
-  aliases:
-    BJC: BJC HealthCare
-    # Saint Luke's Health System combined with BJC in 2024; its other hospitals in this
-    # file already name BJC as their home office.
-    SAINT LUKES HEALTH SYSTEM: BJC HealthCare
-    SSM: SSM Health
-    MERCY: Mercy
-    SISTERS OF MERCY: Mercy
+  # A hospital is a member when an alias covers it, or when at least this many in-scope
+  # hospitals NATIONWIDE share its chain number or its cleaned home office name.
+  # One hospital naming its own holding company does not make it a member.
+  min_hospitals: 2
+  # Chain number -> system. Large systems file under regional home offices, each with
+  # its own number; these merge them. Unambiguous, so preferred over name keywords.
+  chain_aliases:
+    HB1804: BJC HealthCare            # BJC Health System
+    # Saint Luke's Health System combined with BJC in 2024.
+    HB1816: BJC HealthCare            # Saint Luke's Health System
+    HB1798: SSM Health
+    HB1812: Mercy                     # Mercy Health East Communities
+    HB1815: Mercy                     # Mercy Health Springfield Communities
+    "269037": Mercy                   # Mercy Health Springfield / Sisters of Mercy
+    "269018": Mercy                   # Mercy Health Joplin / St. Louis
+    "269034": Mercy                   # Mercy Health East Communities
     # Home office of Mercy Hospital Southeast and Mercy Hospital Stoddard.
-    SOUTHEAST HOSPITAL: Mercy
+    HB0719: Mercy                     # Southeast Hospital
+    # Mercy's hospitals outside Missouri (Oklahoma, Fort Smith and Rogers AR, Columbus KS).
+    37H009: Mercy                     # Mercy Health Oklahoma Communities
+    HB0285: Mercy                     # Mercy Hospital Fort Smith
+    HB0858: Mercy                     # Mercy Hospital Rogers home office
+    HB0845: Mercy                     # Mercy Health Joplin (Kansas)
+    # Letter O and I in a chain number are read as 0 and 1, so 44HO70 is the same as this.
+    44H070: HCA Healthcare
+    HB1848: Community Health Systems
+    HB1826: CoxHealth
+    HB0851: Mosaic Health System
+    HB0024: Prime Healthcare
+    HB1800: University Health (Kansas City)
+    HB0075: Freeman Health System
+    HB0874: Citizens Memorial Healthcare
+  # Keyword in the home office name -> system, for hospitals that filed no chain number
+  # (or a number not listed above). Whole words; the first match wins. Only keywords that
+  # mean one system nationwide belong here: "MERCY" alone would also catch Bon Secours
+  # Mercy Health and MercyOne, which are different systems.
+  name_aliases:
+    BJC: BJC HealthCare
+    SAINT LUKES HEALTH SYSTEM: BJC HealthCare
+    SSM HEALTH: SSM Health
     HCA: HCA Healthcare
     HOSPITAL CORPORATION OF AMERICA: HCA Healthcare
-    COMMUNITY HEALTH SYSTEMS: Community Health Systems
     COXHEALTH: CoxHealth
-    MOSAIC: Mosaic Health System
-    PRIME HEALTHCARE: Prime Healthcare
-    UNIVERSITY HEALTH: University Health
-    FREEMAN: Freeman Health System
     CITIZENS MEMORIAL: Citizens Memorial Healthcare
+    # Mercy hospitals that file no chain number.
+    SOUTHEAST HOSPITAL: Mercy
+    MERCY HEALTH OKLAHOMA: Mercy
+  # Keywords that make a home office name meaningless, so it is treated as blank: some
+  # hospitals typed their Medicare Administrative Contractor's name instead.
+  ignore_names:
+    - PALMETTO GBA
+    - NOVITAS
+    - WPS
+    - WISCONSIN PHYSICIANS SERVICE
+    - FIRST COAST SERVICE OPTIONS
+    - NATIONAL GOVERNMENT SERVICES
+    - NORIDIAN
+    - CGS ADMINISTRATORS
 
 # Stress test (Phase 3). Every number here is an ASSUMPTION to tune, not a forecast.
 stress:
@@ -105,14 +144,19 @@ capital_types:
 # Location data (Phase 4).
 location:
   geocode_cache: data/geo_cache.csv
-  state_name: Missouri
   # Addresses the Census geocoder cannot place are sent to OpenStreetMap (Nominatim).
   # Set to "" to turn this off. Nominatim requires an identifying User-Agent.
   osm_user_agent: "hospital-capital-stress-test (github.com/bchen9996/hospital-capital-stress-test)"
-  # Census Bureau city and town population file for the state.
-  town_population_url: "https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/cities/totals/sub-est2025_29.csv"
+  # Census Bureau city and town population file, all states (incorporated places and
+  # county subdivisions such as towns and townships).
+  town_population_url: "https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/cities/totals/sub-est2025.csv"
   # ESTIMATESBASE2020 is the April 2020 census base; POPESTIMATE2025 is the latest estimate.
   town_population_column: ESTIMATESBASE2020
+  # ASSUMPTION: in these states towns and townships are general-purpose local governments
+  # (Census "strong minor civil division" states), so a hospital outside any incorporated
+  # city takes the population of the town or township it sits in. Elsewhere townships are
+  # weak or statistical units and are not used.
+  township_states: [CT, ME, MA, MI, MN, NH, NJ, NY, PA, RI, VT, WI]
   # CDFI Fund NMTC Low-Income Community eligibility by 2020 census tract (2016-2020 ACS).
   nmtc_tracts_url: "https://www.cdfifund.gov/system/files?file=2026-09/NMTC_LIC_Eligibility_Dataset_9_3_2026.xlsx"
 
@@ -144,8 +188,8 @@ capital_ladder:
 
 # Dashboard (Phase 5).
 dashboard:
-  map_center: [38.4, -92.4]
-  map_zoom: 7
+  # State shown when the dashboard opens. The map zooms to fit the chosen state's hospitals.
+  default_state: MO
   # Map colour bands, by stressed headroom as a share of net patient revenue.
   # Below the first number = deep red; between first and second = light red;
   # between second and third = light blue; above the third = deep blue.

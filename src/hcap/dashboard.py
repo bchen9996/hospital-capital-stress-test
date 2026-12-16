@@ -68,6 +68,15 @@ def band_color(margin: float | None, bands: list[float]) -> str:
     return BAND_COLORS[sum(margin >= edge for edge in bands)]
 
 
+def map_bounds(hospitals: pd.DataFrame) -> list[list[float]] | None:
+    """[[south, west], [north, east]] around every located hospital. None if none are located."""
+    located = hospitals[hospitals["latitude"].notna() & hospitals["longitude"].notna()]
+    if located.empty:
+        return None
+    return [[float(located["latitude"].min()), float(located["longitude"].min())],
+            [float(located["latitude"].max()), float(located["longitude"].max())]]
+
+
 def nearest_label(hospitals: pd.DataFrame, click: dict | None) -> str | None:
     """Label of the hospital whose dot was clicked (the map reports the dot's coordinates)."""
     if not click or click.get("lat") is None:

@@ -1,4 +1,4 @@
-"""Phase 1: download CMS files, filter to one state, join hospital info, store in DuckDB."""
+"""Phase 1: download CMS files (every state), join hospital info, store in DuckDB."""
 
 from pathlib import Path
 

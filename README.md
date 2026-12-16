@@ -1,8 +1,16 @@
-# Hospital capital stress test (Missouri pilot)
+# Hospital capital stress test
 
 Screens each hospital's finances from public CMS data, estimates how much new annual
 debt or rent payment it could carry, reruns that under stress, and matches it to a rung
-on a capital ladder. Built in phases. All five phases are built: data ingestion, financial metrics, stress test, capital matcher and dashboard. Missouri only so far.
+on a capital ladder. Built in phases. All five phases are built: data ingestion, financial
+metrics, stress test, capital matcher and dashboard. It covers short-term acute and critical
+access hospitals in all 50 states and DC. It started as a Missouri pilot, and Missouri is
+still used as the worked example below.
+
+Puerto Rico (50 hospitals) and Guam, the U.S. Virgin Islands and the Northern Mariana Islands
+(5) are left out: the Census town population file does not cover Puerto Rico, and the Census
+geocoder does not cover the island areas. To run a subset, set `states:` in `config.yaml` to a
+list such as `[MO, KS]`.
 
 Screening and educational tool only. Not financial, investment, or municipal advisory advice.
 Based on public data that may be 1-2 years old.
@@ -19,18 +27,29 @@ streamlit run app.py         # the dashboard
 pytest
 ```
 
+The first `phase4.py` run geocodes about 4,400 addresses, which takes roughly an hour. It saves
+progress every 25 hospitals to `data/geo_cache.csv`, so it can be stopped and restarted, and
+later runs make no geocoding calls.
+
+**If a download or geocoding call fails with `CERTIFICATE_VERIFY_FAILED`,** antivirus software
+(Avast, for example) is inspecting HTTPS traffic with its own certificate, which Windows trusts
+but Python does not. Run `pip install pip-system-certs` in the same environment so Python uses
+the Windows certificate store. Do not turn certificate checking off.
 ## Layout
 
 | Path | What it is |
 |---|---|
 | `config.yaml` | Every data source, threshold, rate and scenario assumption |
 | `src/hcap/columns.py` | CMS column names as verified in the downloaded files, mapped to short names |
-| `src/hcap/ingest.py` | Download, filter to state, join, write DuckDB |
+| `src/hcap/ingest.py` | Download, join, write DuckDB (every state) |
+| `src/hcap/states.py` | The 50 states and DC: postal code, FIPS code, name |
+| `src/hcap/systems.py` | Health-system membership from the home office on Worksheet S-2 |
+| `src/hcap/geo.py` | Geocoding, town population, NMTC tracts |
 | `src/hcap/hcris.py` | Read interest and accumulated depreciation from raw HCRIS |
 | `src/hcap/quality.py` | Data quality checks (report only; nothing is corrected) |
 | `scripts/phase1.py` | Runs Phase 1 end to end |
 | `reports/phase1_data_quality.md` | The data quality report |
-| `data/hospitals.duckdb` | Tables `cost_report_raw`, `hgi_raw`, `hospitals` (Missouri, joined) |
+| `data/hospitals.duckdb` | Tables `cost_report_raw`, `hgi_raw`, `hospitals` (all states, joined), then `metrics`, `stress`, `matches`, `match_details` |
 
 ## Data sources
 
@@ -44,18 +63,18 @@ Joined on CCN (the 6-digit CMS Certification Number).
 
 - **Raw HCRIS, federal FY 2024** (`HOSP10FY2024.ZIP`, downloads.cms.gov): the full cost report,
   one row per cell. Used only for fields the extract leaves out. Matched on CCN + reporting
-  period, not record number, because 39 of the 135 Missouri reports were amended or settled
+  period, not record number, because 1,768 of the 6,109 reports were amended or settled
   between the two CMS snapshots and carry a new record number in HCRIS.
 
 ## Fields pulled from raw HCRIS
 
-| Field | Cells | Coverage (of 135) |
+| Field | Cells | Coverage (of 6,109 reports, all facility types) |
 |---|---|---|
-| `accumulated_depreciation` | Worksheet G lines 14, 16, 18, 20, 22, 24, 26, 28, all fund columns, sign flipped | 126 |
-| `interest_ws_a` | Worksheet A line 113 "Interest expense", column 2 (as booked) | 49 |
-| `interest_a7_booked` | A-7 Part II line 3 column 11 (capital interest booked in the capital cost centres) | 19 |
-| `interest_a7_allowable` | A-7 Part III line 3 column 11 (after reclassifications and Medicare adjustments; can be negative) | 64 |
-| `related_org_or_home_office`, `home_office_chain`, `home_office_name` | Worksheet S-2 Part I line 140 columns 1–2 and line 141 column 1 (text cells, from the alpha file) | 131 answered; 90 name a home office |
+| `accumulated_depreciation` | Worksheet G lines 14, 16, 18, 20, 22, 24, 26, 28, all fund columns, sign flipped | 5,602 |
+| `interest_ws_a` | Worksheet A line 113 "Interest expense", column 2 (as booked) | 2,235 |
+| `interest_a7_booked` | A-7 Part II line 3 column 11 (capital interest booked in the capital cost centres) | 630 |
+| `interest_a7_allowable` | A-7 Part III line 3 column 11 (after reclassifications and Medicare adjustments; can be negative) | 3,038 |
+| `related_org_or_home_office`, `home_office_chain`, `home_office_name` | Worksheet S-2 Part I line 140 columns 1–2 and line 141 column 1 (text cells, from the alpha file) | 6,028 answered; 4,026 name a home office; 3,784 give its chain number |
 
 How the cells were verified: five cells that exist in both sources (cash, total fixed assets,
 depreciation, net income, net patient revenue) agree exactly on every same-version report, the
@@ -108,11 +127,12 @@ It can overstate (line 40 includes lines of credit) or understate (system-level 
 
 **Medicaid share and Medicare share of days** = that payer's inpatient days / total inpatient days.
 A stand-in for payer mix. These day counts are believed to exclude managed-care (HMO) days,
-which would understate both shares, Medicaid especially in Missouri. Not yet confirmed.
+which would understate both shares, Medicaid especially. Not yet confirmed.
 
 ### Rules applied before the formulas
 
-- **Scope:** short-term acute and critical access hospitals only (`scope.facility_types`).
+- **Scope:** short-term acute and critical access hospitals only (`scope.facility_types`): 4,444
+  hospitals (3,075 short-term acute, 1,369 critical access) after the rules below.
 - **One report per hospital:** the latest. Reports under 180 days are dropped.
 - **Partial years:** revenue, expense and other flow amounts are scaled to 365 days.
 - **Blanks:** a blank line counts as zero only if the hospital filed that statement.
@@ -128,29 +148,57 @@ which would understate both shares, Medicaid especially in Missouri. Not yet con
   interest = long-term debt × 5% (`estimated_interest_rate`, a **placeholder**). The estimate is
   treated like booked interest: it is assumed to sit inside the hospital's reported expenses, so
   EBIDA adds it back and debt service includes it. Turn off with `estimate_missing_interest_from_debt`.
-  This covers 16 hospitals; 9 still have no usable interest figure.
+  This covers 870 hospitals; 542 still have no usable interest figure.
 
 Each hospital carries a `flags` column listing which of these caveats apply to it, and an
 `interest_source` column: `booked`, `assumed zero`, `estimated` or `missing`.
 
 ### Health systems
 
-Each cost report answers, on Worksheet S-2, whether the hospital has a home office, and names it.
-`src/hcap/systems.py` groups those names (spellings vary, so keyword aliases in `config.yaml`
-under `systems:` map them to one system). A hospital is a **system member** when its home office
-is a system in the alias list, or when two or more Missouri hospitals name the same home office.
-A hospital whose home office is only its own holding company (Liberty, Phelps, Fitzgibbon) counts
-as independent.
+Each cost report answers, on Worksheet S-2, whether the hospital has a home office, and gives
+the home office's CMS **chain number** and its **name**. `src/hcap/systems.py` uses both:
 
-59 of the 99 hospitals are system members: Mercy 15, BJC 14, SSM 7, HCA 5, CoxHealth 4,
-Mosaic 3, Community Health Systems 3, and two each for Citizens Memorial, Freeman, Prime and
-University Health. Two aliases rest on facts outside the cost report and are commented in the
-config: Saint Luke's Health System is grouped with BJC (they combined in 2024, and Saint Luke's
-other hospitals already name BJC), and "Southeast Hospital" is the home office of the two
-Mercy hospitals in Cape Girardeau and Dexter.
+1. **Grouping.** A hospital is grouped by a chain-number alias in `config.yaml`, else a name
+   alias, else its chain number, else its cleaned home office name. The chain number does most
+   of the work: it pulls spelling variants together (HCA's 152 hospitals file under several
+   spellings of the name but one number). Letter O and I in a chain number are read as 0 and 1,
+   because the same number is often typed both ways ("44H070" and "44HO70"); all 31 numbers this
+   merges were checked by hand.
+2. **Aliases** merge the regional home offices large systems file under (Mercy uses 10 numbers
+   across Missouri, Arkansas, Oklahoma and Kansas). Name aliases are kept only for keywords that
+   mean one system nationwide: "MERCY" alone would also catch Bon Secours Mercy Health,
+   Mercyhealth (Rockford) and MercyOne, which are different systems.
+3. **Membership.** A hospital is a **system member** when an alias covers it, or when at least two
+   in-scope hospitals **nationwide** share its chain number or its home office name. The count is
+   taken before the state filter, so a system with one hospital in the chosen states is still
+   recognised. A hospital whose home office is only its own holding company counts as independent.
+4. **Ignored names.** Some hospitals typed their Medicare contractor's name (Palmetto GBA, Novitas,
+   WPS, First Coast, National Government Services) as the home office. Those names are treated
+   as blank (`systems.ignore_names`).
 
-**Why it matters:** system hospitals' debt and interest often sit at the parent. Of the 50 system
-hospitals with a headroom figure, 17 show zero debt service of their own (12 of Mercy's 15).
+2,738 of the 4,444 hospitals are system members. `reports/phase2_summary.md` lists the largest
+40 systems and a **"systems to check"** table: every system whose hospitals file under more than
+one chain number, which is where a wrong grouping would show up.
+
+Known limits:
+- System names are whatever the home office filed, so one parent can appear under regional
+  names (CommonSpirit shows as "COMMONSPIRIT HEALTH FKA CHI", "DIGNITY HEALTH", "CATHOLIC HEALTH
+  INITIATIVES" and "COMMONSPIRIT MOUNTAIN REGION"). Membership is unaffected.
+- Two unrelated systems with the same name are counted together in the summary table (St. Luke's
+  in Idaho and in Iowa; Baptist Health in Arkansas and in Alabama). Membership is unaffected.
+- A few chain numbers are mistyped into another system's number (one Novant and one Adventist
+  hospital file under Tenet's). They are still members, under the wrong name.
+- Two aliases rest on facts outside the cost report and are commented in the config: Saint Luke's
+  Health System is grouped with BJC (they combined in 2024), and "Southeast Hospital" is the home
+  office of the two Mercy hospitals in Cape Girardeau and Dexter, Missouri.
+
+**Missouri, as a check:** the national method gives the same 59 system members among Missouri's
+99 hospitals as the earlier Missouri-only method (Mercy 15, BJC 14, SSM 7, HCA 5, CoxHealth 4,
+Mosaic 3, Community Health Systems 3, two each for Citizens Memorial, Freeman, Prime and
+University Health), and every financial figure is unchanged.
+
+**Why it matters:** system hospitals' debt and interest often sit at the parent. Of the 2,234
+system hospitals with a headroom figure, 634 show zero debt service of their own.
 
 ## Stress test (Phase 3)
 
@@ -204,20 +252,40 @@ screening. None is an official eligibility rule of any program, lender or invest
   its headroom is likely overstated, so read it as an upper bound.
 - **Alternates** are the other rungs it qualifies for. Each rung, met or not, gets a
   plain-English reason in `match_details`.
-- **Cannot assess:** hospitals with no headroom figure (missing interest) get no standalone
-  match. 10 hospitals; 9 of them are system members, whose primary is still system-level.
+- **Cannot assess:** hospitals with no baseline or no stressed headroom figure get no
+  standalone match: 676 of 4,444 hospitals. 504 of them are system members, whose primary
+  match is still system-level, which leaves 172 independent hospitals with no match at all.
 - **Estimated rent** for rung 6 = 7.5% of the net book value of fixed assets. This is a
   construction of this tool, not how a real lease would be priced.
 
 ### Location data
 
 - **Coordinates and census tract:** U.S. Census Bureau geocoder, from the street address.
-  The 14 addresses it cannot place are sent to OpenStreetMap's geocoder, which finds 13;
-  their tract then comes from a Census coordinate lookup. One hospital (St. Luke's East,
-  Lee's Summit) is still unlocated, so its NMTC status is unknown and it is not on the map.
-- **Town population:** the incorporated place the address falls in, from the Census Bureau's
-  city and town file (April 2020 base). Where the address lies outside town limits or was
-  not located, the mailing city's name is matched instead.
+  It places 3,950 of the 4,444 hospitals. The rest go to OpenStreetMap's geocoder, which
+  finds 446; their tract then comes from a Census coordinate lookup. 48 hospitals are still
+  unlocated, so their NMTC status is unknown and they are not on the map. Results are kept
+  in `data/geo_cache.csv`.
+- **Town population** comes from the Census Bureau's city and town file (April 2020 base).
+  The first of these that applies is used:
+  1. the incorporated city, town or village the address falls in (3,835 hospitals);
+  2. the town or township it falls in, but only in the 12 states where towns and townships
+     are real local governments: CT, ME, MA, MI, MN, NH, NJ, NY, PA, RI, VT, WI
+     (`location.township_states`; 203 hospitals). Elsewhere a township is often only a
+     survey area, so its population says little about the community;
+  3. the mailing city's name, matched against towns in the same state only, so Springfield,
+     Missouri is never given Springfield, Illinois' population (266 hospitals);
+  4. otherwise unknown (140 hospitals), and the USDA rung reports that it cannot tell.
+- **Unknown town population** is mostly hospitals in unincorporated communities. All 20
+  Hawaii hospitals are unknown, because Hawaii has no incorporated towns. The others are
+  mostly in California (19), Florida (16), Maryland (14), Arizona (13) and Virginia (9):
+  places like Silver Spring MD, Arlington VA, Lehigh Acres FL, and Indian Health Service
+  hospitals on reservations.
+- **Geocoder slips:** a geocoder can put an address on the wrong street with the same name.
+  For example, 100 W Main St, Springfield, Ohio is placed in Clifton village, a few miles
+  away in the same ZIP code. For 247 hospitals the geocoded town differs from the mailing
+  city. Most are real suburbs (a Lake Success hospital with a New Hyde Park mailing address)
+  or spelling differences. None of the 247 gets a USDA match, the only rung that uses town
+  population.
 - **NMTC low-income tracts:** the CDFI Fund's eligibility dataset (2016-2020 ACS, 2020 tracts).
 - A town of 20,000 or fewer is not the same as USDA-eligible: small suburbs of large metro
   areas pass this screen. USDA's own eligibility map is the real test.
@@ -230,6 +298,10 @@ screening. None is an official eligibility rule of any program, lender or invest
 streamlit run app.py
 ```
 
+- **State picker** at the top of the left sidebar. The page opens on `dashboard.default_state`
+  (Missouri). The map zooms to the chosen state, and the counts, hospital list and table show
+  that state only. Only that state is recalculated when a slider moves, so the page stays
+  quick even for Texas (about 370 hospitals).
 - **Map:** one dot per hospital, coloured by stressed headroom as a share of net patient
   revenue (red = negative, blue = positive, grey = cannot assess). The colour bands are
   `dashboard.headroom_margin_bands` in `config.yaml`. A dark ring marks a hospital that is part
@@ -240,7 +312,8 @@ streamlit run app.py
 - **Sliders** in the left sidebar change the target coverage ratio, the three shock sizes
   and the variable cost share. The stress test and the capital matches are recalculated on
   every change; the Phase 2 metrics are not affected.
-- **Table:** every hospital, sortable by clicking a column heading, with a CSV download.
+- **Table:** every hospital in the state, sortable by clicking a column heading, with a CSV
+  download. The national tables are in `reports/`.
 - The page logic lives in `app.py`; everything it calculates is in `src/hcap/dashboard.py`.
 
 ### What the stress test cannot see
@@ -249,6 +322,10 @@ streamlit run app.py
   the parent borrows. Their debt service reads as zero and their headroom is overstated. They
   are identified and routed to system-level financing, but the system's own debt is not
   measured: that needs the system's audited financial statements, which are not CMS data.
-- 16 hospitals' interest is an estimate (long-term debt × a placeholder rate).
-- 10 of the 99 hospitals still get no headroom: 9 have no usable interest figure and no
-  long-term debt to estimate it from, and 1 (Northeast Regional) has unusable short-term notes.
+- 870 hospitals' interest is an estimate (long-term debt × a placeholder rate).
+- 676 of the 4,444 hospitals get no stressed headroom:
+  - 617 have no baseline headroom. 542 of them have no usable interest figure and no
+    long-term debt to estimate it from. The other 75 have no balance sheet, unusable debt
+    fields, or an income statement too incomplete to give EBIDA.
+  - 59 have a baseline but cannot be stressed, almost all because their Medicaid revenue
+    cannot be estimated (no Worksheet S-10 figure and no Medicaid day count).

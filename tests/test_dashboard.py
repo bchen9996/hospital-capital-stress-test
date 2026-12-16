@@ -10,6 +10,13 @@ from hcap.config import load_config
 
 ROOT = Path(__file__).resolve().parents[1]
 BANDS = [-0.05, 0.0, 0.05]
+HOSPITAL_PICKER = "Hospital (or click a dot on the map)"
+needs_db = pytest.mark.skipif(not (ROOT / "data" / "hospitals.duckdb").exists(), reason="database not built")
+
+
+def picker(app, label: str):
+    """A selectbox found by its label (the sidebar's state picker comes first on the page)."""
+    return next(box for box in app.selectbox if box.label == label)
 
 
 def test_band_color_picks_the_right_band() -> None:
@@ -59,7 +66,7 @@ def test_bigger_shock_never_raises_stressed_headroom() -> None:
     assert stressed(0.20) < stressed(0.10) < stressed(0.0)
 
 
-@pytest.mark.skipif(not (ROOT / "data" / "hospitals.duckdb").exists(), reason="database not built")
+@needs_db
 def test_app_renders_without_error() -> None:
     from streamlit.testing.v1 import AppTest
 
@@ -68,7 +75,7 @@ def test_app_renders_without_error() -> None:
     assert any(dash.DISCLAIMER in caption.value for caption in app.caption)
 
 
-@pytest.mark.skipif(not (ROOT / "data" / "hospitals.duckdb").exists(), reason="database not built")
+@needs_db
 def test_sliders_recalculate_the_page() -> None:
     from streamlit.testing.v1 import AppTest
 
@@ -79,6 +86,12 @@ def test_sliders_recalculate_the_page() -> None:
     volume.set_value(0.30).run()
     assert not app.exception
     assert negative(app) > before  # a deeper volume drop pushes more hospitals negative
+
+
+def test_map_bounds_wrap_located_hospitals_only() -> None:
+    hospitals = pd.DataFrame({"latitude": [38.0, 39.5, None], "longitude": [-94.0, -90.1, None]})
+    assert dash.map_bounds(hospitals) == [[38.0, -94.0], [39.5, -90.1]]
+    assert dash.map_bounds(hospitals.iloc[2:]) is None
 
 
 def test_nearest_label_finds_the_clicked_dot() -> None:
@@ -93,13 +106,36 @@ def test_ring_color_marks_only_confirmed_system_members() -> None:
         assert dash.ring_color(value) == dash.INDEPENDENT_RING
 
 
-@pytest.mark.skipif(not (ROOT / "data" / "hospitals.duckdb").exists(), reason="database not built")
+@needs_db
+def test_opens_on_the_default_state() -> None:
+    from streamlit.testing.v1 import AppTest
+
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
+    assert picker(app, "State").value == load_config()["dashboard"]["default_state"]
+    assert app.title[0].value.endswith("Missouri")
+
+
+@needs_db
+def test_switching_state_redraws_for_that_state() -> None:
+    from streamlit.testing.v1 import AppTest
+
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
+    picker(app, "State").set_value("KS").run()
+    assert not app.exception
+    assert app.title[0].value.endswith("Kansas")
+    assert all(o.endswith(")") for o in picker(app, HOSPITAL_PICKER).options)
+    assert not any(o.startswith("Mercy Hospital Springfield") for o in picker(app, HOSPITAL_PICKER).options)
+    picker(app, "State").set_value("TX").run()
+    assert not app.exception and app.title[0].value.endswith("Texas")
+
+
+@needs_db
 def test_system_hospital_shows_its_standalone_result() -> None:
     from streamlit.testing.v1 import AppTest
 
     app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
-    pick = next(o for o in app.selectbox[0].options if o.startswith("Mercy Hospital Springfield"))
-    app.selectbox[0].set_value(pick).run()
+    pick = next(o for o in picker(app, HOSPITAL_PICKER).options if o.startswith("Mercy Hospital Springfield"))
+    picker(app, HOSPITAL_PICKER).set_value(pick).run()
     assert not app.exception
     assert any("System-level financing" in box.value for box in app.info)
     assert any("If it stood alone" in md.value for md in app.markdown)

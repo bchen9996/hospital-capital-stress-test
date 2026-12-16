@@ -38,9 +38,17 @@ def section(title: str, frame: pd.DataFrame, note: str = "") -> str:
     return f"## {title} ({len(frame)})\n\n{note}\n\n{body}\n"
 
 
+def by_state(hospitals: pd.DataFrame) -> pd.DataFrame:
+    """Reports and hospitals per state, with how many matched each source."""
+    return (hospitals.groupby("state")
+            .agg(reports=("ccn", "size"), hospitals=("ccn", "nunique"),
+                 matched_care_compare=("hgi_matched", "sum"), matched_hcris=("hcris_matched", "sum"))
+            .reset_index())
+
+
 def main() -> None:
     cfg = load_config()
-    data, q, state = cfg["data"], cfg["quality"], cfg["state"]
+    data, q = cfg["data"], cfg["quality"]
     raw_dir = ROOT / data["raw_dir"]
     year = data["cost_report_year"]
 
@@ -51,8 +59,9 @@ def main() -> None:
     for i, name in enumerate(cost_raw.columns, 1):
         print(f"  {i:>3}. {name}")
 
+    # Every state is loaded: health-system membership is counted nationwide in Phase 2,
+    # which then keeps only the states named in config.yaml.
     cost = ingest.tidy_cost_report(cost_raw)
-    cost = cost[cost["state"] == state]
     cost = ingest.add_period_fields(cost, q["full_year_min_days"], q["full_year_max_days"])
     hospitals = ingest.join_hgi(cost, ingest.tidy_hgi(hgi_raw))
     hospitals = add_hcris(hospitals, data["hcris_url"], year, raw_dir)
@@ -68,11 +77,13 @@ def main() -> None:
     })
 
     report = "\n".join([
-        f"# Phase 1 data quality report: {state}, cost report file {year}\n",
-        f"{len(hospitals)} cost reports for {hospitals['ccn'].nunique()} hospitals (CCNs). "
-        f"{int(hospitals['hgi_matched'].sum())} matched to Hospital General Information; "
+        f"# Phase 1 data quality report: all states, cost report file {year}\n",
+        f"{len(hospitals)} cost reports for {hospitals['ccn'].nunique()} hospitals (CCNs), every facility "
+        f"type. {int(hospitals['hgi_matched'].sum())} matched to Hospital General Information; "
         f"{int(hospitals['hcris_matched'].sum())} matched to raw HCRIS, of which "
         f"{int(hospitals['hcris_same_version'].sum())} are the same version of the report.\n",
+        section("Reports by state", by_state(hospitals),
+                "All facility types. Phase 2 narrows to the in-scope types and the states in config.yaml."),
         section("Raw HCRIS: fields added", quality.missing_summary(hospitals, quality.HCRIS_FIELDS),
                 "Three candidate interest measures are pulled; none has been chosen yet. "
                 "A blank means the hospital reported nothing in that cell."),
