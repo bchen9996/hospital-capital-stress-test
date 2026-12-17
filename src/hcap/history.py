@@ -1,0 +1,110 @@
+"""Several years of cost reports, for HUD Section 242's three-year test (24 CFR 242.16(a)(2)).
+
+The latest year drives every other part of the tool. The earlier years feed only the
+HUD/bank rung and the multi-year figures shown in the Phase 2 report and the dashboard.
+
+A "year" is a hospital's report in one CMS file, chosen and cleaned by the same rules as
+the latest year (prepare.py). A year is *usable* when both its operating margin and its
+debt service coverage can be calculated.
+"""
+
+import numpy as np
+import pandas as pd
+
+from hcap import metrics
+
+YEAR_COLUMNS = [
+    "ccn", "file_year", "fy_end", "operating_revenue", "operating_expense", "operating_margin",
+    "ebida", "existing_debt_service", "debt_service_coverage", "interest_source",
+]
+
+
+def yearly_figures(df: pd.DataFrame, file_year: int) -> pd.DataFrame:
+    """One row per hospital for one CMS file year: the figures HUD's test reads.
+
+    `df` is a frame from prepare.compute_metrics for that year.
+    """
+    return df.assign(file_year=file_year)[YEAR_COLUMNS]
+
+
+def usable(years: pd.DataFrame) -> pd.Series:
+    """True where a year has both an operating margin and a debt service coverage figure."""
+    return years["operating_margin"].notna() & years["debt_service_coverage"].notna()
+
+
+def average_coverage(coverage: pd.Series) -> float:
+    """Mean of the yearly coverage ratios, over the years that have debt payments.
+
+    A year with no debt payments is +inf (cash flow positive) or -inf (not) and is left out of
+    the mean, so one debt-free year cannot swamp it. If no year has debt payments, the result
+    is +inf when cash flow was positive every year and -inf otherwise.
+    """
+    finite = coverage[np.isfinite(coverage)]
+    if len(finite):
+        return float(finite.mean())
+    return float("inf") if (coverage == np.inf).all() else float("-inf")
+
+
+def positive_streak(margins_latest_first: pd.Series) -> int:
+    """How many of the most recent years in a row had a positive operating margin."""
+    count = 0
+    for margin in margins_latest_first:
+        if not margin > 0:
+            break
+        count += 1
+    return count
+
+
+def window(years: pd.DataFrame, latest_year: int, years_needed: int) -> pd.DataFrame:
+    """The usable years among the `years_needed` most recent file years, latest first."""
+    recent = years["file_year"].between(latest_year - years_needed + 1, latest_year)
+    return years[recent & usable(years)].sort_values(["ccn", "file_year"], ascending=[True, False])
+
+
+def multi_year_summary(years: pd.DataFrame, latest_year: int, years_needed: int) -> pd.DataFrame:
+    """Per hospital: usable years in the window, and HUD's figures where every year is usable.
+
+    Columns: usable_years; aggregate_operating_margin (total operating income / total operating
+    revenue, HUD's "aggregate"); average_debt_service_coverage (see average_coverage); and
+    recent_positive_margin_years (for HUD's turnaround exception). The last three are missing
+    unless all `years_needed` years are usable.
+    """
+    usable_years = window(years, latest_year, years_needed)
+    counts = usable_years.groupby("ccn").size().rename("usable_years")
+    complete = usable_years[usable_years["ccn"].map(counts) == years_needed].groupby("ccn", sort=False)
+    totals = complete[["operating_revenue", "operating_expense"]].sum()
+    return pd.concat([
+        counts,
+        metrics.operating_margin(totals["operating_revenue"], totals["operating_expense"])
+        .rename("aggregate_operating_margin"),
+        complete["debt_service_coverage"].agg(average_coverage).rename("average_debt_service_coverage"),
+        complete["operating_margin"].agg(positive_streak).rename("recent_positive_margin_years"),
+    ], axis=1).rename_axis("ccn").reset_index()
+
+
+def wide_columns(years: pd.DataFrame, fields: tuple[str, ...] = ("operating_margin", "debt_service_coverage")) -> pd.DataFrame:
+    """One row per hospital, one column per field and year, e.g. operating_margin_fy2022 (for the CSV)."""
+    wide = years.pivot(index="ccn", columns="file_year", values=list(fields))
+    wide.columns = [f"{field}_fy{year}" for field, year in wide.columns]
+    return wide.reset_index()
+
+
+def year_table(years: pd.DataFrame) -> pd.DataFrame:
+    """Per file year: hospitals with a report, how many are usable, the median operating margin,
+    and the median coverage among hospitals with debt payments (debt-free ones are infinite)."""
+    data = years.assign(usable=usable(years))
+    return data.groupby("file_year").agg(
+        hospitals=("ccn", "size"),
+        usable=("usable", "sum"),
+        median_operating_margin=("operating_margin", lambda s: round(float(s.median()), 4)),
+        median_coverage_with_debt=("debt_service_coverage", lambda s: round(float(s[np.isfinite(s)].median()), 2)),
+    ).reset_index()
+
+
+def margin_trend(years: pd.DataFrame, first_year: int, last_year: int) -> pd.DataFrame:
+    """How many hospitals' operating margin rose, fell or held between two years (both usable)."""
+    both = years[usable(years)].pivot(index="ccn", columns="file_year", values="operating_margin")
+    both = both[[first_year, last_year]].dropna()
+    change = both[last_year] - both[first_year]
+    labels = np.select([change > 0, change < 0], ["improved", "worsened"], "unchanged")
+    return pd.Series(labels).value_counts().rename_axis("operating margin").reset_index(name="hospitals")

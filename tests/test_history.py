@@ -1,0 +1,73 @@
+"""Multi-year figures for HUD's three-year test, checked on small hand-built examples."""
+
+import math
+
+import pandas as pd
+import pytest
+
+from hcap import history
+
+INF = math.inf
+
+
+def years(rows: list[tuple]) -> pd.DataFrame:
+    """Yearly figures: (ccn, file_year, revenue, expense, margin, coverage)."""
+    frame = pd.DataFrame(rows, columns=["ccn", "file_year", "operating_revenue", "operating_expense",
+                                        "operating_margin", "debt_service_coverage"])
+    return frame.assign(fy_end=pd.to_datetime(frame["file_year"].astype(str) + "-06-30"))
+
+
+def test_aggregate_margin_is_pooled_not_averaged() -> None:
+    # Revenue 900 / 900 / 100 and operating income 90 / 90 / -50: pooled 130 / 1900 = 6.84%,
+    # while the plain average of the margins (10%, 10%, -50%) is -10%.
+    frame = years([("A", 2022, 900, 810, 0.10, 2.0), ("A", 2023, 900, 810, 0.10, 2.0), ("A", 2024, 100, 150, -0.50, 2.0)])
+    out = history.multi_year_summary(frame, 2024, 3).iloc[0]
+    assert out["aggregate_operating_margin"] == pytest.approx(130 / 1900)
+
+
+def test_average_coverage_skips_years_without_debt_payments() -> None:
+    assert history.average_coverage(pd.Series([2.0, INF, 1.0])) == pytest.approx(1.5)
+    assert history.average_coverage(pd.Series([2.0, -INF, 1.0])) == pytest.approx(1.5)
+
+
+def test_no_debt_in_any_year_needs_positive_cash_flow_every_year() -> None:
+    assert history.average_coverage(pd.Series([INF, INF, INF])) == INF
+    assert history.average_coverage(pd.Series([INF, -INF, INF])) == -INF
+
+
+def test_usable_years_count_only_years_with_margin_and_coverage() -> None:
+    frame = years([
+        ("A", 2022, 100, 95, 0.05, 2.0), ("A", 2023, 100, 95, 0.05, None), ("A", 2024, 100, 95, 0.05, 2.0),
+        ("B", 2022, 100, 95, 0.05, 2.0), ("B", 2023, 100, 95, 0.05, 2.0), ("B", 2024, 100, 95, 0.05, 2.0),
+    ])
+    out = history.multi_year_summary(frame, 2024, 3).set_index("ccn")
+    assert out.loc["A", "usable_years"] == 2 and pd.isna(out.loc["A", "aggregate_operating_margin"])
+    assert out.loc["B", "usable_years"] == 3 and out.loc["B", "aggregate_operating_margin"] == pytest.approx(0.05)
+
+
+def test_years_outside_the_window_are_ignored() -> None:
+    frame = years([("A", 2021, 100, 50, 0.5, 9.0), ("A", 2023, 100, 95, 0.05, 2.0), ("A", 2024, 100, 95, 0.05, 2.0)])
+    assert history.multi_year_summary(frame, 2024, 3).iloc[0]["usable_years"] == 2
+
+
+def test_recent_positive_margin_years_counts_back_from_the_latest() -> None:
+    assert history.positive_streak(pd.Series([0.02, 0.01, -0.03])) == 2
+    assert history.positive_streak(pd.Series([-0.01, 0.05, 0.05])) == 0
+    assert history.positive_streak(pd.Series([0.0, 0.05])) == 0  # zero is not positive
+    frame = years([("A", 2022, 100, 120, -0.2, 1.0), ("A", 2023, 100, 99, 0.01, 1.0), ("A", 2024, 100, 98, 0.02, 1.0)])
+    assert history.multi_year_summary(frame, 2024, 3).iloc[0]["recent_positive_margin_years"] == 2
+
+
+def test_wide_columns_are_named_by_year() -> None:
+    frame = years([("A", 2023, 100, 95, 0.05, 2.0), ("A", 2024, 100, 90, 0.10, 3.0)])
+    wide = history.wide_columns(frame)
+    assert list(wide.columns) == ["ccn", "operating_margin_fy2023", "operating_margin_fy2024",
+                                  "debt_service_coverage_fy2023", "debt_service_coverage_fy2024"]
+    assert wide.iloc[0]["operating_margin_fy2024"] == pytest.approx(0.10)
+
+
+def test_margin_trend_compares_first_and_last_year() -> None:
+    frame = years([("A", 2022, 100, 95, 0.05, 2.0), ("A", 2024, 100, 90, 0.10, 2.0),
+                   ("B", 2022, 100, 95, 0.05, 2.0), ("B", 2024, 100, 99, 0.01, 2.0)])
+    trend = history.margin_trend(frame, 2022, 2024).set_index("operating margin")["hospitals"]
+    assert trend.to_dict() == {"improved": 1, "worsened": 1}

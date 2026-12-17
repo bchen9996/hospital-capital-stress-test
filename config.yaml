@@ -20,6 +20,17 @@ data:
   # overlapping fields from HCRIS so every input comes from the same version.
   prefer_hcris_when_versions_differ: true
   cost_report_url: "https://data.cms.gov/sites/default/files/2026-10/46b1f5a0-a9dd-4431-beee-2ee7194b4135/CostReport_2024_Final.csv"
+  # Earlier years, read the same way and cleaned by the same rules. They feed only HUD
+  # Section 242's three-year test (24 CFR 242.16(a)(2)) on the capital ladder, and the
+  # three-year figures shown in the Phase 2 report and the dashboard. The latest year
+  # above drives every other metric, the stress test and every other rung.
+  earlier_years:
+    2023:
+      cost_report_url: "https://data.cms.gov/sites/default/files/2026-10/e48e1326-aeeb-4ad4-acf6-a506871b6d20/CostReport_2023_Final.csv"
+      hcris_url: "https://downloads.cms.gov/FILES/HCRIS/HOSP10FY2023.ZIP"
+    2022:
+      cost_report_url: "https://data.cms.gov/sites/default/files/2026-10/1be4ec08-6d9d-4e05-b871-c4d74fe81089/CostReport_2022_Final.csv"
+      hcris_url: "https://downloads.cms.gov/FILES/HCRIS/HOSP10FY2022.ZIP"
   # CMS "Hospital General Information" (Care Compare), dataset xubh-q36u.
   hgi_url: "https://data.cms.gov/provider-data/sites/default/files/resources/893c372430d9d71a1c52737d01239d47_1785189955/Hospital_General_Information.csv"
 
@@ -242,8 +253,9 @@ location:
   nmtc_tracts_url: "https://www.cdfifund.gov/system/files?file=2026-09/NMTC_LIC_Eligibility_Dataset_9_3_2026.xlsx"
 
 # Capital ladder rules (Phase 4). These are SCREENS, not eligibility decisions: passing one
-# means the hospital looks like a candidate, nothing more. Each value is labelled SOURCED,
-# ONE-YEAR STAND-IN or PLACEHOLDER. Each section's `source` text is quoted in the reasons
+# means the hospital looks like a candidate, nothing more. Each value is labelled SOURCED
+# or PLACEHOLDER (ONE-YEAR STAND-IN marks the HUD fallback for hospitals with fewer than three
+# years of cost reports). Each section's `source` text is quoted in the reasons
 # the tool gives, so a citation only needs changing here.
 capital_ladder:
   system_members:
@@ -256,15 +268,28 @@ capital_ladder:
     max_town_population: 20000
     source: "federal law for Community Facilities, 7 U.S.C. 1991(a)(13)(C)"
   hud_bank:
-    # ONE-YEAR STAND-IN for HUD Section 242's three-year tests, 24 CFR 242.16(a)(2):
-    # aggregate operating margin over the 3 most recent audited years of at least 0%, and
-    # average debt service coverage of at least 1.25. This tool has one year of data, so it
-    # applies both to that year. HUD's coverage ratio is (net income + interest + depreciation
-    # + amortization) / (current portion of long-term debt + interest), which is how this tool
-    # computes EBIDA / debt service. Banks publish no standard, so HUD's floors stand in for both.
+    # SOURCED: HUD Section 242's tests, 24 CFR 242.16(a)(2), over the 3 most recent years:
+    #   (i)  aggregate operating margin of at least 0%. Aggregate = total operating income over
+    #        the three years / total operating revenue (HUD does not define it; pooling is the
+    #        plain reading). Turnaround exception: positive operating margin in each of the two
+    #        most recent years.
+    #   (ii) average debt service coverage of at least 1.25 (the mean of the yearly ratios, over
+    #        the years that have debt payments; with none in any year, cash flow must be positive
+    #        every year). Turnaround exception: at least 1.4 in the most recent year.
+    # HUD decides each turnaround case; the reasons say when a hospital passes only that way.
+    # HUD's coverage ratio is (net income + interest + depreciation + amortization) / (current
+    # portion of long-term debt + interest), which is how this tool computes EBIDA / debt service,
+    # except that HUD takes the current portion from the previous year's statement and this tool
+    # uses the same year's. Cost reports are not the audited statements HUD requires.
+    # ONE-YEAR STAND-IN: a hospital with fewer than `years` usable cost reports is tested on the
+    # latest year alone, and its reason says so. Banks publish no standard, so HUD's tests stand
+    # in for both.
+    years: 3
     min_operating_margin: 0.0
     min_debt_service_coverage: 1.25
-    source: "HUD Section 242, 24 CFR 242.16(a)(2), applied to one year; HUD uses three audited years"
+    turnaround_positive_margin_years: 2
+    turnaround_min_debt_service_coverage: 1.4
+    source: "HUD Section 242, 24 CFR 242.16(a)(2)"
   bonds:
     # SOURCED: "solid" = even in the worst stress scenario, EBIDA covers existing debt service
     # at least this many times. Fitch's median EBITDA debt service coverage for BBB-rated

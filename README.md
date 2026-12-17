@@ -27,6 +27,10 @@ streamlit run app.py         # the dashboard
 pytest
 ```
 
+`phase1.py` downloads three years of CMS files: three cost report extracts (about 4 MB each) and
+three raw HCRIS zips (about 135 MB each). Unzipped, the HCRIS files take about 2.7 GB in
+`data/raw/hcris`. The earlier two years feed only HUD's three-year test (see the capital ladder).
+
 The first `phase4.py` run geocodes about 4,400 addresses, which takes roughly an hour. It saves
 progress every 25 hospitals to `data/geo_cache.csv`, so it can be stopped and restarted, and
 later runs make no geocoding calls.
@@ -47,9 +51,10 @@ the Windows certificate store. Do not turn certificate checking off.
 | `src/hcap/geo.py` | Geocoding, town population, NMTC tracts |
 | `src/hcap/hcris.py` | Read interest and accumulated depreciation from raw HCRIS |
 | `src/hcap/quality.py` | Data quality checks (report only; nothing is corrected) |
+| `src/hcap/history.py` | The earlier years: HUD's aggregate operating margin and average coverage |
 | `scripts/phase1.py` | Runs Phase 1 end to end |
 | `reports/phase1_data_quality.md` | The data quality report |
-| `data/hospitals.duckdb` | Tables `cost_report_raw`, `hgi_raw`, `hospitals` (all states, joined), then `metrics`, `stress`, `matches`, `match_details` |
+| `data/hospitals.duckdb` | Tables `cost_report_raw`, `hgi_raw`, `hospitals` (latest year, all states, joined), `hospitals_history` (earlier years), then `metrics`, `metrics_history` (each hospital's figures for every year), `stress`, `matches`, `match_details` |
 
 ## Data sources
 
@@ -57,6 +62,9 @@ the Windows certificate store. Do not turn certificate checking off.
   117 fields from Form CMS-2552-10. The "2024" file holds reports whose fiscal year *begins*
   in federal fiscal year 2024 (October 2023 to September 2024), so year-ends run from
   mid-2024 to August 2025.
+- **The same extract for 2023 and 2022** (same 117 columns), read and cleaned the same way.
+  They are used only for HUD Section 242's three-year test and the multi-year figures in the
+  Phase 2 report and the dashboard. Every other figure comes from the 2024 file.
 - **CMS Hospital General Information** (Care Compare): hospital type, ownership, star rating, address.
 
 Joined on CCN (the 6-digit CMS Certification Number).
@@ -64,7 +72,8 @@ Joined on CCN (the 6-digit CMS Certification Number).
 - **Raw HCRIS, federal FY 2024** (`HOSP10FY2024.ZIP`, downloads.cms.gov): the full cost report,
   one row per cell. Used only for fields the extract leaves out. Matched on CCN + reporting
   period, not record number, because 1,768 of the 6,109 reports were amended or settled
-  between the two CMS snapshots and carry a new record number in HCRIS.
+  between the two CMS snapshots and carry a new record number in HCRIS. Raw HCRIS for federal
+  FY 2023 and 2022 does the same job for the earlier years; every one of their reports matched.
 
 ## Fields pulled from raw HCRIS
 
@@ -203,6 +212,33 @@ University Health). At the time of that change every Missouri financial figure a
 **Why it matters:** system hospitals' debt and interest often sit at the parent. Of the 2,234
 system hospitals with a headroom figure, 634 show zero debt service of their own.
 
+### Multi-year figures (for HUD's three-year test)
+
+HUD Section 242 judges a hospital on its three most recent years, so Phase 2 also measures the
+2023 and 2022 cost reports. Each earlier file goes through exactly the same rules as the latest:
+one report per hospital, partial years scaled to 12 months, the same blank and interest rules.
+Missing interest is estimated with **that year's** median reported rate, worked out nationally
+from that year's file: 4.00% in 2022 (1,584 hospitals), 4.24% in 2023 (1,556) and 4.29% in 2024.
+
+A year is **usable** when both its operating margin and its debt service coverage can be
+calculated. Of the 4,444 hospitals, 3,509 have three usable years, 339 have two, 176 have one
+and 420 have none (almost all of these also have no usable latest year, so they cannot be
+assessed at all).
+
+- **Aggregate operating margin** = total operating income over the three years ÷ total
+  operating revenue. HUD does not define "aggregate"; pooling the years is the plain reading.
+- **Average debt service coverage** = the mean of the three yearly coverage ratios, over the
+  years that have debt payments. A year with no debt payments is left out of the mean, so it
+  cannot swamp it; if no year has debt payments, the test counts as met only when cash flow was
+  positive in every year.
+
+Margins have been recovering: the median operating margin was −5.3% in 2022, −3.3% in 2023 and
+−2.4% in 2024, and 2,285 hospitals improved between 2022 and 2024 while 1,284 got worse. Because
+earlier years were worse, three-year figures are usually tougher than the latest year alone.
+
+`phase2_summary.md` shows these counts; `phase2_metrics.csv` has each year's operating margin and
+coverage (`operating_margin_fy2022` and so on); table `metrics_history` has every year in long form.
+
 ## Stress test (Phase 3)
 
 Formulas are in `src/hcap/stress.py`. Every parameter is under `stress:` in `config.yaml`.
@@ -261,16 +297,38 @@ gives quotes the source of the threshold it used.
 | 1. Grants / affiliation / Rural Emergency Hospital conversion | Baseline headroom is negative. Also the fallback when headroom is positive but no other rung fits. |
 | 2. USDA Community Facilities loan | Baseline headroom is not negative, and the town has 20,000 people or fewer (the limit in federal law) |
 | 3. CDFI / New Markets Tax Credits | Baseline headroom is not negative, and the census tract is on the CDFI Fund's NMTC low-income list |
-| 4. HUD Section 242 / bank loan | Operating margin of at least 0% and debt service coverage of at least 1.25x (HUD's floors, applied to one year), and stressed headroom stays above zero |
+| 4. HUD Section 242 / bank loan | Over the three most recent years, an aggregate operating margin of at least 0% and average debt service coverage of at least 1.25x, or HUD's turnaround exceptions (HUD's tests); and stressed headroom stays above zero. With fewer than three usable years, both floors are applied to the latest year. |
 | 5. Tax-exempt municipal bonds | Even in the worst stress scenario, EBIDA covers existing debt service at least 3.0 times (Fitch's BBB median), and net patient revenue is at least $75M (placeholder) |
 | 6. Sale-leaseback / REIT capital | Combined-scenario EBIDA covers existing debt service plus an estimated rent at least 2.8 times (the coverage of a hospital REIT's current tenants). Always shown with a warning; never the primary match. |
 
-- **HUD Section 242** looks at three audited years: an operating margin of at least 0% for the
-  three years combined, and debt service coverage averaging at least 1.25. This tool has one
-  year, so it applies both floors to that year. HUD counts some non-patient income (cafeteria,
-  parking) as operating revenue; this tool does not (`operating_revenue_includes_other_income`),
-  so its operating margin can be slightly lower than HUD's. Banks publish no standard, so HUD's
-  floors stand in for both.
+- **HUD Section 242** ([24 CFR 242.16(a)(2)](https://www.law.cornell.edu/cfr/text/24/242.16))
+  looks at the three most recent years:
+  1. an **aggregate operating margin** of at least 0%, unless the hospital has turned around:
+     a positive operating margin in each of the last two years;
+  2. **average debt service coverage** of at least 1.25, unless it has turned around: at least
+     1.4 in the most recent year.
+
+  The tool applies both, exceptions included. HUD decides each turnaround case, so a reason that
+  passes only through an exception says so. A hospital with fewer than three usable years is
+  tested on the latest year alone, and its reason says that too (a one-year stand-in). Banks
+  publish no standard, so HUD's tests stand in for both.
+- **How the HUD rung changed with three years.** Of the 3,768 hospitals with headroom figures,
+  3,480 are tested on three years, 286 on the latest year alone, and 2 have no operating margin.
+  1,098 meet the rung, against 1,184 under the old one-year test:
+  - 124 lost it, every one on the three-year margin: a positive 2024 that does not make up for
+    earlier losses (122 of them lost money in both 2022 and 2023).
+  - 38 gained it: each lost money in 2024, but not over the three years (23 were in the black in
+    both earlier years). 2 of the 38 pass the coverage test only through the turnaround exception.
+
+  Primary matches on this rung went from 138 to 124; "if it stood alone" from 477 to 440.
+  `phase4_summary.md` breaks down each test and each exception.
+- **Where this tool's figures differ from HUD's:**
+  - Cost reports are not the audited financial statements HUD requires.
+  - HUD counts some non-patient income (cafeteria, parking) as operating revenue; this tool does
+    not (`operating_revenue_includes_other_income`), so its operating margin can be slightly
+    lower than HUD's.
+  - HUD's coverage denominator uses the current portion of long-term debt from the *previous*
+    year's statement; this tool uses the same year's short-term notes, as it does everywhere.
 - **Debt service coverage** is EBIDA ÷ (interest + current portion of long-term debt), the same
   shape as HUD's definition. With no debt payments at all, coverage counts as met when cash flow
   is positive. This means a debt-free hospital with only slightly positive stressed cash flow
@@ -328,7 +386,8 @@ gives quotes the source of the threshold it used.
 Every threshold, rate and scenario size lives in `config.yaml` with a label:
 
 - **Sourced:** taken from a law, a regulation, a published rate or a published report, with a date.
-- **One-year stand-in:** a real rule that needs more years of data than this tool has.
+- **One-year stand-in:** a real multi-year rule applied to one year, because the hospital has
+  too few usable years of cost reports (now only the HUD fallback).
 - **Anchored scenario:** a stress size taken from a real recent episode. It is still a "what if".
 - **Placeholder:** no public figure exists, so the number is this tool's choice.
 - **Assumption:** a modelling choice, not a published figure.
@@ -340,7 +399,8 @@ relying on them.
 |---|---|---|---|---|
 | USDA town population limit | 20,000 | [7 U.S.C. 1991(a)(13)(C)](https://www.law.cornell.edu/uscode/text/7/1991); [7 CFR 3570.53](https://www.law.cornell.edu/cfr/text/7/3570.53) | law | sourced |
 | USDA Community Facilities rate, term | 4.75%, 40 years | [USDA Rural Development](https://www.rd.usda.gov/programs-services/community-facilities/community-facilities-direct-loan-grant-program): market tier (intermediate 4.625%, poverty 4.50%); up to 40 years or the facility's useful life | Oct–Dec 2026 | sourced |
-| HUD / bank floors | operating margin ≥ 0%, coverage ≥ 1.25x | [24 CFR 242.16(a)(2)](https://www.law.cornell.edu/cfr/text/24/242.16), three audited years | regulation | one-year stand-in |
+| HUD / bank floors | aggregate operating margin ≥ 0%, average coverage ≥ 1.25x, over 3 years | [24 CFR 242.16(a)(2)(i)–(ii)](https://www.law.cornell.edu/cfr/text/24/242.16), three most recent audited years | regulation | sourced (one-year stand-in for hospitals with fewer than three usable years) |
+| HUD turnaround exceptions | positive margin in each of the last 2 years; coverage ≥ 1.4x in the latest year | [24 CFR 242.16(a)(2)(i)–(ii)](https://www.law.cornell.edu/cfr/text/24/242.16); HUD decides each case | regulation | sourced |
 | Target coverage for headroom | 1.25x | [24 CFR 242.16(a)(2)(ii) and (a)(4)(ii)](https://www.law.cornell.edu/cfr/text/24/242.16) | regulation | sourced |
 | HUD Section 242 term, premium | 25 years; 0.70% a year | [HUD Section 242](https://hud.gov/federal_housing_administration/healthcare_facilities/section_242/About_242); premium table in [Federal Register 2025-11808](https://www.govinfo.gov/content/pkg/FR-2025-06-26/html/2025-11808.htm) | Jun 2025 | sourced |
 | HUD Section 242 interest rate | 5.5% | none: set by the market for each loan | | placeholder |
@@ -353,7 +413,7 @@ relying on them.
 | Sale-leaseback rent yield | 7.05% | Average healthcare cap rate, Q2 2026 ([Northmarq](https://www.northmarq.com/insights/research/healthcare-vital-signs-investors-buying-income), Revista data; mostly medical office). No hospital figure is published, so hospital rents are likely higher. | Aug 2026 | sourced |
 | Sale-leaseback lease term | 20 years | Medical Properties Trust's recent hospital leases (15 and 20 years) | 2026 | sourced |
 | Sale-leaseback coverage bar | 2.8x | General acute care tenants' rent coverage (EBITDARM ÷ rent, 12 months to Q1 2026), [Medical Properties Trust 2Q 2026 supplemental](https://s206.q4cdn.com/146646187/files/doc_financials/2026/q2/2Q-2026-Supplemental-FINAL.pdf), p. 13. That is typical coverage of current tenants, not an underwriting minimum. | Q1 2026 | sourced |
-| Estimated interest rate | 4.29% | Median of booked interest ÷ long-term debt in the cost reports themselves (1,495 hospitals) | FY2024 file | sourced (data) |
+| Estimated interest rate | 4.29% (2023 file: 4.24%; 2022 file: 4.00%) | Median of booked interest ÷ long-term debt in the cost reports themselves (1,495 hospitals in 2024; 1,556 and 1,584 in the earlier files), each year from its own file | each file | sourced (data) |
 | Medicaid cut | 14% | CBO via [KFF](https://www.kff.org/medicaid/allocating-cbos-estimates-of-federal-medicaid-spending-reductions-across-the-states-enacted-reconciliation-package/): $911B, 14% of federal Medicaid spending, 2025–2034 | 2025 law | anchored scenario |
 | Volume drop | 11% | [Kaufman Hall National Hospital Flash Report, December 2020](https://www.kaufmanhall.com/sites/default/files/documents/2020-12/Dec.%202020%20National%20Hospital%20Flash%20Report_KaufmanHall.pdf): adjusted discharges −11.1%, January–November 2020 | 2020 | anchored scenario |
 | Labor shock | 6% | [BLS Employment Cost Index](https://data.bls.gov/timeseries/CIU2026220000000I), private hospital wages and salaries: largest 12-month rise of the last ten years, 5.98% (year to Q3 2022) | 2016–2026 | anchored scenario |
@@ -378,8 +438,9 @@ streamlit run app.py
   `dashboard.headroom_margin_bands` in `config.yaml`. A dark ring marks a hospital that is part
   of a health system.
 - **Click a dot** (or use the dropdown under the map) to see that hospital's metrics, its
-  headroom under each scenario, what that payment could borrow, and its capital matches
-  with the reason for every rung.
+  operating margin and debt coverage in each of the last three years (with the figures HUD's
+  test used), its headroom under each scenario, what that payment could borrow, and its
+  capital matches with the reason for every rung.
 - **Sliders** in the left sidebar change the target coverage ratio, the three shock sizes
   and the variable cost share. The stress test and the capital matches are recalculated on
   every change; the Phase 2 metrics are not affected.

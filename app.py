@@ -32,6 +32,13 @@ def load_base(db_path: str) -> pd.DataFrame:
     return metrics.merge(location, on="ccn")
 
 
+@st.cache_data
+def load_history(db_path: str) -> pd.DataFrame:
+    """Each hospital's figures for every year of cost reports (Phase 2 table `metrics_history`)."""
+    with duckdb.connect(db_path, read_only=True) as con:
+        return con.execute("SELECT * FROM metrics_history").df()
+
+
 def sidebar_state(available: list[str], default: str) -> str:
     """State picker. Changing state clears the selected hospital, which belongs to the old state."""
     codes = sorted(available, key=lambda c: states.name(c) or c)
@@ -98,7 +105,18 @@ def draw_map(hospitals: pd.DataFrame, cfg: dict, state: str) -> str | None:
     return dash.nearest_label(hospitals, (out or {}).get("last_object_clicked"))
 
 
-def show_hospital(row: pd.Series, details: pd.DataFrame, cfg: dict) -> None:
+def show_history(row: pd.Series, history: pd.DataFrame, cfg: dict) -> None:
+    """The hospital's operating margin and debt coverage in each year of cost reports."""
+    years = history[history["ccn"] == row["ccn"]]
+    st.markdown("**Last three years of cost reports**")
+    if years.empty:
+        st.write("No cost reports from earlier years.")
+    else:
+        st.dataframe(dash.history_table(years), hide_index=True, use_container_width=True)
+    st.caption(dash.hud_summary(row, cfg["capital_ladder"]) + " Only the HUD/bank rung uses the earlier years.")
+
+
+def show_hospital(row: pd.Series, details: pd.DataFrame, history: pd.DataFrame, cfg: dict) -> None:
     """Metrics, scenario results and capital matches for one hospital."""
     st.subheader(row["label"])
     stars = "no star rating" if pd.isna(row["star_rating"]) else f"{row['star_rating']:.0f} of 5 stars"
@@ -122,6 +140,7 @@ def show_hospital(row: pd.Series, details: pd.DataFrame, cfg: dict) -> None:
     for start in (0, 4):
         for column, (name, value) in zip(st.columns(4), tiles[start:start + 4]):
             column.metric(name, value)
+    show_history(row, history, cfg)
     in_system = row["primary_match"] == matcher.SYSTEM_LEVEL
     if in_system:
         st.caption("These are this hospital's own books. Health systems often carry debt and interest at the "
@@ -204,7 +223,7 @@ def main() -> None:
 
     st.selectbox("Hospital (or click a dot on the map)", hospitals["label"], key="selected")
     show_hospital(hospitals.set_index("label").reset_index().query("label == @st.session_state.selected").iloc[0],
-                  details, cfg)
+                  details, load_history(str(db_path)), cfg)
 
     st.subheader("All hospitals")
     st.caption("Click a column heading to sort.")

@@ -12,6 +12,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from hcap import history as hist  # noqa: E402
 from hcap import ingest, prepare, states, systems  # noqa: E402
 from hcap.config import load_config  # noqa: E402
 
@@ -28,7 +29,7 @@ OUTPUT = [
     "accumulated_depreciation", "total_fixed_assets", "salaries", "medicaid_net_revenue", "total_patient_revenue",
     "net_patient_revenue", "other_income", "other_expenses", "total_expenses", "interest_source",
     "home_office_name", "home_office_chain", "system_name", "system_member",
-    *METRICS, "flags",
+    *METRICS, "debt_service_coverage", "flags",
 ]
 
 
@@ -83,38 +84,92 @@ def summary(result: pd.DataFrame, review: pd.DataFrame, interest_note: str) -> s
     ])
 
 
+def clean_year(reports: pd.DataFrame, scope: dict, m: dict) -> pd.DataFrame:
+    """One year's reports: one per in-scope hospital, blanks read as zero where allowed, scaled to 12 months."""
+    selected = prepare.select_reports(reports, scope["facility_types"], scope["min_period_days"])
+    if m["blank_lines_are_zero_when_statement_filed"]:
+        selected = prepare.fill_blank_lines(selected)
+    return prepare.annualize(selected, m["days_in_year"])
+
+
+def interest_rate(selected: pd.DataFrame, m: dict) -> tuple[float | None, str]:
+    """The rate that estimates missing interest, from this year's national frame, and where it came from."""
+    if not m["estimate_missing_interest_from_debt"]:
+        return None, "no rate (estimation is turned off)"
+    return prepare.resolve_interest_rate(m["estimated_interest_rate"], selected)
+
+
+def year_metrics(selected: pd.DataFrame, m: dict, rate: float | None) -> pd.DataFrame:
+    """The Phase 2 metrics for one year's cleaned reports."""
+    return prepare.compute_metrics(selected, m["operating_revenue_includes_other_income"], m["days_in_year"],
+                                   m["assume_zero_interest_when_no_debt"], rate)
+
+
+def earlier_years(history: pd.DataFrame, scope: dict, m: dict) -> tuple[list[pd.DataFrame], dict[int, str]]:
+    """Each earlier year, cleaned and measured by the same rules as the latest, with its own interest rate.
+
+    Returns (one yearly_figures frame per year, the interest-rate note for each year).
+    """
+    frames, notes = [], {}
+    for year, reports in history.groupby("file_year"):
+        selected = clean_year(reports, scope, m)
+        rate, notes[int(year)] = interest_rate(selected, m)
+        frames.append(hist.yearly_figures(year_metrics(selected, m, rate), int(year)))
+    return frames, notes
+
+
+def history_section(result: pd.DataFrame, years: pd.DataFrame, notes: dict[int, str], needed: int) -> str:
+    """Markdown: interest rate per year, coverage and medians per year, usable years, margin trend."""
+    first, last = int(years["file_year"].min()), int(years["file_year"].max())
+    usable = result["usable_years"].value_counts().sort_index(ascending=False)
+    usable = usable.rename_axis("usable years").reset_index(name="hospitals")
+    rates = "\n".join(f"- {year}: {note}" for year, note in sorted(notes.items()))
+    return "\n\n".join([
+        f"## Multi-year figures (for HUD Section 242's {needed}-year test)\n\n"
+        "Each earlier CMS file is cleaned by the same rules as the latest. A year is usable when both its "
+        "operating margin and its debt service coverage can be calculated. These figures feed only the "
+        "HUD/bank rung; everything else uses the latest year.\n\nEstimated interest rate, by file year:\n\n" + rates,
+        "### By file year\n\n" + hist.year_table(years).to_markdown(index=False),
+        "### Usable years per hospital\n\nFewer than "
+        f"{needed}: the HUD/bank rung applies HUD's floors to the latest year alone.\n\n" + usable.to_markdown(index=False),
+        f"### Operating margin, {first} vs. {last}\n\n" + hist.margin_trend(years, first, last).to_markdown(index=False),
+    ])
+
+
 def main() -> None:
     cfg = load_config()
     data, scope, m = cfg["data"], cfg["scope"], cfg["metrics"]
+    latest_year, needed = data["cost_report_year"], cfg["capital_ladder"]["hud_bank"]["years"]
     with duckdb.connect(str(ROOT / data["db_path"]), read_only=True) as con:
         hospitals = con.execute("SELECT * FROM hospitals").df()
+        history = con.execute("SELECT * FROM hospitals_history").df()
 
-    selected = prepare.select_reports(hospitals, scope["facility_types"], scope["min_period_days"])
-    if m["blank_lines_are_zero_when_statement_filed"]:
-        selected = prepare.fill_blank_lines(selected)
-    selected = prepare.annualize(selected, m["days_in_year"])
+    selected = clean_year(hospitals, scope, m)
     sys_cfg = cfg["systems"]
     # Counted nationwide first, so the state filter below cannot hide a system's other hospitals.
     selected = systems.assign_systems(selected, sys_cfg["chain_aliases"], sys_cfg["name_aliases"],
                                       sys_cfg["ignore_names"], sys_cfg["min_hospitals"])
     # Also nationwide, so a one-state run estimates interest with the same rate.
-    rate, interest_note = None, "no rate (estimation is turned off)"
-    if m["estimate_missing_interest_from_debt"]:
-        rate, interest_note = prepare.resolve_interest_rate(m["estimated_interest_rate"], selected)
+    rate, interest_note = interest_rate(selected, m)
     selected = selected[selected["state"].isin(states.resolve_states(cfg["states"]))].reset_index(drop=True)
-    result = prepare.compute_metrics(
-        selected, m["operating_revenue_includes_other_income"], m["days_in_year"],
-        m["assume_zero_interest_when_no_debt"], rate,
-    )[OUTPUT]
+    result = year_metrics(selected, m, rate)[OUTPUT]
 
-    ingest.write_duckdb(ROOT / data["db_path"], {"metrics": result})
+    earlier, notes = earlier_years(history, scope, m)
+    years = pd.concat([hist.yearly_figures(result, latest_year), *earlier], ignore_index=True)
+    years = years[years["ccn"].isin(result["ccn"])].reset_index(drop=True)
+    result = result.merge(hist.multi_year_summary(years, latest_year, needed), on="ccn", how="left")
+    result["usable_years"] = result["usable_years"].fillna(0).astype(int)
+
+    ingest.write_duckdb(ROOT / data["db_path"], {"metrics": result, "metrics_history": years})
     report_dir = ROOT / data["report_dir"]
-    result.to_csv(report_dir / "phase2_metrics.csv", index=False)
+    result.merge(hist.wide_columns(years), on="ccn", how="left").to_csv(report_dir / "phase2_metrics.csv", index=False)
     (report_dir / "phase2_summary.md").write_text(
-        summary(result, systems.review_table(result), interest_note), encoding="utf-8")
+        summary(result, systems.review_table(result), interest_note) + "\n\n"
+        + history_section(result, years, {**notes, latest_year: interest_note}, needed), encoding="utf-8")
     print(f"Estimated interest uses {interest_note}.")
-    print(f"{len(hospitals)} reports -> {len(result)} hospitals in scope. Wrote table 'metrics', "
-          "reports/phase2_metrics.csv and reports/phase2_summary.md")
+    print(f"{len(hospitals)} reports -> {len(result)} hospitals in scope; "
+          f"{int((result['usable_years'] >= needed).sum())} have {needed} usable years. Wrote tables 'metrics' and "
+          "'metrics_history', reports/phase2_metrics.csv and reports/phase2_summary.md")
 
 
 if __name__ == "__main__":

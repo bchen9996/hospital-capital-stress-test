@@ -103,6 +103,14 @@ def unmatched_hcris(df: pd.DataFrame) -> pd.DataFrame:
     return df.loc[~df["hcris_matched"], [*ID_COLS, "fy_begin", "fy_end"]].reset_index(drop=True)
 
 
+def year_coverage(df: pd.DataFrame) -> pd.DataFrame:
+    """Per CMS file year: reports, hospitals, and how many matched raw HCRIS (and in which version)."""
+    return (df.groupby("file_year")
+            .agg(reports=("ccn", "size"), hospitals=("ccn", "nunique"),
+                 matched_hcris=("hcris_matched", "sum"), same_version=("hcris_same_version", "sum"))
+            .astype(int).reset_index())
+
+
 def unmatched_hgi(df: pd.DataFrame) -> pd.DataFrame:
     """Cost reports with no row in Hospital General Information."""
     return df.loc[~df["hgi_matched"], ID_COLS].sort_values("ccn").reset_index(drop=True)

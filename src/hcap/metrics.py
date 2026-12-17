@@ -4,6 +4,7 @@ All inputs are pandas Series aligned on the same index (one row per hospital).
 A missing input gives a missing result; nothing is imputed here.
 """
 
+import numpy as np
 import pandas as pd
 
 
@@ -53,6 +54,17 @@ def existing_debt_service(interest_expense: pd.Series, current_portion_ltd: pd.S
     principal-payment line, so the current-portion proxy stands in for it.
     """
     return interest_expense + current_portion_ltd
+
+
+def debt_service_coverage(ebida: pd.Series, debt_service: pd.Series) -> pd.Series:
+    """EBIDA / existing debt service, as HUD Section 242 defines coverage.
+
+    With no debt service: +inf when EBIDA is positive, -inf otherwise. Missing if either input is.
+    """
+    no_debt = pd.Series(np.where(ebida > 0, np.inf, -np.inf), index=ebida.index)
+    has_debt = debt_service > 0
+    out = (ebida / debt_service.where(has_debt)).where(has_debt, no_debt)
+    return out.where(ebida.notna() & debt_service.notna())
 
 
 def payer_share(payer_days: pd.Series, total_days: pd.Series) -> pd.Series:

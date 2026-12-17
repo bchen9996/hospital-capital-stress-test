@@ -250,3 +250,39 @@ Expected where an alias merges regional home offices (for example Mercy). Elsewh
 | no patient days reported                                        |          51 |
 | interest negative, unusable                                     |          45 |
 | short-term notes negative, unusable                             |          32 |
+
+## Multi-year figures (for HUD Section 242's 3-year test)
+
+Each earlier CMS file is cleaned by the same rules as the latest. A year is usable when both its operating margin and its debt service coverage can be calculated. These figures feed only the HUD/bank rung; everything else uses the latest year.
+
+Estimated interest rate, by file year:
+
+- 2022: 4.00%, the median of booked interest / long-term debt across 1,584 hospitals
+- 2023: 4.24%, the median of booked interest / long-term debt across 1,556 hospitals
+- 2024: 4.29%, the median of booked interest / long-term debt across 1,495 hospitals
+
+### By file year
+
+|   file_year |   hospitals |   usable |   median_operating_margin |   median_coverage_with_debt |
+|------------:|------------:|---------:|--------------------------:|----------------------------:|
+|        2022 |        4343 |     3755 |                   -0.0529 |                        3.26 |
+|        2023 |        4379 |     3805 |                   -0.0331 |                        4.73 |
+|        2024 |        4444 |     3821 |                   -0.0239 |                        5.71 |
+
+### Usable years per hospital
+
+Fewer than 3: the HUD/bank rung applies HUD's floors to the latest year alone.
+
+|   usable years |   hospitals |
+|---------------:|------------:|
+|              3 |        3509 |
+|              2 |         339 |
+|              1 |         176 |
+|              0 |         420 |
+
+### Operating margin, 2022 vs. 2024
+
+| operating margin   |   hospitals |
+|:-------------------|------------:|
+| improved           |        2285 |
+| worsened           |        1284 |

@@ -7,7 +7,9 @@ from hcap import matcher
 
 CFG = {
     "usda": {"max_town_population": 20000, "source": "usda-law-cite"},
-    "hud_bank": {"min_operating_margin": 0.0, "min_debt_service_coverage": 1.25, "source": "hud-rule-cite"},
+    "hud_bank": {"years": 3, "min_operating_margin": 0.0, "min_debt_service_coverage": 1.25,
+                 "turnaround_positive_margin_years": 2, "turnaround_min_debt_service_coverage": 1.4,
+                 "source": "hud-rule-cite"},
     "bonds": {"min_stressed_debt_service_coverage": 3.0, "min_net_patient_revenue": 75_000_000,
               "source": "fitch-median-cite"},
     "sale_leaseback": {"rent_yield_on_fixed_assets": 0.075, "min_combined_rent_coverage": 2.0, "can_be_primary": False,
@@ -64,7 +66,72 @@ def test_debt_service_coverage_handles_no_debt() -> None:
     assert matcher.debt_service_coverage(-1.0, 0.0) == float("-inf")
 
 
+def three_years(**overrides: object) -> dict:
+    """The default hospital with three usable years: 4% aggregate margin, 2.0x average coverage."""
+    multi_year = {"usable_years": 3, "aggregate_operating_margin": 0.04, "average_debt_service_coverage": 2.0,
+                  "recent_positive_margin_years": 3}
+    return hospital(**{**multi_year, **overrides})
+
+
+def test_hud_bank_three_years_meets_both_floors() -> None:
+    passed = matcher.hud_bank(three_years(), CFG["hud_bank"])
+    assert passed.qualifies is True
+    assert "Over 3 years the aggregate operating margin is 4.0%" in passed.reason
+    assert "2.00x on average" in passed.reason and "hud-rule-cite" in passed.reason
+    assert "turnaround" not in passed.reason and "stand-in" not in passed.reason
+
+
+def test_hud_bank_three_year_margin_fails_without_two_positive_years() -> None:
+    failed = matcher.hud_bank(three_years(aggregate_operating_margin=-0.01, recent_positive_margin_years=1),
+                              CFG["hud_bank"])
+    assert failed.qualifies is False
+    assert "under HUD's 0% floor" in failed.reason and "turnaround exception does not apply" in failed.reason
+
+
+def test_hud_bank_margin_turnaround_exception() -> None:
+    passed = matcher.hud_bank(three_years(aggregate_operating_margin=-0.01, recent_positive_margin_years=2),
+                              CFG["hud_bank"])
+    assert passed.qualifies is True
+    assert "margin test only through HUD's turnaround exception" in passed.reason
+    assert "HUD decides case by case" in passed.reason
+
+
+def test_hud_bank_coverage_turnaround_exception_needs_1_4x_in_the_latest_year() -> None:
+    cfg = CFG["hud_bank"]
+    # Average 1.0x misses 1.25x; latest year EBIDA 1.4M / debt service 1M = 1.40x meets the exception.
+    passed = matcher.hud_bank(three_years(average_debt_service_coverage=1.0, ebida=1.4e6), cfg)
+    assert passed.qualifies is True and "coverage test only through HUD's turnaround exception (1.40x" in passed.reason
+    failed = matcher.hud_bank(three_years(average_debt_service_coverage=1.0, ebida=1.39e6), cfg)
+    assert failed.qualifies is False and "1.39x is under HUD's 1.4x turnaround exception" in failed.reason
+
+
+def test_hud_bank_three_years_still_needs_positive_stress() -> None:
+    failed = matcher.hud_bank(three_years(headroom_stressed=-1), CFG["hud_bank"])
+    assert failed.qualifies is False and "does not stay positive" in failed.reason
+
+
+def test_hud_bank_with_fewer_years_uses_the_latest_year_and_says_so() -> None:
+    cfg = CFG["hud_bank"]
+    # Two usable years: the multi-year figures are ignored (a failing aggregate would otherwise sink it).
+    row = hospital(usable_years=2, aggregate_operating_margin=-0.5, average_debt_service_coverage=0.1)
+    passed = matcher.hud_bank(row, cfg)
+    assert passed.qualifies is True and passed.reason.startswith("Only 2 usable years of cost reports")
+    assert "one-year stand-in" in passed.reason and "Operating margin is 5.0%" in passed.reason
+    one = matcher.hud_bank(hospital(usable_years=1), cfg)
+    assert one.reason.startswith("Only the latest year of cost reports is usable")
+
+
+def test_hud_test_reports_how_each_test_was_met() -> None:
+    test = matcher.hud_test(three_years(aggregate_operating_margin=-0.01, recent_positive_margin_years=2),
+                            CFG["hud_bank"])
+    assert (test.years_used, test.margin_ok, test.margin_turnaround) == (3, True, True)
+    assert (test.coverage_ok, test.coverage_turnaround) == (True, False)
+    fallback = matcher.hud_test(hospital(), CFG["hud_bank"])
+    assert fallback.years_used == 1 and fallback.years_available == 0
+
+
 def test_hud_bank_uses_hud_floors_and_positive_stress() -> None:
+    """One-year stand-in (no multi-year figures on the row)."""
     cfg = CFG["hud_bank"]
     passed = matcher.hud_bank(hospital(), cfg)
     assert passed.qualifies is True and "hud-rule-cite" in passed.reason
@@ -99,7 +166,7 @@ def test_bonds_without_debt_need_positive_stressed_cash_flow() -> None:
     cfg = CFG["bonds"]
     assert matcher.bonds(hospital(existing_debt_service=0.0, ebida_stressed=1.0), cfg).qualifies is True
     losing = matcher.bonds(hospital(existing_debt_service=0.0, ebida_stressed=-1.0), cfg)
-    assert losing.qualifies is False and "cash flow is negative" in losing.reason
+    assert losing.qualifies is False and "no debt payments and cash flow is not positive" in losing.reason
 
 
 def test_rent_coverage_formula() -> None:

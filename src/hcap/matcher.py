@@ -2,9 +2,13 @@
 
 Each rung has one function that looks at a hospital and returns a Verdict: does it
 qualify (yes / no / unknown), and a plain-English reason. Thresholds come from
-config.yaml, where each is labelled SOURCED, ONE-YEAR STAND-IN or PLACEHOLDER. Each
-config section's `source` text is quoted in the reasons. Passing a rung is a screen,
-not an eligibility decision by any program or lender.
+config.yaml, where each is labelled SOURCED or PLACEHOLDER. Each config section's
+`source` text is quoted in the reasons. Passing a rung is a screen, not an eligibility
+decision by any program or lender.
+
+The HUD/bank rung is the only one that reads more than the latest year: it applies HUD
+Section 242's three-year tests to the multi-year columns from history.py, or the latest
+year alone (a one-year stand-in) when fewer years are usable.
 """
 
 from dataclasses import dataclass
@@ -56,7 +60,11 @@ def money(value: float) -> str:
 
 
 def debt_service_coverage(ebida: float, debt_service: float) -> float:
-    """EBIDA / existing debt service, as HUD defines it. Infinite when there is no debt service."""
+    """EBIDA / existing debt service, as HUD defines it, for one hospital.
+
+    Same rule as metrics.debt_service_coverage: with no debt service, +inf when EBIDA is
+    positive and -inf otherwise.
+    """
     if debt_service <= 0:
         return float("inf") if ebida > 0 else float("-inf")
     return ebida / debt_service
@@ -65,6 +73,24 @@ def debt_service_coverage(ebida: float, debt_service: float) -> float:
 def times(value: float) -> str:
     """A coverage ratio as text: 2.4x, or 'no debt payments' when infinite."""
     return "no debt payments" if value == float("inf") else f"{value:.2f}x"
+
+
+def coverage_text(value: float, average: bool = False) -> str:
+    """A coverage ratio as a clause: 'cash flow covers debt payments 2.40x' (or 'on average')."""
+    if value == float("inf"):
+        return "it has no debt payments and cash flow is positive"
+    if value == float("-inf"):
+        return "it has no debt payments and cash flow is not positive"
+    return f"cash flow covers debt payments {value:.2f}x" + (" on average" if average else "")
+
+
+def average_coverage_text(value: float) -> str:
+    """A multi-year average coverage as a clause (see history.average_coverage for the infinite cases)."""
+    if value == float("inf"):
+        return "it had no debt payments in any year, with positive cash flow every year"
+    if value == float("-inf"):
+        return "it had no debt payments in any year, and cash flow was not positive every year"
+    return coverage_text(value, average=True)
 
 
 def grants_affiliation(row: Row) -> Verdict:
@@ -108,28 +134,122 @@ def cdfi_nmtc(row: Row) -> Verdict:
     return Verdict("cdfi_nmtc", False, f"Census tract {tract} is not on the CDFI Fund's list of NMTC low-income communities.")
 
 
+@dataclass(frozen=True)
+class HudTest:
+    """HUD Section 242's two tests for one hospital (24 CFR 242.16(a)(2)).
+
+    `years_used` is the number of years tested: cfg["years"], or 1 for the one-year stand-in
+    used when fewer years are usable (`years_available`). `margin` and `coverage` are the
+    figures tested (aggregate and average over the years, or the latest year's). A test met
+    only through HUD's turnaround exception has its `*_turnaround` flag set.
+    """
+
+    years_used: int
+    years_available: int
+    margin: float
+    coverage: float
+    latest_coverage: float
+    margin_ok: bool
+    coverage_ok: bool
+    margin_turnaround: bool = False
+    coverage_turnaround: bool = False
+
+
+def usable_years(row: Row) -> int:
+    """How many usable years of cost reports the hospital has (0 when not recorded)."""
+    value = row.get("usable_years")
+    return 0 if value is None or pd.isna(value) else int(value)
+
+
+def hud_test(row: Row, cfg: dict) -> HudTest | None:
+    """Apply HUD's operating margin and coverage tests. None if the latest operating margin is missing.
+
+    With cfg["years"] usable years: the aggregate margin must reach its floor, or the margin must
+    have been positive in each of the last `turnaround_positive_margin_years`; average coverage
+    must reach its floor, or the latest year must reach `turnaround_min_debt_service_coverage`.
+    With fewer usable years: both floors are applied to the latest year alone.
+    """
+    if pd.isna(row["operating_margin"]):
+        return None
+    latest = debt_service_coverage(row["ebida"], row["existing_debt_service"])
+    floor, coverage_floor = cfg["min_operating_margin"], cfg["min_debt_service_coverage"]
+    available = usable_years(row)
+    if available < cfg["years"]:
+        margin = row["operating_margin"]
+        return HudTest(1, available, margin, latest, latest, bool(margin >= floor), bool(latest >= coverage_floor))
+    margin, coverage = row["aggregate_operating_margin"], row["average_debt_service_coverage"]
+    margin_turn = bool(margin < floor and row["recent_positive_margin_years"] >= cfg["turnaround_positive_margin_years"])
+    coverage_turn = bool(coverage < coverage_floor and latest >= cfg["turnaround_min_debt_service_coverage"])
+    return HudTest(cfg["years"], available, margin, coverage, latest,
+                   bool(margin >= floor) or margin_turn, bool(coverage >= coverage_floor) or coverage_turn,
+                   margin_turn, coverage_turn)
+
+
+def hud_figures(test: HudTest, cfg: dict) -> str:
+    """The figures HUD's tests read, as a sentence (with the one-year stand-in noted first)."""
+    if test.years_used == 1:
+        have = ("Only the latest year of cost reports is usable" if test.years_available <= 1
+                else f"Only {test.years_available} usable years of cost reports")
+        return (f"{have}, so HUD's {cfg['years']}-year tests are applied to the latest year alone "
+                f"(a one-year stand-in). Operating margin is {test.margin:.1%} and {coverage_text(test.coverage)}")
+    return (f"Over {test.years_used} years the aggregate operating margin is {test.margin:.1%} and "
+            f"{average_coverage_text(test.coverage)}")
+
+
+def hud_floors(cfg: dict) -> str:
+    """HUD's two floors and their citation, as a phrase."""
+    return (f"HUD's floors of {cfg['min_operating_margin']:.0%} operating margin and "
+            f"{cfg['min_debt_service_coverage']:.2f}x coverage ({cfg['source']})")
+
+
+def hud_pass(test: HudTest, cfg: dict) -> str:
+    """How a hospital meets HUD's tests: outright, or only through the turnaround exception."""
+    parts = []
+    if test.margin_turnaround:
+        parts.append("the margin test only through HUD's turnaround exception (positive margin in each of "
+                     f"the last {cfg['turnaround_positive_margin_years']} years)")
+    if test.coverage_turnaround:
+        latest = ("no debt payments and positive cash flow in the latest year" if test.latest_coverage == float("inf")
+                  else f"{times(test.latest_coverage)} in the latest year, at least "
+                       f"{cfg['turnaround_min_debt_service_coverage']:.1f}x")
+        parts.append(f"the coverage test only through HUD's turnaround exception ({latest})")
+    if not parts:
+        return f", meeting {hud_floors(cfg)}."
+    return f". Measured against {hud_floors(cfg)}, it passes {' and '.join(parts)}, which HUD decides case by case."
+
+
+def hud_failure(test: HudTest, cfg: dict) -> str:
+    """Why a hospital fails HUD's tests, including why the turnaround exception does not save it."""
+    if not test.margin_ok:
+        reason = f"The margin is under HUD's {cfg['min_operating_margin']:.0%} floor ({cfg['source']})"
+        if test.years_used > 1:
+            reason += (f", and it was not positive in each of the last {cfg['turnaround_positive_margin_years']} "
+                       "years, so HUD's turnaround exception does not apply")
+        return reason + "."
+    reason = f"Coverage is under HUD's {cfg['min_debt_service_coverage']:.2f}x floor ({cfg['source']})"
+    if test.years_used > 1:
+        reason += (f", and the latest year's {times(test.latest_coverage)} is under HUD's "
+                   f"{cfg['turnaround_min_debt_service_coverage']:.1f}x turnaround exception")
+    return reason + "."
+
+
 def hud_bank(row: Row, cfg: dict) -> Verdict:
-    """Rung 4: meets HUD Section 242's operating margin and coverage floors (on one year)
-    and headroom stays positive under stress."""
-    op_margin, stressed = row["operating_margin"], row["headroom_stressed"]
-    coverage = debt_service_coverage(row["ebida"], row["existing_debt_service"])
-    margin_floor, coverage_floor = cfg["min_operating_margin"], cfg["min_debt_service_coverage"]
-    if pd.isna(op_margin):
+    """Rung 4: meets HUD Section 242's operating margin and coverage tests (over three years,
+    or the latest year if fewer are usable) and headroom stays positive under stress."""
+    test = hud_test(row, cfg)
+    if test is None:
         return Verdict("hud_bank", None, "Operating margin could not be calculated.")
-    floors = f"{margin_floor:.0%} operating margin and {coverage_floor:.2f}x coverage ({cfg['source']})"
-    if op_margin < margin_floor:
-        return Verdict("hud_bank", False, f"Operating margin is {op_margin:.1%}, under the floors of {floors}.")
-    if coverage < coverage_floor:
-        return Verdict("hud_bank", False,
-                       f"Cash flow covers debt payments {times(coverage)}, under the floors of {floors}.")
+    figures = hud_figures(test, cfg)
+    if not (test.margin_ok and test.coverage_ok):
+        return Verdict("hud_bank", False, f"{figures}. {hud_failure(test, cfg)}")
+    meets = figures + hud_pass(test, cfg)
+    stressed = row["headroom_stressed"]
     if stressed <= 0:
         return Verdict("hud_bank", False,
-                       f"It meets the floors of {floors}, but headroom falls to {money(stressed)} a year in the "
-                       f"{row['binding_scenario']} scenario, so it does not stay positive under stress.")
+                       f"{meets} But headroom falls to {money(stressed)} a year in the {row['binding_scenario']} "
+                       "scenario, so it does not stay positive under stress.")
     return Verdict("hud_bank", True,
-                   f"Operating margin is {op_margin:.1%} and cash flow covers debt payments {times(coverage)}, "
-                   f"meeting the floors of {floors}. Headroom stays positive under stress "
-                   f"({money(stressed)} a year in the worst scenario).")
+                   f"{meets} Headroom stays positive under stress ({money(stressed)} a year in the worst scenario).")
 
 
 def bonds(row: Row, cfg: dict) -> Verdict:
@@ -139,15 +259,14 @@ def bonds(row: Row, cfg: dict) -> Verdict:
     floor, scale = cfg["min_stressed_debt_service_coverage"], cfg["min_net_patient_revenue"]
     bar = f"the {floor:.1f}x bar ({cfg['source']})"
     if coverage < floor:
-        shown = "cash flow is negative" if coverage == float("-inf") else f"cash flow covers debt payments {times(coverage)}"
-        return Verdict("bonds", False, f"In the worst stress scenario {shown}, under {bar}.")
+        return Verdict("bonds", False, f"In the worst stress scenario {coverage_text(coverage)}, under {bar}.")
     if revenue < scale:
         return Verdict("bonds", False,
                        f"Net patient revenue is {money(revenue)}, under this tool's {money(scale)} placeholder for scale "
                        "(no public minimum size for issuing bonds exists).")
     return Verdict("bonds", True,
-                   f"Even in the worst stress scenario cash flow covers debt payments {times(coverage)}, "
-                   f"at or above {bar}, and net patient revenue is {money(revenue)}.")
+                   f"Even in the worst stress scenario {coverage_text(coverage)}, at or above {bar}, and net "
+                   f"patient revenue is {money(revenue)}.")
 
 
 def rent_coverage(row: Row, rent_yield: float) -> float | None:

@@ -121,6 +121,40 @@ def principal_table(row: pd.Series, capital_types: dict[str, dict]) -> pd.DataFr
     })
 
 
+def fmt_coverage(value: float | None) -> str:
+    """Debt service coverage as text: 2.40x, 'no debt payments' (positive or negative cash flow), or 'n/a'."""
+    if value is None or pd.isna(value):
+        return "n/a"
+    if value == float("inf"):
+        return "no debt payments"
+    if value == float("-inf"):
+        return "no debt payments, cash flow not positive"
+    return f"{value:.2f}x"
+
+
+def history_table(years: pd.DataFrame) -> pd.DataFrame:
+    """One hospital's figures for each year of cost reports, latest first (rows from `metrics_history`)."""
+    ordered = years.sort_values("file_year", ascending=False)
+    return pd.DataFrame({
+        "Year ending": [f"{pd.Timestamp(d):%b %Y}" for d in ordered["fy_end"]],
+        "Operating margin": [fmt_pct(v) for v in ordered["operating_margin"]],
+        "Debt coverage": [fmt_coverage(v) for v in ordered["debt_service_coverage"]],
+        "Interest": ordered["interest_source"].tolist(),
+    })
+
+
+def hud_summary(row: pd.Series, ladder_cfg: dict) -> str:
+    """One line saying which figures the HUD/bank rung tested for this hospital."""
+    test = matcher.hud_test(row, ladder_cfg["hud_bank"])
+    if test is None:
+        return "HUD's tests cannot be applied: the operating margin is missing."
+    if test.years_used == 1:
+        return (f"HUD Section 242 looks at {ladder_cfg['hud_bank']['years']} years; this hospital has "
+                f"{test.years_available} usable, so the HUD/bank rung uses the latest year alone.")
+    return (f"HUD Section 242 looks at {test.years_used} years: aggregate operating margin {test.margin:.1%}, "
+            f"average debt coverage {fmt_coverage(test.coverage)}.")
+
+
 TABLE_COLUMNS = {
     "hospital_name": "Hospital", "town_name": "Town", "system_name": "System",
     "ccn_facility_type": "Type", "beds": "Beds",

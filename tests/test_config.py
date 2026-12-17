@@ -31,6 +31,22 @@ def test_sale_leaseback_rent_yield_matches_its_capital_type() -> None:
     assert ladder == CFG["capital_types"]["sale_leaseback"]["annual_rate"]
 
 
+def test_earlier_years_name_both_files_and_precede_the_latest() -> None:
+    data = CFG["data"]
+    assert data["earlier_years"], "HUD's three-year test needs earlier years"
+    for year, urls in data["earlier_years"].items():
+        assert int(year) < data["cost_report_year"], year
+        assert urls["cost_report_url"].startswith("https://") and urls["hcris_url"].startswith("https://"), year
+        assert str(year) in urls["cost_report_url"] and str(year) in urls["hcris_url"], year
+
+
+def test_hud_rung_has_its_years_and_turnaround_exceptions() -> None:
+    hud = CFG["capital_ladder"]["hud_bank"]
+    assert hud["years"] == 3 and len(CFG["data"]["earlier_years"]) >= hud["years"] - 1
+    assert hud["turnaround_min_debt_service_coverage"] >= hud["min_debt_service_coverage"]
+    assert hud["turnaround_positive_margin_years"] >= 1
+
+
 def test_hud_fee_is_part_of_the_all_in_rate() -> None:
     hud = CFG["capital_types"]["hud_242"]
     assert stress.all_in_rate(hud) == hud["annual_rate"] + hud["annual_fee"]

@@ -61,16 +61,47 @@ def match_by_state(matches: pd.DataFrame, order: list[str]) -> pd.DataFrame:
     return table.reindex(columns=[c for c in order if c in table.columns]).reset_index()
 
 
-def summary(matches: pd.DataFrame) -> str:
-    """Markdown summary: rungs, location coverage, and both broken down by state."""
+def hud_table(matches: pd.DataFrame, cfg: dict) -> pd.DataFrame:
+    """Hospitals with headroom figures on HUD Section 242's tests: years tested, each test, each exception."""
+    assessed = matches[matches["headroom_baseline"].notna() & matches["headroom_stressed"].notna()]
+    rows = []
+    for _, row in assessed.iterrows():
+        test = matcher.hud_test(row, cfg)
+        if test is not None:
+            rows.append({**vars(test), "rung_met": bool(matcher.hud_bank(row, cfg).qualifies)})
+    tests = pd.DataFrame(rows)
+    out = []
+    for name, group in [(f"tested on {cfg['years']} years", tests[tests["years_used"] > 1]),
+                        ("tested on the latest year alone (fewer usable years)", tests[tests["years_used"] == 1])]:
+        out += [
+            {"group": name, "result": "hospitals", "count": len(group)},
+            {"group": name, "result": "margin test met outright",
+             "count": int((group["margin_ok"] & ~group["margin_turnaround"]).sum())},
+            {"group": name, "result": "margin test met only through the turnaround exception",
+             "count": int(group["margin_turnaround"].sum())},
+            {"group": name, "result": "coverage test met outright",
+             "count": int((group["coverage_ok"] & ~group["coverage_turnaround"]).sum())},
+            {"group": name, "result": "coverage test met only through the turnaround exception",
+             "count": int(group["coverage_turnaround"].sum())},
+            {"group": name, "result": "both tests met", "count": int((group["margin_ok"] & group["coverage_ok"]).sum())},
+            {"group": name, "result": "both met and positive under stress (rung met)", "count": int(group["rung_met"].sum())},
+        ]
+    return pd.DataFrame(out)
+
+
+def summary(matches: pd.DataFrame, ladder_cfg: dict) -> str:
+    """Markdown summary: rungs, HUD's tests, location coverage, and both broken down by state."""
     order = list(matcher.LABELS.values())
     members = int((matches["primary_match"] == matcher.SYSTEM_LEVEL).sum())
     return "\n\n".join([
         f"# Phase 4 capital match summary\n\n{len(matches)} hospitals in {matches['state'].nunique()} states "
         f"(incl. DC), {members} of them in a multi-hospital system (primary match: system-level financing). "
         "Each rung is a screen, not an eligibility decision. Thresholds come from config.yaml, where each is "
-        "labelled SOURCED, ONE-YEAR STAND-IN or PLACEHOLDER (see the README's 'Where the numbers come from').",
+        "labelled SOURCED or PLACEHOLDER (see the README's 'Where the numbers come from').",
         "## Matches by rung\n\n" + rung_table(matches, order).to_markdown(index=False),
+        "## HUD Section 242 / bank rung: HUD's tests\n\nHospitals with headroom figures, system members included "
+        "(their standalone result). Turnaround exceptions only apply to the multi-year test, and HUD decides "
+        "each case.\n\n" + hud_table(matches, ladder_cfg["hud_bank"]).to_markdown(index=False),
         "## Location data coverage\n\n" + location_coverage(matches).to_markdown(index=False),
         "## Location data coverage by state\n\n" + location_by_state(matches).to_markdown(index=False),
         "## Primary match by state\n\n" + match_by_state(matches, order).to_markdown(index=False),
@@ -103,7 +134,7 @@ def main() -> None:
     report_dir = ROOT / data["report_dir"]
     matches.to_csv(report_dir / "phase4_matches.csv", index=False)
     details.to_csv(report_dir / "phase4_match_details.csv", index=False)
-    (report_dir / "phase4_summary.md").write_text(summary(matches), encoding="utf-8")
+    (report_dir / "phase4_summary.md").write_text(summary(matches, cfg["capital_ladder"]), encoding="utf-8")
     print("Wrote tables 'matches' and 'match_details', reports/phase4_matches.csv, "
           "phase4_match_details.csv and phase4_summary.md")
 

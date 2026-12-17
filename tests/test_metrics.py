@@ -20,6 +20,13 @@ def test_operating_margin_missing_when_revenue_is_zero() -> None:
     assert metrics.operating_margin(s(0), s(50)).isna().all()
 
 
+def test_debt_service_coverage_series() -> None:
+    # 2.5 / 1 = 2.5 ; no debt with positive or negative EBIDA ; missing EBIDA stays missing
+    out = metrics.debt_service_coverage(s(2.5, 1.0, -1.0, None), s(1.0, 0.0, 0.0, 1.0))
+    assert out.iloc[0] == pytest.approx(2.5)
+    assert out.iloc[1] == float("inf") and out.iloc[2] == float("-inf") and pd.isna(out.iloc[3])
+
+
 def test_ebida() -> None:
     # 5 + 2 + 8 = 15 ; a loss of 10 + 3 + 4 = -3
     assert metrics.ebida(s(5, -10), s(2, 3), s(8, 4)).tolist() == [15, -3]

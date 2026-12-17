@@ -150,3 +150,45 @@ def test_principal_table_shows_rate_with_fees_and_basis() -> None:
     expected = types["hud_242"]["annual_rate"] + types["hud_242"]["annual_fee"]
     assert hud["Rate"] == f"{expected:.2%}"  # interest plus the insurance premium
     assert hud["Basis"].startswith("rate placeholder, term sourced")
+
+
+def test_fmt_coverage_handles_no_debt_and_missing() -> None:
+    assert dash.fmt_coverage(2.345) == "2.35x"
+    assert dash.fmt_coverage(float("inf")) == "no debt payments"
+    assert dash.fmt_coverage(float("-inf")) == "no debt payments, cash flow not positive"
+    assert dash.fmt_coverage(None) == "n/a"
+
+
+def test_history_table_lists_years_latest_first() -> None:
+    years = pd.DataFrame({
+        "ccn": ["1", "1"], "file_year": [2023, 2024], "fy_end": pd.to_datetime(["2023-06-30", "2024-06-30"]),
+        "operating_margin": [-0.012, 0.034], "debt_service_coverage": [1.5, float("inf")],
+        "interest_source": ["booked", "assumed zero"],
+    })
+    table = dash.history_table(years)
+    assert list(table.columns) == ["Year ending", "Operating margin", "Debt coverage", "Interest"]
+    assert table["Year ending"].tolist() == ["Jun 2024", "Jun 2023"]
+    assert table["Operating margin"].tolist() == ["3.4%", "-1.2%"]
+    assert table["Debt coverage"].tolist() == ["no debt payments", "1.50x"]
+
+
+def test_hud_summary_names_the_years_tested() -> None:
+    ladder = load_config()["capital_ladder"]
+    row = pd.Series({"operating_margin": 0.05, "ebida": 2e6, "existing_debt_service": 1e6, "usable_years": 3,
+                     "aggregate_operating_margin": 0.021, "average_debt_service_coverage": 1.8,
+                     "recent_positive_margin_years": 3})
+    assert dash.hud_summary(row, ladder) == ("HUD Section 242 looks at 3 years: aggregate operating margin 2.1%, "
+                                             "average debt coverage 1.80x.")
+    two_years = row.copy()
+    two_years["usable_years"] = 2
+    assert dash.hud_summary(two_years, ladder) == ("HUD Section 242 looks at 3 years; this hospital has 2 usable, "
+                                                   "so the HUD/bank rung uses the latest year alone.")
+
+
+@needs_db
+def test_hospital_panel_shows_the_last_three_years() -> None:
+    from streamlit.testing.v1 import AppTest
+
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
+    assert any(md.value == "**Last three years of cost reports**" for md in app.markdown)
+    assert any("HUD Section 242 looks at" in caption.value for caption in app.caption)

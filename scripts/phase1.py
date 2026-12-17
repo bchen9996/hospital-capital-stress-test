@@ -46,6 +46,28 @@ def by_state(hospitals: pd.DataFrame) -> pd.DataFrame:
             .reset_index())
 
 
+def build_year(cost_raw: pd.DataFrame, hgi: pd.DataFrame, year: int, hcris_url: str,
+               raw_dir: Path, q: dict) -> pd.DataFrame:
+    """One CMS file year: tidy the cost report, add period fields, join hospital info and
+    attach the raw HCRIS fields. No value is replaced yet (see hcris.apply_newer_version)."""
+    cost = ingest.tidy_cost_report(cost_raw)
+    cost = ingest.add_period_fields(cost, q["full_year_min_days"], q["full_year_max_days"])
+    return add_hcris(ingest.join_hgi(cost, hgi), hcris_url, year, raw_dir)
+
+
+def load_earlier_years(earlier: dict, hgi: pd.DataFrame, raw_dir: Path, q: dict, prefer_hcris: bool) -> pd.DataFrame:
+    """Every earlier year in config, built like the latest year and stacked with a `file_year` column."""
+    frames = []
+    for year, urls in sorted(earlier.items()):
+        raw = ingest.read_raw_csv(ingest.download(urls["cost_report_url"], raw_dir / f"CostReport_{year}_Final.csv"))
+        frame = build_year(raw, hgi, int(year), urls["hcris_url"], raw_dir, q)
+        if prefer_hcris:
+            frame = hcris.apply_newer_version(frame, list(hcris.CHECKS))
+        frames.append(frame.assign(file_year=int(year)))
+        print(f"Cost report {year}: {len(frame)} reports.", flush=True)
+    return pd.concat(frames, ignore_index=True)
+
+
 def main() -> None:
     cfg = load_config()
     data, q = cfg["data"], cfg["quality"]
@@ -61,19 +83,21 @@ def main() -> None:
 
     # Every state is loaded: health-system membership is counted nationwide in Phase 2,
     # which then keeps only the states named in config.yaml.
-    cost = ingest.tidy_cost_report(cost_raw)
-    cost = ingest.add_period_fields(cost, q["full_year_min_days"], q["full_year_max_days"])
-    hospitals = ingest.join_hgi(cost, ingest.tidy_hgi(hgi_raw))
-    hospitals = add_hcris(hospitals, data["hcris_url"], year, raw_dir)
+    hgi = ingest.tidy_hgi(hgi_raw)
+    hospitals = build_year(cost_raw, hgi, year, data["hcris_url"], raw_dir, q)
     # Agreement is measured before any value is replaced.
     agreement = quality.hcris_agreement(hospitals, list(hcris.CHECKS))
-    if cfg["data"]["prefer_hcris_when_versions_differ"]:
+    prefer_hcris = data["prefer_hcris_when_versions_differ"]
+    if prefer_hcris:
         hospitals = hcris.apply_newer_version(hospitals, list(hcris.CHECKS))
+    # Earlier years feed only HUD's three-year test and the three-year figures in the reports.
+    history = load_earlier_years(data.get("earlier_years") or {}, hgi, raw_dir, q, prefer_hcris)
 
     ingest.write_duckdb(ROOT / data["db_path"], {
         "cost_report_raw": cost_raw,
         "hgi_raw": hgi_raw,
         "hospitals": hospitals,
+        "hospitals_history": history,
     })
 
     report = "\n".join([
@@ -104,6 +128,10 @@ def main() -> None:
         section("Hospitals with more than one report", quality.duplicate_ccn(hospitals)),
         section("No match in Hospital General Information", quality.unmatched_hgi(hospitals),
                 "These have no hospital type, star rating, or Care Compare address."),
+        section("Every year loaded",
+                quality.year_coverage(pd.concat([hospitals.assign(file_year=year), history], ignore_index=True)),
+                "The earlier files are read and matched to raw HCRIS the same way as the latest. They feed "
+                "only HUD Section 242's three-year test and the three-year figures in the reports."),
     ])
     out = ROOT / data["report_dir"] / "phase1_data_quality.md"
     out.parent.mkdir(parents=True, exist_ok=True)

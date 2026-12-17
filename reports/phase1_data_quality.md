@@ -5343,3 +5343,13 @@ These have no hospital type, star rating, or Care Compare address.
 | 743025 | EVEREST REHABILITATION HOSPITAL SAN  | RH                  |
 | 743027 | CLEARSKY REHABILITATION HOSPITAL OF  | RH                  |
 | 743028 | EXALT HEALTH REHAB CONROE            | RH                  |
+
+## Every year loaded (3)
+
+The earlier files are read and matched to raw HCRIS the same way as the latest. They feed only HUD Section 242's three-year test and the three-year figures in the reports.
+
+|   file_year |   reports |   hospitals |   matched_hcris |   same_version |
+|------------:|----------:|------------:|----------------:|---------------:|
+|        2022 |      6069 |        6004 |            6069 |           5720 |
+|        2023 |      6109 |        6046 |            6109 |           5146 |
+|        2024 |      6109 |        6026 |            6107 |           4339 |

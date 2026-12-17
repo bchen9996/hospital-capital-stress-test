@@ -192,6 +192,7 @@ def compute_metrics(
     out["avg_age_of_plant"] = metrics.average_age_of_plant(out["accumulated_depreciation"], out["depreciation"])
     out["debt_to_capitalization"] = metrics.debt_to_capitalization(out["long_term_debt"], out["total_fund_balances"])
     out["existing_debt_service"] = metrics.existing_debt_service(out["interest_expense"], out["current_portion_ltd"])
+    out["debt_service_coverage"] = metrics.debt_service_coverage(out["ebida"], out["existing_debt_service"])
     out["medicaid_share_days"] = metrics.payer_share(out["days_medicaid"], out["days_total"])
     out["medicare_share_days"] = metrics.payer_share(out["days_medicare"], out["days_total"])
     out["flags"] = build_flags(out)
