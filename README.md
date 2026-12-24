@@ -298,7 +298,7 @@ gives quotes the source of the threshold it used.
 | 2. USDA Community Facilities loan | Baseline headroom is not negative, and the town has 20,000 people or fewer (the limit in federal law) |
 | 3. CDFI / New Markets Tax Credits | Baseline headroom is not negative, and the census tract is on the CDFI Fund's NMTC low-income list |
 | 4. HUD Section 242 / bank loan | Over the three most recent years, an aggregate operating margin of at least 0% and average debt service coverage of at least 1.25x, or HUD's turnaround exceptions (HUD's tests); and stressed headroom stays above zero. With fewer than three usable years, both floors are applied to the latest year. |
-| 5. Tax-exempt municipal bonds | Even in the worst stress scenario, EBIDA covers existing debt service at least 3.0 times (Fitch's BBB median), and net patient revenue is at least $75M (placeholder) |
+| 5. Tax-exempt municipal bonds | Even in the worst stress scenario, EBIDA covers debt payments at least 3.0 times (Fitch's BBB median), and net patient revenue is at least $75M (placeholder). "Debt payments" is the larger of the hospital's own and a typical bond issuer's, 2.5% of net patient revenue (also Fitch's BBB median). |
 | 6. Sale-leaseback / REIT capital | Combined-scenario EBIDA covers existing debt service plus an estimated rent at least 2.8 times (the coverage of a hospital REIT's current tenants). Always shown with a warning; never the primary match. |
 
 - **HUD Section 242** ([24 CFR 242.16(a)(2)](https://www.law.cornell.edu/cfr/text/24/242.16))
@@ -320,7 +320,8 @@ gives quotes the source of the threshold it used.
   - 38 gained it: each lost money in 2024, but not over the three years (23 were in the black in
     both earlier years). 2 of the 38 pass the coverage test only through the turnaround exception.
 
-  Primary matches on this rung went from 138 to 124; "if it stood alone" from 477 to 440.
+  Primary matches on this rung went from 138 to 124; "if it stood alone" from 477 to 440. (The
+  later change to the bond rung, below, moved more hospitals here: now 152 and 624.)
   `phase4_summary.md` breaks down each test and each exception.
 - **Where this tool's figures differ from HUD's:**
   - Cost reports are not the audited financial statements HUD requires.
@@ -330,10 +331,26 @@ gives quotes the source of the threshold it used.
   - HUD's coverage denominator uses the current portion of long-term debt from the *previous*
     year's statement; this tool uses the same year's short-term notes, as it does everywhere.
 - **Debt service coverage** is EBIDA ÷ (interest + current portion of long-term debt), the same
-  shape as HUD's definition. With no debt payments at all, coverage counts as met when cash flow
-  is positive. This means a debt-free hospital with only slightly positive stressed cash flow
-  passes the bond coverage test (11 do, with stressed cash flow under 1% of revenue).
-
+  shape as HUD's definition. On the HUD/bank rung, a hospital with no debt payments at all meets
+  the coverage test when its cash flow is positive.
+- **The bond rung tests room for a new bond, not just existing debt.** Coverage is measured
+  against the hospital's own debt payments or a typical bond issuer's (2.5% of net patient
+  revenue), whichever is larger. Without this, a hospital with little or no debt passed almost
+  automatically. In practice stressed EBIDA must be at least 7.5% of net patient revenue.
+  - Of the 3,768 hospitals with headroom figures, 2,738 carry less than the typical load, so they
+    are tested on it. The median hospital's own payments are about 1% of revenue.
+  - 589 hospitals meet the rung, against 885 when only existing debt counted. No hospital gained it.
+    Of the 296 that lost it, 96 have no debt payments and 200 have payments below the typical load.
+  - Primary matches on this rung went from 201 to 136. Of those 65 hospitals, 28 moved to HUD/bank,
+    22 to CDFI/NMTC, 5 to USDA and 10 to grants/affiliation.
+  - It is strict in one way: Fitch's medians describe an ordinary year, and here they are applied to the
+    worst stress scenario. It is lenient in another: Fitch divides by total revenue, which is a little
+    larger than net patient revenue.
+- **Positive headroom but no debt rung.** 94 independent hospitals are matched to grants/affiliation
+  even though their baseline headroom is positive. For 29 of them headroom also survives the stress
+  test; what they fail is HUD's margin floor. This tool's margin leaves out non-patient income
+  (research, state support, 340B and similar), so large academic, cancer and public hospitals such as
+  Memorial Sloan Kettering can land here. Read those matches with care.
 - **If it stood alone** (`standalone_match`) is the highest rung a hospital qualifies for on its
   own figures. For an independent hospital it is also the **primary match**. For a system member
   the primary match is system-level financing and the standalone result is kept for reference;
@@ -408,6 +425,7 @@ relying on them.
 | Bank loan term | 10 years | none | | placeholder |
 | Bond rate, term | 5.44%, 30 years | Bond Buyer Revenue Bond Index (30-year revenue bonds rated about A1/A+), in [Piper Sandler's Weekly Healthcare Market Update](https://www.pipersandler.com/sites/default/files/document/whu113026.pdf). BBB hospitals pay more. | Nov 30, 2026 | sourced |
 | Bond coverage bar | 3.0x | Fitch BBB median EBITDA debt service coverage: 2.0x (FY2022) and 4.0x (FY2021), averaged. "2023 Median Ratios: Not-for-Profit Hospitals and Healthcare Systems", July 2023, [public copy posted by the Vermont Legislature](https://legislature.vermont.gov/Documents/2026/Workgroups/Senate%20Health%20and%20Welfare/Bills/H.482/Witness%20Documents/H.482~Nancy%20Kane~2023%20Median%20Ratios-%20Not-for-Profit%20Hospitals%20and%20Healthcare%20Systems~5-6-2025.pdf) | FY2021–22 data | sourced |
+| Bond typical debt load | 2.5% of revenue a year | Fitch BBB median maximum annual debt service as % of revenues: 2.5% in both FY2022 and FY2021 (same report, p. 7) | FY2021–22 data | sourced |
 | Bond scale floor | $75M net patient revenue | none: no public minimum size exists. Fitch's BBB median revenue ($791M) is a midpoint of rated systems, not a floor. | | placeholder |
 | NMTC rate, term | 5.0%, 20 years | none. The [CDFI Fund](https://www.cdfifund.gov/documents/data-releases) reports almost all NMTC investments carry below-market rates and interest-only periods; the credit's compliance period is 7 years. | | placeholder |
 | Sale-leaseback rent yield | 7.05% | Average healthcare cap rate, Q2 2026 ([Northmarq](https://www.northmarq.com/insights/research/healthcare-vital-signs-investors-buying-income), Revista data; mostly medical office). No hospital figure is published, so hospital rents are likely higher. | Aug 2026 | sourced |

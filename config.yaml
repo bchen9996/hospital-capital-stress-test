@@ -291,18 +291,27 @@ capital_ladder:
     turnaround_min_debt_service_coverage: 1.4
     source: "HUD Section 242, 24 CFR 242.16(a)(2)"
   bonds:
-    # SOURCED: "solid" = even in the worst stress scenario, EBIDA covers existing debt service
-    # at least this many times. Fitch's median EBITDA debt service coverage for BBB-rated
+    # SOURCED: "solid" = even in the worst stress scenario, EBIDA covers debt payments (existing
+    # debt service, or the typical load below if that is larger) at least this many times. Fitch's median EBITDA debt service coverage for BBB-rated
     # (lowest investment grade) not-for-profit hospitals and systems was 2.0x on FY2022 data
     # and 4.0x on FY2021 data ("2023 Median Ratios: Not-for-Profit Hospitals and Healthcare
     # Systems", July 25, 2023; public copy posted by the Vermont Legislature). 3.0x is the average
     # of the two, so neither the trough year nor the relief-fund year sets the bar alone.
     min_stressed_debt_service_coverage: 3.0
+    # SOURCED: a typical bond issuer's yearly debt payments, as a share of revenue. Coverage is
+    # tested against this or the hospital's own debt service, whichever is larger: a hospital with
+    # little or no debt would otherwise pass without showing it could carry a new bond. Fitch's
+    # median maximum annual debt service for BBB-rated hospitals and systems was 2.5% of revenue
+    # on both FY2022 and FY2021 data (same report, p. 7). Fitch divides by total revenue; this tool
+    # applies it to net patient revenue, which is a little smaller, so the bar is slightly lower.
+    # With 3.0x coverage it means stressed EBIDA of at least 7.5% of net patient revenue.
+    typical_debt_service_share_of_revenue: 0.025
     # PLACEHOLDER: "enough scale". No public minimum size for issuing bonds exists. Fitch's BBB
     # median revenue ($791M) is the middle of rated systems, not a floor, and small hospitals do
     # issue bonds (often unrated or with credit support).
     min_net_patient_revenue: 75000000
     source: "Fitch's BBB median coverage, average of FY2021 and FY2022"
+    typical_debt_source: "Fitch's BBB median, FY2021 and FY2022"
   sale_leaseback:
     # SOURCED: hypothetical rent = this yield x net book value of fixed assets. Same figure as
     # capital_types.sale_leaseback.annual_rate (Northmarq/Revista healthcare cap rate, Q2 2026).

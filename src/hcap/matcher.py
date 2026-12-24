@@ -252,20 +252,48 @@ def hud_bank(row: Row, cfg: dict) -> Verdict:
                    f"{meets} Headroom stays positive under stress ({money(stressed)} a year in the worst scenario).")
 
 
+def typical_bond_debt_service(row: Row, cfg: dict) -> float:
+    """A typical bond issuer's yearly debt payments at this hospital's size (a share of net patient revenue)."""
+    return cfg["typical_debt_service_share_of_revenue"] * row["net_patient_revenue"]
+
+
+def uses_typical_debt(row: Row, cfg: dict) -> bool:
+    """Whether the bond rung tests the typical debt load, because the hospital's own payments are smaller."""
+    return bool(typical_bond_debt_service(row, cfg) > row["existing_debt_service"])
+
+
+def bond_coverage(row: Row, cfg: dict) -> float:
+    """Worst-scenario EBIDA / the larger of existing debt service and a typical bond issuer's."""
+    typical = uses_typical_debt(row, cfg)
+    debt_service = typical_bond_debt_service(row, cfg) if typical else row["existing_debt_service"]
+    return debt_service_coverage(row["ebida_stressed"], debt_service)
+
+
+def bond_coverage_text(row: Row, cfg: dict) -> str:
+    """The bond coverage as a clause, saying so when it is measured against a typical debt load."""
+    coverage = bond_coverage(row, cfg)
+    if not uses_typical_debt(row, cfg):
+        return coverage_text(coverage)
+    own = row["existing_debt_service"]
+    has = f"its own debt payments are smaller, {money(own)} a year" if own > 0 else "it has no debt payments of its own"
+    return (f"cash flow is {coverage:.2f}x a typical bond issuer's debt payments "
+            f"({cfg['typical_debt_service_share_of_revenue']:.1%} of revenue, {cfg['typical_debt_source']}; here "
+            f"{money(typical_bond_debt_service(row, cfg))} a year, used because {has})")
+
+
 def bonds(row: Row, cfg: dict) -> Verdict:
-    """Rung 5: solid coverage even under the worst stress scenario, plus enough scale."""
-    stressed_ebida, debt_service, revenue = row["ebida_stressed"], row["existing_debt_service"], row["net_patient_revenue"]
-    coverage = debt_service_coverage(stressed_ebida, debt_service)
+    """Rung 5: solid coverage of existing or typical debt payments in the worst stress scenario, plus enough scale."""
+    revenue, coverage, clause = row["net_patient_revenue"], bond_coverage(row, cfg), bond_coverage_text(row, cfg)
     floor, scale = cfg["min_stressed_debt_service_coverage"], cfg["min_net_patient_revenue"]
     bar = f"the {floor:.1f}x bar ({cfg['source']})"
     if coverage < floor:
-        return Verdict("bonds", False, f"In the worst stress scenario {coverage_text(coverage)}, under {bar}.")
+        return Verdict("bonds", False, f"In the worst stress scenario {clause}, under {bar}.")
     if revenue < scale:
         return Verdict("bonds", False,
                        f"Net patient revenue is {money(revenue)}, under this tool's {money(scale)} placeholder for scale "
                        "(no public minimum size for issuing bonds exists).")
     return Verdict("bonds", True,
-                   f"Even in the worst stress scenario {coverage_text(coverage)}, at or above {bar}, and net "
+                   f"Even in the worst stress scenario {clause}, at or above {bar}, and net "
                    f"patient revenue is {money(revenue)}.")
 
 
@@ -319,8 +347,9 @@ def standalone_match(row: Row, cfg: dict) -> dict[str, Any]:
         primary, reason = can_lead[0].rung, can_lead[0].reason
     else:
         primary = "grants_affiliation"
-        reason = ("Baseline headroom is positive but it meets no debt rung's screen "
-                  "(not rural, not in an eligible tract, and headroom is thin or turns negative under stress).")
+        hud = next(v.reason for v in verdicts if v.rung == "hud_bank")
+        reason = ("Baseline headroom is positive but it meets no debt rung's screen (each rung's own reason "
+                  f"says why). On the HUD / bank rung: {hud}")
     return {
         "primary": primary,
         "primary_reason": reason,

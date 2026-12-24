@@ -89,8 +89,23 @@ def hud_table(matches: pd.DataFrame, cfg: dict) -> pd.DataFrame:
     return pd.DataFrame(out)
 
 
+def bond_table(matches: pd.DataFrame, cfg: dict) -> pd.DataFrame:
+    """Hospitals with headroom figures on the bond rung, by which debt payments coverage is tested against."""
+    assessed = matches[matches["headroom_baseline"].notna() & matches["headroom_stressed"].notna()]
+    tests = pd.DataFrame({
+        "tested against": ["typical debt load" if matcher.uses_typical_debt(row, cfg) else "its own debt payments"
+                           for _, row in assessed.iterrows()],
+        "coverage met": [matcher.bond_coverage(row, cfg) >= cfg["min_stressed_debt_service_coverage"]
+                         for _, row in assessed.iterrows()],
+        "rung met (coverage and scale)": [bool(matcher.bonds(row, cfg).qualifies) for _, row in assessed.iterrows()],
+    })
+    grouped = tests.groupby("tested against")
+    return grouped.sum().astype(int).assign(hospitals=grouped.size()).reset_index()[
+        ["tested against", "hospitals", "coverage met", "rung met (coverage and scale)"]]
+
+
 def summary(matches: pd.DataFrame, ladder_cfg: dict) -> str:
-    """Markdown summary: rungs, HUD's tests, location coverage, and both broken down by state."""
+    """Markdown summary: rungs, HUD's and the bond rung's tests, location coverage, and both broken down by state."""
     order = list(matcher.LABELS.values())
     members = int((matches["primary_match"] == matcher.SYSTEM_LEVEL).sum())
     return "\n\n".join([
@@ -102,6 +117,10 @@ def summary(matches: pd.DataFrame, ladder_cfg: dict) -> str:
         "## HUD Section 242 / bank rung: HUD's tests\n\nHospitals with headroom figures, system members included "
         "(their standalone result). Turnaround exceptions only apply to the multi-year test, and HUD decides "
         "each case.\n\n" + hud_table(matches, ladder_cfg["hud_bank"]).to_markdown(index=False),
+        "## Bond rung: coverage test\n\nHospitals with headroom figures, system members included. Coverage in the "
+        "worst stress scenario is tested against the hospital's own debt payments or a typical bond issuer's "
+        f"({ladder_cfg['bonds']['typical_debt_service_share_of_revenue']:.1%} of net patient revenue), whichever is "
+        "larger.\n\n" + bond_table(matches, ladder_cfg["bonds"]).to_markdown(index=False),
         "## Location data coverage\n\n" + location_coverage(matches).to_markdown(index=False),
         "## Location data coverage by state\n\n" + location_by_state(matches).to_markdown(index=False),
         "## Primary match by state\n\n" + match_by_state(matches, order).to_markdown(index=False),

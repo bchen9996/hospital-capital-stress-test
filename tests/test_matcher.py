@@ -11,7 +11,8 @@ CFG = {
                  "turnaround_positive_margin_years": 2, "turnaround_min_debt_service_coverage": 1.4,
                  "source": "hud-rule-cite"},
     "bonds": {"min_stressed_debt_service_coverage": 3.0, "min_net_patient_revenue": 75_000_000,
-              "source": "fitch-median-cite"},
+              "typical_debt_service_share_of_revenue": 0.025, "source": "fitch-median-cite",
+              "typical_debt_source": "fitch-debt-cite"},
     "sale_leaseback": {"rent_yield_on_fixed_assets": 0.075, "min_combined_rent_coverage": 2.0, "can_be_primary": False,
                        "source": "reit-coverage-cite"},
 }
@@ -23,7 +24,7 @@ def hospital(**overrides: object) -> dict:
         "ccn": "000001", "flags": "",
         "headroom_baseline": 10e6, "headroom_stressed": 5e6, "binding_scenario": "combined",
         "net_patient_revenue": 100e6, "operating_margin": 0.05,
-        "ebida": 12e6, "ebida_stressed": 6e6,  # coverage 12x before stress, 6x in the worst scenario
+        "ebida": 12e6, "ebida_stressed": 10e6,  # worst scenario: 10x own debt, 4x a typical 2.5M load
         "ebida_combined": 8e6, "existing_debt_service": 1e6,
         "total_fixed_assets": 40e6,  # rent = 7.5% x 40M = 3M ; coverage = 8 / (1 + 3) = 2.0
         "town_population": 150_000, "town_name": "Bigtown", "town_source": "geocoded address",
@@ -153,20 +154,32 @@ def test_hud_bank_with_no_debt_or_no_margin() -> None:
 
 def test_bonds_need_stressed_coverage_at_the_bbb_median_and_scale() -> None:
     cfg = CFG["bonds"]
-    passed = matcher.bonds(hospital(), cfg)  # 6x in the worst scenario, $100M revenue
+    own = {"existing_debt_service": 4e6}  # above the typical 2.5% x 100M = 2.5M, so its own debt is tested
+    passed = matcher.bonds(hospital(**own, ebida_stressed=12e6), cfg)  # exactly 3.0x, $100M revenue
     assert passed.qualifies is True and "3.0x bar (fitch-median-cite)" in passed.reason
-    assert matcher.bonds(hospital(ebida_stressed=3.0e6), cfg).qualifies is True  # exactly 3.0x
-    thin = matcher.bonds(hospital(ebida_stressed=2.9e6), cfg)
-    assert thin.qualifies is False and "2.90x" in thin.reason
+    assert "typical" not in passed.reason
+    thin = matcher.bonds(hospital(**own, ebida_stressed=11.6e6), cfg)
+    assert thin.qualifies is False and "covers debt payments 2.90x" in thin.reason
     small = matcher.bonds(hospital(net_patient_revenue=50e6), cfg)
     assert small.qualifies is False and "placeholder" in small.reason
 
 
-def test_bonds_without_debt_need_positive_stressed_cash_flow() -> None:
+@pytest.mark.parametrize("own_debt, wording", [(0.0, "it has no debt payments of its own"),
+                                               (1e6, "its own debt payments are smaller, $1.0M a year")])
+def test_bonds_with_little_or_no_debt_are_tested_on_a_typical_load(own_debt: float, wording: str) -> None:
+    cfg = CFG["bonds"]  # typical load = 2.5% x 100M = 2.5M, so 3.0x needs 7.5M
+    passed = matcher.bonds(hospital(existing_debt_service=own_debt, ebida_stressed=7.5e6), cfg)
+    assert passed.qualifies is True and wording in passed.reason and "fitch-debt-cite" in passed.reason
+    thin = matcher.bonds(hospital(existing_debt_service=own_debt, ebida_stressed=7.4e6), cfg)
+    assert thin.qualifies is False and "2.96x a typical bond issuer's debt payments" in thin.reason
+    assert matcher.bonds(hospital(existing_debt_service=own_debt, ebida_stressed=-1.0), cfg).qualifies is False
+
+
+def test_bond_coverage_uses_the_larger_debt_load() -> None:
     cfg = CFG["bonds"]
-    assert matcher.bonds(hospital(existing_debt_service=0.0, ebida_stressed=1.0), cfg).qualifies is True
-    losing = matcher.bonds(hospital(existing_debt_service=0.0, ebida_stressed=-1.0), cfg)
-    assert losing.qualifies is False and "no debt payments and cash flow is not positive" in losing.reason
+    assert matcher.bond_coverage(hospital(), cfg) == pytest.approx(4.0)  # 10M / 2.5M, not 10M / 1M
+    assert matcher.uses_typical_debt(hospital(existing_debt_service=2.5e6), cfg) is False  # equal: its own
+    assert matcher.bond_coverage(hospital(existing_debt_service=5e6), cfg) == pytest.approx(2.0)
 
 
 def test_rent_coverage_formula() -> None:
@@ -199,6 +212,15 @@ def test_positive_but_nothing_qualifies_falls_back_to_grants() -> None:
                                           ebida_stressed=0), CFG)
     assert out["primary"] == "grants_affiliation"
     assert "meets no debt rung" in out["primary_reason"]
+    assert "does not stay positive under stress" in out["primary_reason"]
+
+
+def test_fallback_reason_names_the_margin_when_that_is_what_fails() -> None:
+    # headroom holds up under stress, but the hospital loses money and is short of the bond bar
+    out = matcher.match_hospital(hospital(operating_margin=-0.05, ebida_stressed=7e6), CFG)
+    assert out["primary"] == "grants_affiliation"
+    assert "The margin is under HUD's 0% floor" in out["primary_reason"]
+    assert "under stress" not in out["primary_reason"]
 
 
 def test_missing_headroom_cannot_be_assessed() -> None:

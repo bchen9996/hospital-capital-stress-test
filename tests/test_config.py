@@ -47,6 +47,12 @@ def test_hud_rung_has_its_years_and_turnaround_exceptions() -> None:
     assert hud["turnaround_positive_margin_years"] >= 1
 
 
+def test_bond_rung_has_a_sourced_typical_debt_load() -> None:
+    bonds = CFG["capital_ladder"]["bonds"]
+    assert 0 < bonds["typical_debt_service_share_of_revenue"] < 0.1
+    assert bonds["typical_debt_source"].strip()
+
+
 def test_hud_fee_is_part_of_the_all_in_rate() -> None:
     hud = CFG["capital_types"]["hud_242"]
     assert stress.all_in_rate(hud) == hud["annual_rate"] + hud["annual_fee"]
