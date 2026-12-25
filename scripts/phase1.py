@@ -11,12 +11,14 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from hcap import hcris, ingest, quality  # noqa: E402
+from hcap import hcris, ingest, other_income, quality  # noqa: E402
 from hcap.config import load_config  # noqa: E402
 
 
-def add_hcris(hospitals: pd.DataFrame, url: str, year: int, raw_dir: Path) -> pd.DataFrame:
-    """Download raw HCRIS, match each report by CCN + period, and attach the extra fields."""
+def add_hcris(hospitals: pd.DataFrame, url: str, year: int, raw_dir: Path, income_labels: dict) -> pd.DataFrame:
+    """Download raw HCRIS, match each report by CCN + period, and attach the extra fields.
+
+    `income_labels` are config's phrase lists for sorting other income (see other_income.py)."""
     folder = hcris.unzip(ingest.download(url, raw_dir / "hcris" / f"HOSP10FY{year}.ZIP"))
     out = hcris.match_reports(hospitals, hcris.read_rpt(folder / f"HOSP10_{year}_rpt.csv"))
     cells = hcris.read_cells(
@@ -27,8 +29,10 @@ def add_hcris(hospitals: pd.DataFrame, url: str, year: int, raw_dir: Path) -> pd
     checks = {**hcris.CHECKS, "gross_fixed_assets": hcris.GROSS_FIXED}
     out = out.merge(hcris.build_fields(cells, hcris.FIELDS), on="hcris_rpt_rec_num", how="left")
     out = out.merge(hcris.build_fields(cells, checks, prefix="hcris_"), on="hcris_rpt_rec_num", how="left")
-    home_office = hcris.read_home_office(
-        folder / f"HOSP10_{year}_alpha.csv", out["hcris_rpt_rec_num"].dropna().tolist())
+    alpha, matched = folder / f"HOSP10_{year}_alpha.csv", out["hcris_rpt_rec_num"].dropna().tolist()
+    lines = other_income.other_income_lines(cells, hcris.read_line_labels(alpha, matched, other_income.WORKSHEET))
+    out = out.merge(other_income.group_totals(lines, income_labels), on="hcris_rpt_rec_num", how="left")
+    home_office = hcris.read_home_office(alpha, matched)
     return out.merge(home_office, on="hcris_rpt_rec_num", how="left")
 
 
@@ -47,20 +51,21 @@ def by_state(hospitals: pd.DataFrame) -> pd.DataFrame:
 
 
 def build_year(cost_raw: pd.DataFrame, hgi: pd.DataFrame, year: int, hcris_url: str,
-               raw_dir: Path, q: dict) -> pd.DataFrame:
+               raw_dir: Path, q: dict, income_labels: dict) -> pd.DataFrame:
     """One CMS file year: tidy the cost report, add period fields, join hospital info and
     attach the raw HCRIS fields. No value is replaced yet (see hcris.apply_newer_version)."""
     cost = ingest.tidy_cost_report(cost_raw)
     cost = ingest.add_period_fields(cost, q["full_year_min_days"], q["full_year_max_days"])
-    return add_hcris(ingest.join_hgi(cost, hgi), hcris_url, year, raw_dir)
+    return add_hcris(ingest.join_hgi(cost, hgi), hcris_url, year, raw_dir, income_labels)
 
 
-def load_earlier_years(earlier: dict, hgi: pd.DataFrame, raw_dir: Path, q: dict, prefer_hcris: bool) -> pd.DataFrame:
+def load_earlier_years(earlier: dict, hgi: pd.DataFrame, raw_dir: Path, q: dict, prefer_hcris: bool,
+                       income_labels: dict) -> pd.DataFrame:
     """Every earlier year in config, built like the latest year and stacked with a `file_year` column."""
     frames = []
     for year, urls in sorted(earlier.items()):
         raw = ingest.read_raw_csv(ingest.download(urls["cost_report_url"], raw_dir / f"CostReport_{year}_Final.csv"))
-        frame = build_year(raw, hgi, int(year), urls["hcris_url"], raw_dir, q)
+        frame = build_year(raw, hgi, int(year), urls["hcris_url"], raw_dir, q, income_labels)
         if prefer_hcris:
             frame = hcris.apply_newer_version(frame, list(hcris.CHECKS))
         frames.append(frame.assign(file_year=int(year)))
@@ -70,7 +75,7 @@ def load_earlier_years(earlier: dict, hgi: pd.DataFrame, raw_dir: Path, q: dict,
 
 def main() -> None:
     cfg = load_config()
-    data, q = cfg["data"], cfg["quality"]
+    data, q, income_labels = cfg["data"], cfg["quality"], cfg["metrics"]["other_income_labels"]
     raw_dir = ROOT / data["raw_dir"]
     year = data["cost_report_year"]
 
@@ -84,14 +89,15 @@ def main() -> None:
     # Every state is loaded: health-system membership is counted nationwide in Phase 2,
     # which then keeps only the states named in config.yaml.
     hgi = ingest.tidy_hgi(hgi_raw)
-    hospitals = build_year(cost_raw, hgi, year, data["hcris_url"], raw_dir, q)
+    hospitals = build_year(cost_raw, hgi, year, data["hcris_url"], raw_dir, q, income_labels)
     # Agreement is measured before any value is replaced.
     agreement = quality.hcris_agreement(hospitals, list(hcris.CHECKS))
     prefer_hcris = data["prefer_hcris_when_versions_differ"]
     if prefer_hcris:
         hospitals = hcris.apply_newer_version(hospitals, list(hcris.CHECKS))
     # Earlier years feed only HUD's three-year test and the three-year figures in the reports.
-    history = load_earlier_years(data.get("earlier_years") or {}, hgi, raw_dir, q, prefer_hcris)
+    history = load_earlier_years(data.get("earlier_years") or {}, hgi, raw_dir, q, prefer_hcris, income_labels)
+    every_year = pd.concat([hospitals.assign(file_year=year), history], ignore_index=True)
 
     ingest.write_duckdb(ROOT / data["db_path"], {
         "cost_report_raw": cost_raw,
@@ -129,9 +135,13 @@ def main() -> None:
         section("No match in Hospital General Information", quality.unmatched_hgi(hospitals),
                 "These have no hospital type, star rating, or Care Compare address."),
         section("Every year loaded",
-                quality.year_coverage(pd.concat([hospitals.assign(file_year=year), history], ignore_index=True)),
+                quality.year_coverage(every_year),
                 "The earlier files are read and matched to raw HCRIS the same way as the latest. They feed "
                 "only HUD Section 242's three-year test and the three-year figures in the reports."),
+        section("Other income by kind, every facility type", quality.other_income_by_year(every_year),
+                "Billions of dollars, from Worksheet G-3 lines 6 to 24, sorted by the rules in config.yaml "
+                "(`metrics.other_income_labels`). The last column counts reports whose lines do not add up to "
+                "the total on line 25, including reports with no HCRIS record."),
     ])
     out = ROOT / data["report_dir"] / "phase1_data_quality.md"
     out.parent.mkdir(parents=True, exist_ok=True)

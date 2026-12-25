@@ -46,10 +46,39 @@ scope:
 # Methodology choices for the financial metrics (Phase 2).
 metrics:
   days_in_year: 365
-  # false: operating revenue = net patient revenue only.
-  # true:  operating revenue = net patient revenue + total other income
-  #        (other income mixes operating items with investment gains and donations).
-  operating_revenue_includes_other_income: false
+  # Operating revenue = net patient revenue + the kinds of other income listed here:
+  #   operating      cafeteria, parking, rent, drug sales, tuition, research, 340B and anything on
+  #                  the catch-all line that is not one of the two below
+  #   government     government appropriations and local tax support
+  #   non_operating  gifts, investments, income from related companies, COVID relief
+  # [] = patient revenue only; all three = every dollar of other income. HUD leaves government
+  # money out unless it judges it reliable, so a hospital whose HUD margin result depends on it is
+  # told so. This setting changes operating margin only: EBIDA starts from net income, which
+  # already includes all other income. Rerun phases 2-4 after a change.
+  counted_other_income: [operating]
+  # ASSUMPTION: how each write-in on the catch-all line (Worksheet G-3 line 24) is sorted, by the
+  # label the hospital typed. It is this tool's reading of HUD's definitions in 24 CFR 242.1 (general
+  # contributions, investment gains, endowment income and related-entity income are non-operating).
+  # A phrase matches at the start of a word, in any case. `operating` is checked first, then
+  # `government`, then `non_operating`; a label that matches nothing ("OTHER REVENUE", "MISC
+  # INCOME", or blank) counts as operating. Rerun phases 1-4 after a change.
+  other_income_labels:
+    operating:  # exceptions to the two lists below; provider taxes fund Medicaid payments
+      ["gift shop", "provider tax", "prov tax"]
+    government:
+      ["appropriation", "tax rev", "tax lev", "tax supp", "property tax", "sales tax", "district tax",
+       "county tax", "county subs", "county supp", "county general fund", "ad valorem", "mill lev", "prop tax",
+       "m&o tax", "m and o tax", "tax receipt", "tax fund", "from tax", "taxing district", "state subsid"]
+    non_operating:
+      ["non-op", "non op", "nonop", "invest", "dividend", "interest", "endow", "unreali", "realized", "gain",
+       "loss", "donat", "contrib", "gift", "bequest", "philanth", "foundation", "fundrais", "sale of asset",
+       "sale of prop", "sale of fixed", "sale of equip", "sale of build", "sale of land", "dispos", "affil",
+       "affl", "interco", "inter-co", "inter co", "related part", "related org", "related ent", "equity",
+       "subsidiar", "joint vent", "partnership", "transfer", "home office", "board desig", "funded deprec",
+       "forgiv", "ppp", "covid", "cares", "provider relief", "fema", "extraord", "pension", "swap",
+       "insurance proceed", "insurance recov", "prior year", "prior period", "relorg", "jv", "unconsolidated",
+       "from sub", "interhosp", "defined benefit", "market value", "income tax", "employee retention",
+       "arpa", "emergency relief", "relief payment"]
   # A blank line is read as zero when the hospital filed that statement
   # (balance sheet lines need total assets; income lines need net income).
   blank_lines_are_zero_when_statement_filed: true

@@ -187,6 +187,18 @@ def read_home_office(alpha_path: Path, rpt_nums: list[str]) -> pd.DataFrame:
     return out
 
 
+def read_line_labels(alpha_path: Path, rpt_nums: list[str], worksheet: str) -> pd.DataFrame:
+    """The text a hospital typed as a line's description (column 0): one row per report and line."""
+    con = duckdb.connect()
+    con.register("wanted", pd.DataFrame({"rpt": rpt_nums}))
+    schema = "{'rpt':'VARCHAR','ws':'VARCHAR','line':'VARCHAR','col':'VARCHAR','txt':'VARCHAR'}"
+    return con.execute(
+        f"SELECT a.rpt, a.line, max(trim(a.txt)) AS label FROM read_csv(?, header=false, columns={schema}) a "
+        "JOIN wanted USING (rpt) WHERE a.ws = ? AND a.col = '00000' GROUP BY ALL",
+        [str(alpha_path), worksheet],
+    ).df()
+
+
 def worksheets_needed() -> list[str]:
     """Distinct worksheet codes used by any spec."""
     return sorted({c.worksheet for c in [*FIELDS.values(), *CHECKS.values(), GROSS_FIXED]})

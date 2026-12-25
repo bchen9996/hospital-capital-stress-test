@@ -269,3 +269,25 @@ def test_run_writes_standalone_columns() -> None:
 
 def test_money_format() -> None:
     assert matcher.money(3_200_000) == "$3.2M" and matcher.money(-450_000) == "-$450K"
+
+
+def test_hud_reason_notes_government_income_only_when_it_decides_the_margin_test() -> None:
+    cfg = CFG["hud_bank"]
+    money_in = {"operating_revenue": 100e6, "operating_expense": 105e6, "operating_margin": -0.05,
+                "uncounted_government_income": 8e6}
+    one_year = matcher.hud_bank(hospital(**money_in), cfg)  # (108 - 105) / 108 would be positive
+    assert one_year.qualifies is False
+    assert "if its government appropriations ($8.0M in the latest year) counted" in one_year.reason
+    too_small = matcher.hud_bank(hospital(**{**money_in, "uncounted_government_income": 1e6}), cfg)
+    assert "government appropriations" not in too_small.reason
+
+    failing = three_years(**money_in, aggregate_operating_margin=-0.04, recent_positive_margin_years=0,
+                          aggregate_operating_margin_with_government=0.01,
+                          recent_positive_margin_years_with_government=1)
+    assert "government appropriations" in matcher.hud_bank(failing, cfg).reason
+    still = {**failing, "aggregate_operating_margin_with_government": -0.01}
+    assert "government appropriations" not in matcher.hud_bank(still, cfg).reason
+    turnaround = {**still, "recent_positive_margin_years_with_government": 2}
+    assert "government appropriations" in matcher.hud_bank(turnaround, cfg).reason
+    passing = three_years(**{**money_in, "operating_margin": 0.05})
+    assert "government appropriations" not in matcher.hud_bank(passing, cfg).reason

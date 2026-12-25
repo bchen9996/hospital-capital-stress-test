@@ -15,7 +15,7 @@ from hcap import metrics
 
 YEAR_COLUMNS = [
     "ccn", "file_year", "fy_end", "operating_revenue", "operating_expense", "operating_margin",
-    "ebida", "existing_debt_service", "debt_service_coverage", "interest_source",
+    "ebida", "existing_debt_service", "debt_service_coverage", "interest_source", "uncounted_government_income",
 ]
 
 
@@ -61,24 +61,44 @@ def window(years: pd.DataFrame, latest_year: int, years_needed: int) -> pd.DataF
     return years[recent & usable(years)].sort_values(["ccn", "file_year"], ascending=[True, False])
 
 
+def with_government_income(years: pd.DataFrame) -> pd.DataFrame:
+    """The same years with government appropriations added to operating revenue (a what-if for HUD's test)."""
+    revenue = years["operating_revenue"] + years["uncounted_government_income"]
+    return years.assign(operating_revenue=revenue,
+                        operating_margin=metrics.operating_margin(revenue, years["operating_expense"]))
+
+
+def margin_figures(complete: pd.DataFrame, suffix: str = "") -> pd.DataFrame:
+    """Per hospital, over years from window(): the aggregate operating margin and the positive-year streak."""
+    grouped = complete.groupby("ccn", sort=False)
+    totals = grouped[["operating_revenue", "operating_expense"]].sum()
+    return pd.DataFrame({
+        f"aggregate_operating_margin{suffix}":
+            metrics.operating_margin(totals["operating_revenue"], totals["operating_expense"]),
+        f"recent_positive_margin_years{suffix}": grouped["operating_margin"].agg(positive_streak),
+    })
+
+
 def multi_year_summary(years: pd.DataFrame, latest_year: int, years_needed: int) -> pd.DataFrame:
     """Per hospital: usable years in the window, and HUD's figures where every year is usable.
 
     Columns: usable_years; aggregate_operating_margin (total operating income / total operating
     revenue, HUD's "aggregate"); average_debt_service_coverage (see average_coverage); and
-    recent_positive_margin_years (for HUD's turnaround exception). The last three are missing
-    unless all `years_needed` years are usable.
+    recent_positive_margin_years (for HUD's turnaround exception). The two margin figures are
+    repeated with the suffix `_with_government`, as they would be if government appropriations
+    counted. All but usable_years are missing unless all `years_needed` years are usable.
     """
     usable_years = window(years, latest_year, years_needed)
     counts = usable_years.groupby("ccn").size().rename("usable_years")
-    complete = usable_years[usable_years["ccn"].map(counts) == years_needed].groupby("ccn", sort=False)
-    totals = complete[["operating_revenue", "operating_expense"]].sum()
+    complete = usable_years[usable_years["ccn"].map(counts) == years_needed]
+    margins = margin_figures(complete)
     return pd.concat([
         counts,
-        metrics.operating_margin(totals["operating_revenue"], totals["operating_expense"])
-        .rename("aggregate_operating_margin"),
-        complete["debt_service_coverage"].agg(average_coverage).rename("average_debt_service_coverage"),
-        complete["operating_margin"].agg(positive_streak).rename("recent_positive_margin_years"),
+        margins["aggregate_operating_margin"],
+        complete.groupby("ccn", sort=False)["debt_service_coverage"].agg(average_coverage)
+        .rename("average_debt_service_coverage"),
+        margins["recent_positive_margin_years"],
+        margin_figures(with_government_income(complete), "_with_government"),
     ], axis=1).rename_axis("ccn").reset_index()
 
 

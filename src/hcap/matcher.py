@@ -233,6 +233,32 @@ def hud_failure(test: HudTest, cfg: dict) -> str:
     return reason + "."
 
 
+def with_government_income(row: Row) -> dict[str, Any]:
+    """The hospital's row as it would be if government appropriations counted as operating revenue."""
+    revenue = row["operating_revenue"] + row["uncounted_government_income"]
+    margin = (revenue - row["operating_expense"]) / revenue if revenue > 0 else float("nan")
+    return {**row, "operating_margin": margin,
+            "aggregate_operating_margin": row.get("aggregate_operating_margin_with_government"),
+            "recent_positive_margin_years": row.get("recent_positive_margin_years_with_government")}
+
+
+def needs_government_income(row: Row, cfg: dict) -> bool:
+    """Whether HUD's margin test fails now but would be met if government appropriations counted."""
+    if "uncounted_government_income" not in row:
+        return False
+    now, then = hud_test(row, cfg), hud_test(with_government_income(row), cfg)
+    return now is not None and then is not None and not now.margin_ok and then.margin_ok
+
+
+def government_note(row: Row, cfg: dict) -> str:
+    """A sentence for hospitals whose margin result depends on government appropriations, else ''."""
+    if not needs_government_income(row, cfg):
+        return ""
+    return (f" It would meet the margin test if its government appropriations "
+            f"({money(row['uncounted_government_income'])} in the latest year) counted, which HUD can allow for "
+            "income it judges reliable.")
+
+
 def hud_bank(row: Row, cfg: dict) -> Verdict:
     """Rung 4: meets HUD Section 242's operating margin and coverage tests (over three years,
     or the latest year if fewer are usable) and headroom stays positive under stress."""
@@ -241,7 +267,7 @@ def hud_bank(row: Row, cfg: dict) -> Verdict:
         return Verdict("hud_bank", None, "Operating margin could not be calculated.")
     figures = hud_figures(test, cfg)
     if not (test.margin_ok and test.coverage_ok):
-        return Verdict("hud_bank", False, f"{figures}. {hud_failure(test, cfg)}")
+        return Verdict("hud_bank", False, f"{figures}. {hud_failure(test, cfg)}{government_note(row, cfg)}")
     meets = figures + hud_pass(test, cfg)
     stressed = row["headroom_stressed"]
     if stressed <= 0:

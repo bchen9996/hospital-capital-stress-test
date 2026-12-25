@@ -1,5 +1,7 @@
 """Tests for raw HCRIS extraction, using a tiny hand-built cell table."""
 
+from pathlib import Path
+
 import pandas as pd
 
 from hcap import hcris, quality
@@ -76,3 +78,11 @@ def test_read_home_office_from_alpha_file(tmp_path) -> None:
     assert out.loc["2", "related_org_or_home_office"] == "N"
     assert pd.isna(out.loc["2", "home_office_name"])
     assert "3" not in out.index
+
+
+def test_line_labels_come_from_the_wanted_reports_and_worksheet(tmp_path: Path) -> None:
+    alpha = tmp_path / "alpha.csv"
+    alpha.write_text("1,G300000,02401,00000, RETAIL PHARMACY \n1,G200000,02401,00000,WRONG SHEET\n"
+                     "1,G300000,02401,00100,WRONG COLUMN\n9,G300000,02401,00000,WRONG REPORT\n", encoding="utf-8")
+    out = hcris.read_line_labels(alpha, ["1"], "G300000")
+    assert out.values.tolist() == [["1", "02401", "RETAIL PHARMACY"]]

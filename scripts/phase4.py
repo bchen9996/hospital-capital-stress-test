@@ -68,7 +68,7 @@ def hud_table(matches: pd.DataFrame, cfg: dict) -> pd.DataFrame:
     for _, row in assessed.iterrows():
         test = matcher.hud_test(row, cfg)
         if test is not None:
-            rows.append({**vars(test), "rung_met": bool(matcher.hud_bank(row, cfg).qualifies)})
+            rows.append({**vars(test), "government": matcher.needs_government_income(row, cfg), "rung_met": bool(matcher.hud_bank(row, cfg).qualifies)})
     tests = pd.DataFrame(rows)
     out = []
     for name, group in [(f"tested on {cfg['years']} years", tests[tests["years_used"] > 1]),
@@ -79,6 +79,8 @@ def hud_table(matches: pd.DataFrame, cfg: dict) -> pd.DataFrame:
              "count": int((group["margin_ok"] & ~group["margin_turnaround"]).sum())},
             {"group": name, "result": "margin test met only through the turnaround exception",
              "count": int(group["margin_turnaround"].sum())},
+            {"group": name, "result": "margin test failed, but met if government appropriations counted",
+             "count": int(group["government"].sum())},
             {"group": name, "result": "coverage test met outright",
              "count": int((group["coverage_ok"] & ~group["coverage_turnaround"]).sum())},
             {"group": name, "result": "coverage test met only through the turnaround exception",

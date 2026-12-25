@@ -109,3 +109,27 @@ def test_resolve_interest_rate_from_data_or_a_number() -> None:
     assert rate == 0.07 and "config.yaml" in note
     with pytest.raises(ValueError):
         prepare.resolve_interest_rate("five percent", df)
+
+
+def income(**overrides: object) -> pd.DataFrame:
+    base = {"net_patient_revenue": 100.0, "other_income_operating": 20.0, "other_income_government": 7.0,
+            "other_income_non_operating": 5.0}
+    return pd.DataFrame([{**base, **overrides}])
+
+
+@pytest.mark.parametrize("counted, revenue, left_out", [
+    ([], 100, 7), (["operating"], 120, 7), (["operating", "government"], 127, 0),
+    (["operating", "government", "non_operating"], 132, 0)])
+def test_operating_revenue_adds_only_the_counted_kinds(counted: list[str], revenue: float, left_out: float) -> None:
+    assert prepare.operating_revenue(income(), counted).tolist() == [revenue]
+    assert prepare.uncounted_government_income(income(), counted).tolist() == [left_out]
+
+
+def test_report_without_itemised_income_keeps_patient_revenue_only() -> None:
+    blank = income(other_income_operating=None, other_income_government=None, other_income_non_operating=None)
+    assert prepare.operating_revenue(blank.astype("float64"), ["operating"]).tolist() == [100]
+
+
+def test_unknown_kind_of_other_income_is_refused() -> None:
+    with pytest.raises(ValueError, match="unknown kinds"):
+        prepare.operating_revenue(income(), ["operatng"])

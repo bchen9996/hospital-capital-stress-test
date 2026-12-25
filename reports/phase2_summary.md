@@ -6,7 +6,7 @@
 
 |                        |   hospitals with a value |             min |             25% |              50% |          75% |            max |
 |:-----------------------|-------------------------:|----------------:|----------------:|-----------------:|-------------:|---------------:|
-| operating_margin       |                     4373 |   -37.993       |    -0.134       |     -0.024       |  0.074       |    0.853       |
+| operating_margin       |                     4372 |   -37.993       |    -0.046       |      0.03        |  0.113       |    0.856       |
 | ebida                  |                     3866 |    -3.86625e+09 |     1.41727e+06 |      9.05781e+06 |  3.65484e+07 |    2.20268e+09 |
 | days_cash_on_hand      |                     4293 | -3801.83        |     0.072       |     13.625       | 72.055       | 3438.61        |
 | avg_age_of_plant       |                     4154 |   -47.352       |     7.589       |     12.571       | 18.804       |    9.3267e+06  |
@@ -14,6 +14,17 @@
 | existing_debt_service  |                     3863 |     0           | 12446.5         | 821676           |  4.27035e+06 |    1.31071e+09 |
 | medicaid_share_days    |                     3947 |     0           |     0.019       |      0.045       |  0.092       |    0.999       |
 | medicare_share_days    |                     4372 |     0.001       |     0.206       |      0.282       |  0.406       |    1           |
+
+## What counts as operating revenue
+
+Other income is sorted line by line from Worksheet G-3 (see `metrics.other_income_labels` in config.yaml). What counts affects operating margin only.
+
+| income                      |   $ billions |   hospitals reporting any | in operating revenue   |
+|:----------------------------|-------------:|--------------------------:|:-----------------------|
+| net patient revenue         |       1390.6 |                      4379 | yes                    |
+| other income: operating     |        113.1 |                      4329 | yes                    |
+| other income: government    |         19.4 |                       964 | no                     |
+| other income: non-operating |         41.2 |                      3503 | no                     |
 
 ## Where interest expense came from
 
@@ -241,8 +252,8 @@ Expected where an alias merges regional home offices (for example Mercy). Elsewh
 | interest not reported                                           |        1367 |
 | interest estimated from long-term debt (median reported rate)   |         870 |
 | interest assumed zero (none reported, no debt on balance sheet) |         835 |
-| negative net assets                                             |         542 |
 | interest missing (headroom cannot be calculated)                |         542 |
+| negative net assets                                             |         542 |
 | negative cash                                                   |         383 |
 | long-term debt unusable (negative component)                    |         212 |
 | no balance sheet                                                |         113 |
@@ -250,6 +261,7 @@ Expected where an alias merges regional home offices (for example Mercy). Elsewh
 | no patient days reported                                        |          51 |
 | interest negative, unusable                                     |          45 |
 | short-term notes negative, unusable                             |          32 |
+| other income not itemised (left out of operating revenue)       |           1 |
 
 ## Multi-year figures (for HUD Section 242's 3-year test)
 
@@ -265,9 +277,9 @@ Estimated interest rate, by file year:
 
 |   file_year |   hospitals |   usable |   median_operating_margin |   median_coverage_with_debt |
 |------------:|------------:|---------:|--------------------------:|----------------------------:|
-|        2022 |        4343 |     3755 |                   -0.0529 |                        3.26 |
-|        2023 |        4379 |     3805 |                   -0.0331 |                        4.73 |
-|        2024 |        4444 |     3821 |                   -0.0239 |                        5.71 |
+|        2022 |        4343 |     3754 |                    0.0001 |                        3.26 |
+|        2023 |        4379 |     3806 |                    0.0199 |                        4.73 |
+|        2024 |        4444 |     3820 |                    0.0302 |                        5.71 |
 
 ### Usable years per hospital
 
@@ -275,14 +287,14 @@ Fewer than 3: the HUD/bank rung applies HUD's floors to the latest year alone.
 
 |   usable years |   hospitals |
 |---------------:|------------:|
-|              3 |        3509 |
-|              2 |         339 |
-|              1 |         176 |
-|              0 |         420 |
+|              3 |        3507 |
+|              2 |         340 |
+|              1 |         179 |
+|              0 |         418 |
 
 ### Operating margin, 2022 vs. 2024
 
 | operating margin   |   hospitals |
 |:-------------------|------------:|
-| improved           |        2285 |
-| worsened           |        1284 |
+| improved           |        2340 |
+| worsened           |        1226 |

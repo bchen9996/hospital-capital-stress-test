@@ -51,6 +51,7 @@ the Windows certificate store. Do not turn certificate checking off.
 | `src/hcap/geo.py` | Geocoding, town population, NMTC tracts |
 | `src/hcap/hcris.py` | Read interest and accumulated depreciation from raw HCRIS |
 | `src/hcap/quality.py` | Data quality checks (report only; nothing is corrected) |
+| `src/hcap/other_income.py` | Sorts other income into operating, government and non-operating |
 | `src/hcap/history.py` | The earlier years: HUD's aggregate operating margin and average coverage |
 | `scripts/phase1.py` | Runs Phase 1 end to end |
 | `reports/phase1_data_quality.md` | The data quality report |
@@ -83,6 +84,7 @@ Joined on CCN (the 6-digit CMS Certification Number).
 | `interest_ws_a` | Worksheet A line 113 "Interest expense", column 2 (as booked) | 2,235 |
 | `interest_a7_booked` | A-7 Part II line 3 column 11 (capital interest booked in the capital cost centres) | 630 |
 | `interest_a7_allowable` | A-7 Part III line 3 column 11 (after reclassifications and Medicare adjustments; can be negative) | 3,038 |
+| `other_income_operating`, `other_income_government`, `other_income_non_operating` | Worksheet G-3 lines 6 to 24, column 1, sorted by line and by the label typed on each line 24 entry (alpha file). See [Operating margin](#metrics-phase-2) | 6,107; on every one the three add up to line 25 |
 | `related_org_or_home_office`, `home_office_chain`, `home_office_name` | Worksheet S-2 Part I line 140 columns 1–2 and line 141 column 1 (text cells, from the alpha file) | 6,028 answered; 4,026 name a home office; 3,784 give its chain number |
 
 How the cells were verified: five cells that exist in both sources (cash, total fixed assets,
@@ -106,9 +108,31 @@ Formulas are in `src/hcap/metrics.py`; the rules that prepare their inputs are i
 
 **Operating margin** = (operating revenue − operating expenses) / operating revenue.
 How many cents of each revenue dollar are left after running the hospital. Operating revenue
-is net patient revenue only by default, which makes hospitals that rely on tax support, grants
-or 340B income look worse than they are. Set `operating_revenue_includes_other_income: true`
-to add other income.
+is net patient revenue plus the hospital's **operating** other income. The expenses already include
+the cost of running the pharmacy, the cafeteria and research, so leaving that income out would make
+those hospitals look worse than they are.
+
+The cost report lists other income line by line (Worksheet G-3, lines 6 to 24). The tool sorts it
+into three kinds, following HUD's definitions in
+[24 CFR 242.1](https://www.law.cornell.edu/cfr/text/24/242.1):
+
+| Kind | What it holds | 2024, in-scope hospitals | Counted |
+|---|---|---|---|
+| Operating | Lines 8–22 (cafeteria, parking, rent, drug sales, tuition) and the catch-all line 24, unless its label says otherwise | $113.1B | yes |
+| Government | Line 23, and line 24 entries labelled as appropriations or local tax support | $19.4B | no |
+| Non-operating | Lines 6–7 (gifts, investments), COVID relief, and line 24 entries labelled as investments, gifts, related-company income or one-off gains | $41.2B | no |
+
+- The word lists that sort line 24 are `metrics.other_income_labels` in `config.yaml`. They are this
+  tool's reading of the rule: HUD classifies each item under its own written guidance.
+- **Unclear labels count as operating.** About $27B of 2024's operating total is labelled only "other
+  revenue", "misc income" or nothing at all. The form has separate lines for gifts and
+  investments, so this line should be mostly operating, but some of it may not be.
+- **Switch:** `metrics.counted_other_income`. `[]` counts patient revenue only, and listing all three
+  kinds counts everything.
+- This changes operating margin only. EBIDA, headroom and the stress test start from net income,
+  which already includes all other income, investment gains and gifts too.
+- A report with no raw HCRIS record cannot be itemised. It keeps patient revenue only and is
+  flagged (1 in-scope hospital in 2024).
 
 **EBIDA** = net income + interest expense + depreciation.
 Roughly the cash the hospital generates in a year before paying lenders. It is the pool that
@@ -221,8 +245,8 @@ Missing interest is estimated with **that year's** median reported rate, worked 
 from that year's file: 4.00% in 2022 (1,584 hospitals), 4.24% in 2023 (1,556) and 4.29% in 2024.
 
 A year is **usable** when both its operating margin and its debt service coverage can be
-calculated. Of the 4,444 hospitals, 3,509 have three usable years, 339 have two, 176 have one
-and 420 have none (almost all of these also have no usable latest year, so they cannot be
+calculated. Of the 4,444 hospitals, 3,507 have three usable years, 340 have two, 179 have one
+and 418 have none (almost all of these also have no usable latest year, so they cannot be
 assessed at all).
 
 - **Aggregate operating margin** = total operating income over the three years ÷ total
@@ -232,8 +256,8 @@ assessed at all).
   cannot swamp it; if no year has debt payments, the test counts as met only when cash flow was
   positive in every year.
 
-Margins have been recovering: the median operating margin was −5.3% in 2022, −3.3% in 2023 and
-−2.4% in 2024, and 2,285 hospitals improved between 2022 and 2024 while 1,284 got worse. Because
+Margins have been recovering: the median operating margin was 0.0% in 2022, 2.0% in 2023 and
+3.0% in 2024, and 2,340 hospitals improved between 2022 and 2024 while 1,226 got worse. Because
 earlier years were worse, three-year figures are usually tougher than the latest year alone.
 
 `phase2_summary.md` shows these counts; `phase2_metrics.csv` has each year's operating margin and
@@ -312,7 +336,18 @@ gives quotes the source of the threshold it used.
   passes only through an exception says so. A hospital with fewer than three usable years is
   tested on the latest year alone, and its reason says that too (a one-year stand-in). Banks
   publish no standard, so HUD's tests stand in for both.
-- **How the HUD rung changed with three years.** Of the 3,768 hospitals with headroom figures,
+- **How the HUD rung changed when operating other income counted.** 1,465 hospitals now meet the rung,
+  against 1,098 when operating revenue was patient revenue only:
+  - 368 gained it. About a third of them (125) would still show a loss over the years tested if the income
+    with unclear labels were left out, so treat those as the least certain.
+  - 1 lost it: SGHS Brunswick in Georgia, which books large losses under labels the tool cannot
+    recognise ("INCOME FROM CHSI").
+  - Primary matches on this rung went from 152 to 289, "if it stood alone" from 624 to 909. The new
+    primary matches came from CDFI/NMTC (76), USDA (40) and grants/affiliation (22), and 1 left.
+  - **Government appropriations** are left out, because HUD counts them only at its discretion, when
+    they have been received reliably. 149 hospitals fail the margin test but would meet it with them
+    (121 are independent, many of them small public hospitals); their reason says so.
+- **How the HUD rung changed with three years** (measured earlier, on patient revenue only). Of the 3,768 hospitals with headroom figures,
   3,480 are tested on three years, 286 on the latest year alone, and 2 have no operating margin.
   1,098 meet the rung, against 1,184 under the old one-year test:
   - 124 lost it, every one on the three-year margin: a positive 2024 that does not make up for
@@ -321,13 +356,12 @@ gives quotes the source of the threshold it used.
     both earlier years). 2 of the 38 pass the coverage test only through the turnaround exception.
 
   Primary matches on this rung went from 138 to 124; "if it stood alone" from 477 to 440. (The
-  later change to the bond rung, below, moved more hospitals here: now 152 and 624.)
+  later change to the bond rung, below, moved more hospitals here: 152 and 624.)
   `phase4_summary.md` breaks down each test and each exception.
 - **Where this tool's figures differ from HUD's:**
   - Cost reports are not the audited financial statements HUD requires.
-  - HUD counts some non-patient income (cafeteria, parking) as operating revenue; this tool does
-    not (`operating_revenue_includes_other_income`), so its operating margin can be slightly
-    lower than HUD's.
+  - HUD sorts income as operating or non-operating item by item. This tool sorts by line and label,
+    and counts unclear labels as operating, so its margin can be higher than HUD's.
   - HUD's coverage denominator uses the current portion of long-term debt from the *previous*
     year's statement; this tool uses the same year's short-term notes, as it does everywhere.
 - **Debt service coverage** is EBIDA ÷ (interest + current portion of long-term debt), the same
@@ -346,11 +380,11 @@ gives quotes the source of the threshold it used.
   - It is strict in one way: Fitch's medians describe an ordinary year, and here they are applied to the
     worst stress scenario. It is lenient in another: Fitch divides by total revenue, which is a little
     larger than net patient revenue.
-- **Positive headroom but no debt rung.** 94 independent hospitals are matched to grants/affiliation
-  even though their baseline headroom is positive. For 29 of them headroom also survives the stress
-  test; what they fail is HUD's margin floor. This tool's margin leaves out non-patient income
-  (research, state support, 340B and similar), so large academic, cancer and public hospitals such as
-  Memorial Sloan Kettering can land here. Read those matches with care.
+- **Positive headroom but no debt rung.** 72 independent hospitals are matched to grants/affiliation
+  even though their baseline headroom is positive. For 7 of them headroom also survives the stress
+  test; what they fail is HUD's margin floor. City of Hope is one: nearly half of its 2024 other income is of kinds
+  that do not count. Read those matches with care. (Before operating other income counted there were
+  29, including Memorial Sloan Kettering, which now passes through HUD's turnaround exception.)
 - **If it stood alone** (`standalone_match`) is the highest rung a hospital qualifies for on its
   own figures. For an independent hospital it is also the **primary match**. For a system member
   the primary match is system-level financing and the standalone result is kept for reference;
@@ -417,6 +451,7 @@ relying on them.
 | USDA town population limit | 20,000 | [7 U.S.C. 1991(a)(13)(C)](https://www.law.cornell.edu/uscode/text/7/1991); [7 CFR 3570.53](https://www.law.cornell.edu/cfr/text/7/3570.53) | law | sourced |
 | USDA Community Facilities rate, term | 4.75%, 40 years | [USDA Rural Development](https://www.rd.usda.gov/programs-services/community-facilities/community-facilities-direct-loan-grant-program): market tier (intermediate 4.625%, poverty 4.50%); up to 40 years or the facility's useful life | Oct–Dec 2026 | sourced |
 | HUD / bank floors | aggregate operating margin ≥ 0%, average coverage ≥ 1.25x, over 3 years | [24 CFR 242.16(a)(2)(i)–(ii)](https://www.law.cornell.edu/cfr/text/24/242.16), three most recent audited years | regulation | sourced (one-year stand-in for hospitals with fewer than three usable years) |
+| What counts as operating revenue | operating other income in; gifts, investments, related-company income, COVID relief and government appropriations out | [24 CFR 242.1](https://www.law.cornell.edu/cfr/text/24/242.1), definitions of "operating margin" and "non-operating revenues and expenses". The label lists that apply it are this tool's. | regulation | sourced rule, assumed sorting |
 | HUD turnaround exceptions | positive margin in each of the last 2 years; coverage ≥ 1.4x in the latest year | [24 CFR 242.16(a)(2)(i)–(ii)](https://www.law.cornell.edu/cfr/text/24/242.16); HUD decides each case | regulation | sourced |
 | Target coverage for headroom | 1.25x | [24 CFR 242.16(a)(2)(ii) and (a)(4)(ii)](https://www.law.cornell.edu/cfr/text/24/242.16) | regulation | sourced |
 | HUD Section 242 term, premium | 25 years; 0.70% a year | [HUD Section 242](https://hud.gov/federal_housing_administration/healthcare_facilities/section_242/About_242); premium table in [Federal Register 2025-11808](https://www.govinfo.gov/content/pkg/FR-2025-06-26/html/2025-11808.htm) | Jun 2025 | sourced |

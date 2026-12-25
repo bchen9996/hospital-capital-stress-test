@@ -2,6 +2,8 @@
 
 import pandas as pd
 
+from hcap import other_income
+
 ID_COLS = ["ccn", "hospital_name", "ccn_facility_type"]
 
 # Fields Phase 2 formulas read directly.
@@ -114,3 +116,11 @@ def year_coverage(df: pd.DataFrame) -> pd.DataFrame:
 def unmatched_hgi(df: pd.DataFrame) -> pd.DataFrame:
     """Cost reports with no row in Hospital General Information."""
     return df.loc[~df["hgi_matched"], ID_COLS].sort_values("ccn").reset_index(drop=True)
+
+
+def other_income_by_year(df: pd.DataFrame) -> pd.DataFrame:
+    """Per file year: billions of other income in each group, and reports whose lines miss the total by over $1."""
+    billions = {group: df[column] / 1e9 for group, column in other_income.COLUMNS.items()}
+    table = df[["file_year"]].assign(**billions, total=df["other_income"] / 1e9,
+                                     not_itemised=other_income.itemised_difference(df).abs() > 1)
+    return table.groupby("file_year").sum().round(1).reset_index()

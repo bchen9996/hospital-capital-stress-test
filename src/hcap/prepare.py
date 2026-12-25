@@ -6,19 +6,19 @@ lives here, so metrics.py stays pure arithmetic.
 
 import pandas as pd
 
-from hcap import metrics
+from hcap import metrics, other_income
 
 BALANCE_SHEET_LINES = [
     "cash", "temp_investments", "notes_loans_short_term",
     "mortgage_payable", "notes_payable", "unsecured_loans", "other_lt_liabilities",
 ]
-INCOME_LINES = ["other_income", "other_expenses"]
+INCOME_LINES = ["other_income", "other_expenses", *other_income.COLUMNS.values()]
 
 # Amounts that accumulate over the reporting period, so a short period needs scaling up.
 FLOW_FIELDS = [
     "net_patient_revenue", "total_patient_revenue", "operating_expense", "other_income",
     "other_expenses", "net_income", "depreciation", "salaries", "medicaid_net_revenue",
-    "interest_ws_a", "interest_a7_booked",
+    "interest_ws_a", "interest_a7_booked", *other_income.COLUMNS.values(),
 ]
 
 
@@ -124,12 +124,30 @@ def current_portion_proxy(notes_loans_short_term: pd.Series) -> pd.Series:
     return notes_loans_short_term.where(notes_loans_short_term >= 0)
 
 
+def operating_revenue(df: pd.DataFrame, counted: list[str]) -> pd.Series:
+    """Net patient revenue plus the kinds of other income that config counts as operating.
+
+    A kind that is missing (the report has no raw HCRIS record to itemise it) adds nothing.
+    """
+    unknown = set(counted) - set(other_income.GROUPS)
+    if unknown:
+        raise ValueError(f"metrics.counted_other_income has unknown kinds: {sorted(unknown)}")
+    return df["net_patient_revenue"] + df[[other_income.COLUMNS[g] for g in counted]].fillna(0).sum(axis=1)
+
+
+def uncounted_government_income(df: pd.DataFrame, counted: list[str]) -> pd.Series:
+    """Government appropriations left out of operating revenue (zero when config counts them)."""
+    amount = df[other_income.COLUMNS[other_income.GOVERNMENT]].fillna(0)
+    return amount * 0 if other_income.GOVERNMENT in counted else amount
+
+
 def build_flags(df: pd.DataFrame) -> pd.Series:
     """Plain-English caveats for each hospital, joined with '; '."""
     no_interest = ~df["interest_reported"]
     tests = {
         "partial year scaled to 12 months": df["annualized"],
         "values taken from newer HCRIS version": df["values_from_hcris"],
+        "other income not itemised (left out of operating revenue)": other_income.itemised_difference(df).abs() > 1,
         "no balance sheet": df["total_assets"].isna(),
         "interest assumed zero (none reported, no debt on balance sheet)": df["interest_source"] == "assumed zero",
         "interest not reported": no_interest & (df["interest_source"] != "assumed zero"),
@@ -158,13 +176,14 @@ def interest_source(booked: pd.Series, after_zero: pd.Series, final: pd.Series) 
 
 def compute_metrics(
     df: pd.DataFrame,
-    includes_other_income: bool,
+    counted_other_income: list[str],
     days_in_year: int,
     zero_interest_when_no_debt: bool,
     estimated_interest_rate: float | None = None,
 ) -> pd.DataFrame:
     """Add derived inputs, the Phase 2 metrics, and the flags column.
 
+    `counted_other_income`: which kinds of other income join operating revenue (see other_income.py).
     `estimated_interest_rate`: None leaves missing interest blank; a rate fills it from
     long-term debt (see estimate_interest_from_debt).
     """
@@ -182,7 +201,8 @@ def compute_metrics(
         interest = estimate_interest_from_debt(interest, out["long_term_debt"], estimated_interest_rate)
     out["interest_expense"] = interest
     out["interest_source"] = interest_source(out["interest_booked"], after_zero, interest)
-    out["operating_revenue"] = out["net_patient_revenue"] + (out["other_income"] if includes_other_income else 0)
+    out["operating_revenue"] = operating_revenue(out, counted_other_income)
+    out["uncounted_government_income"] = uncounted_government_income(out, counted_other_income)
     out["total_expenses"] = out["operating_expense"] + out["other_expenses"]
 
     out["operating_margin"] = metrics.operating_margin(out["operating_revenue"], out["operating_expense"])

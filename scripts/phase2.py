@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from hcap import history as hist  # noqa: E402
-from hcap import ingest, prepare, states, systems  # noqa: E402
+from hcap import ingest, other_income, prepare, states, systems  # noqa: E402
 from hcap.config import load_config  # noqa: E402
 
 METRICS = [
@@ -28,6 +28,7 @@ OUTPUT = [
     "cash", "temp_investments", "long_term_debt", "current_portion_ltd", "total_fund_balances",
     "accumulated_depreciation", "total_fixed_assets", "salaries", "medicaid_net_revenue", "total_patient_revenue",
     "net_patient_revenue", "other_income", "other_expenses", "total_expenses", "interest_source",
+    *other_income.COLUMNS.values(), "uncounted_government_income",
     "home_office_name", "home_office_chain", "system_name", "system_member",
     *METRICS, "debt_service_coverage", "flags",
 ]
@@ -50,10 +51,22 @@ def state_counts(result: pd.DataFrame) -> pd.DataFrame:
     return members.join(sources.add_prefix("interest ")).fillna(0).astype(int).reset_index()
 
 
-def summary(result: pd.DataFrame, review: pd.DataFrame, interest_note: str) -> str:
+def revenue_table(result: pd.DataFrame, counted: list[str]) -> pd.DataFrame:
+    """Net patient revenue and each kind of other income: total dollars, hospitals with any, and whether it counts."""
+    kinds = {"net patient revenue": "net_patient_revenue",
+             **{f"other income: {g.replace('_', '-')}": other_income.COLUMNS[g] for g in other_income.GROUPS}}
+    in_revenue = {"net_patient_revenue", *(other_income.COLUMNS[g] for g in counted)}
+    return pd.DataFrame([{"income": name, "$ billions": round(result[col].sum() / 1e9, 1),
+                          "hospitals reporting any": int((result[col].fillna(0) != 0).sum()),
+                          "in operating revenue": "yes" if col in in_revenue else "no"}
+                         for name, col in kinds.items()])
+
+
+def summary(result: pd.DataFrame, review: pd.DataFrame, interest_note: str, counted: list[str]) -> str:
     """Markdown summary: coverage and spread of each metric, systems, states, and flag counts.
 
     `interest_note` says which rate estimated missing interest, and where it came from.
+    `counted` lists the kinds of other income that count as operating revenue.
     """
     stats = result[METRICS].describe(percentiles=[0.25, 0.5, 0.75]).T
     stats = stats[["count", "min", "25%", "50%", "75%", "max"]].rename(columns={"count": "hospitals with a value"})
@@ -68,6 +81,10 @@ def summary(result: pd.DataFrame, review: pd.DataFrame, interest_note: str) -> s
         f"# Phase 2 metrics summary\n\n{len(result)} hospitals in scope in {result['state'].nunique()} "
         f"states (incl. DC); {members} are in a multi-hospital system.",
         "## Coverage and spread\n\n" + stats.round(3).to_markdown(),
+        "## What counts as operating revenue\n\n"
+        "Other income is sorted line by line from Worksheet G-3 (see `metrics.other_income_labels` in "
+        "config.yaml). What counts affects operating margin only.\n\n"
+        + revenue_table(result, counted).to_markdown(index=False),
         "## Where interest expense came from\n\n" + sources.to_markdown(index=False)
         + f"\n\nEstimated interest = long-term debt x {interest_note}.",
         "## Health systems (home office on Worksheet S-2)\n\n"
@@ -101,7 +118,7 @@ def interest_rate(selected: pd.DataFrame, m: dict) -> tuple[float | None, str]:
 
 def year_metrics(selected: pd.DataFrame, m: dict, rate: float | None) -> pd.DataFrame:
     """The Phase 2 metrics for one year's cleaned reports."""
-    return prepare.compute_metrics(selected, m["operating_revenue_includes_other_income"], m["days_in_year"],
+    return prepare.compute_metrics(selected, m["counted_other_income"], m["days_in_year"],
                                    m["assume_zero_interest_when_no_debt"], rate)
 
 
@@ -164,7 +181,7 @@ def main() -> None:
     report_dir = ROOT / data["report_dir"]
     result.merge(hist.wide_columns(years), on="ccn", how="left").to_csv(report_dir / "phase2_metrics.csv", index=False)
     (report_dir / "phase2_summary.md").write_text(
-        summary(result, systems.review_table(result), interest_note) + "\n\n"
+        summary(result, systems.review_table(result), interest_note, m["counted_other_income"]) + "\n\n"
         + history_section(result, years, {**notes, latest_year: interest_note}, needed), encoding="utf-8")
     print(f"Estimated interest uses {interest_note}.")
     print(f"{len(hospitals)} reports -> {len(result)} hospitals in scope; "

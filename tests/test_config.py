@@ -1,6 +1,6 @@
 """Every rate, term and threshold in config.yaml says where it comes from."""
 
-from hcap import stress
+from hcap import other_income, stress
 from hcap.config import load_config
 
 CFG = load_config()
@@ -45,6 +45,14 @@ def test_hud_rung_has_its_years_and_turnaround_exceptions() -> None:
     assert hud["years"] == 3 and len(CFG["data"]["earlier_years"]) >= hud["years"] - 1
     assert hud["turnaround_min_debt_service_coverage"] >= hud["min_debt_service_coverage"]
     assert hud["turnaround_positive_margin_years"] >= 1
+
+
+def test_other_income_settings_use_known_groups() -> None:
+    m = CFG["metrics"]
+    assert set(m["counted_other_income"]) <= set(other_income.GROUPS)
+    assert set(m["other_income_labels"]) == set(other_income.GROUPS)
+    assert all(phrase.strip() for phrases in m["other_income_labels"].values() for phrase in phrases)
+    assert all(m["other_income_labels"].values())
 
 
 def test_bond_rung_has_a_sourced_typical_debt_load() -> None:

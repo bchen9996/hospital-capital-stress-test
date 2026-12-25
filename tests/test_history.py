@@ -14,7 +14,8 @@ def years(rows: list[tuple]) -> pd.DataFrame:
     """Yearly figures: (ccn, file_year, revenue, expense, margin, coverage)."""
     frame = pd.DataFrame(rows, columns=["ccn", "file_year", "operating_revenue", "operating_expense",
                                         "operating_margin", "debt_service_coverage"])
-    return frame.assign(fy_end=pd.to_datetime(frame["file_year"].astype(str) + "-06-30"))
+    return frame.assign(fy_end=pd.to_datetime(frame["file_year"].astype(str) + "-06-30"),
+                        uncounted_government_income=0.0)
 
 
 def test_aggregate_margin_is_pooled_not_averaged() -> None:
@@ -71,3 +72,13 @@ def test_margin_trend_compares_first_and_last_year() -> None:
                    ("B", 2022, 100, 95, 0.05, 2.0), ("B", 2024, 100, 99, 0.01, 2.0)])
     trend = history.margin_trend(frame, 2022, 2024).set_index("operating margin")["hospitals"]
     assert trend.to_dict() == {"improved": 1, "worsened": 1}
+
+
+def test_government_income_figures_sit_beside_the_real_ones() -> None:
+    frame = years([("A", y, 100, 104, -0.04, 2.0) for y in (2022, 2023, 2024)])
+    frame["uncounted_government_income"] = [0.0, 10.0, 10.0]
+    out = history.multi_year_summary(frame, 2024, 3).set_index("ccn").loc["A"]
+    assert out["aggregate_operating_margin"] == pytest.approx(-12 / 300)
+    assert out["recent_positive_margin_years"] == 0
+    assert out["aggregate_operating_margin_with_government"] == pytest.approx(8 / 320)
+    assert out["recent_positive_margin_years_with_government"] == 2
