@@ -145,11 +145,29 @@ def history_section(result: pd.DataFrame, years: pd.DataFrame, notes: dict[int, 
         f"## Multi-year figures (for HUD Section 242's {needed}-year test)\n\n"
         "Each earlier CMS file is cleaned by the same rules as the latest. A year is usable when both its "
         "operating margin and its debt service coverage can be calculated. These figures feed only the "
-        "HUD/bank rung; everything else uses the latest year.\n\nEstimated interest rate, by file year:\n\n" + rates,
+        "HUD/bank rung and the cap on non-operating income (last section); everything else uses the latest year.\n\nEstimated interest rate, by file year:\n\n" + rates,
         "### By file year\n\n" + hist.year_table(years).to_markdown(index=False),
         "### Usable years per hospital\n\nFewer than "
         f"{needed}: the HUD/bank rung applies HUD's floors to the latest year alone.\n\n" + usable.to_markdown(index=False),
         f"### Operating margin, {first} vs. {last}\n\n" + hist.margin_trend(years, first, last).to_markdown(index=False),
+    ])
+
+
+def cap_section(result: pd.DataFrame, years: pd.DataFrame, average_years: int) -> str:
+    """Markdown: non-operating income by year, and how much of the latest year's headroom leaves out."""
+    if not average_years:
+        return "## Non-operating income in headroom\n\nNot capped: `stress.non_operating_income_average_years` is 0."
+    averaged = result.loc[result["average_non_operating_income"].notna(), "ccn"]
+    by_year = years[years["ccn"].isin(averaged)].groupby("file_year")["other_income_non_operating"].sum() / 1e9
+    capped = result["excess_non_operating_income"] > 0
+    uncapped = result["average_non_operating_income"].isna()
+    return "\n\n".join([
+        "## Non-operating income in headroom\n\nGifts, investments and similar income count toward headroom only up "
+        f"to the hospital's own {average_years}-year average. EBIDA and HUD's tests are not affected.",
+        by_year.round(1).rename("$ billions, hospitals with every year").rename_axis("file year").reset_index()
+        .to_markdown(index=False),
+        f"- {int(capped.sum()):,} hospitals are capped; ${result['excess_non_operating_income'].sum() / 1e9:.1f}B "
+        f"is left out.\n- {int(uncapped.sum()):,} have no {average_years}-year average, so they are not capped.",
     ])
 
 
@@ -176,13 +194,17 @@ def main() -> None:
     years = years[years["ccn"].isin(result["ccn"])].reset_index(drop=True)
     result = result.merge(hist.multi_year_summary(years, latest_year, needed), on="ccn", how="left")
     result["usable_years"] = result["usable_years"].fillna(0).astype(int)
+    cap_years = cfg["stress"]["non_operating_income_average_years"]
+    average = hist.average_non_operating_income(years, latest_year, cap_years) if cap_years else None
+    result = prepare.cap_non_operating_income(result, average, cap_years)
 
     ingest.write_duckdb(ROOT / data["db_path"], {"metrics": result, "metrics_history": years})
     report_dir = ROOT / data["report_dir"]
     result.merge(hist.wide_columns(years), on="ccn", how="left").to_csv(report_dir / "phase2_metrics.csv", index=False)
     (report_dir / "phase2_summary.md").write_text(
         summary(result, systems.review_table(result), interest_note, m["counted_other_income"]) + "\n\n"
-        + history_section(result, years, {**notes, latest_year: interest_note}, needed), encoding="utf-8")
+        + history_section(result, years, {**notes, latest_year: interest_note}, needed) + "\n\n"
+        + cap_section(result, years, cap_years), encoding="utf-8")
     print(f"Estimated interest uses {interest_note}.")
     print(f"{len(hospitals)} reports -> {len(result)} hospitals in scope; "
           f"{int((result['usable_years'] >= needed).sum())} have {needed} usable years. Wrote tables 'metrics' and "

@@ -6,7 +6,7 @@ config.yaml, where each is labelled SOURCED or PLACEHOLDER. Each config section'
 `source` text is quoted in the reasons. Passing a rung is a screen, not an eligibility
 decision by any program or lender.
 
-The HUD/bank rung is the only one that reads more than the latest year: it applies HUD
+The HUD/bank rung is the only one that tests more than the latest year: it applies HUD
 Section 242's three-year tests to the multi-year columns from history.py, or the latest
 year alone (a one-year stand-in) when fewer years are usable.
 """
@@ -355,6 +355,16 @@ def all_verdicts(row: Row, cfg: dict) -> list[Verdict]:
     ]
 
 
+def capped_income_note(row: Row) -> str:
+    """A sentence for hospitals whose headroom leaves out unusually high non-operating income, else ''."""
+    excess = row.get("excess_non_operating_income")
+    if excess is None or pd.isna(excess) or excess <= 0:
+        return ""
+    return (" Headroom counts its non-operating income (gifts, investments and similar) at its average over recent "
+            f"years, {money(row['average_non_operating_income'])}, not the latest year's "
+            f"{money(row['other_income_non_operating'])}.")
+
+
 def standalone_match(row: Row, cfg: dict) -> dict[str, Any]:
     """The ladder result from the hospital's own figures, as if it stood alone.
 
@@ -378,7 +388,7 @@ def standalone_match(row: Row, cfg: dict) -> dict[str, Any]:
                   f"says why). On the HUD / bank rung: {hud}")
     return {
         "primary": primary,
-        "primary_reason": reason,
+        "primary_reason": reason + capped_income_note(row),
         "alternates": [v.rung for v in qualified if v.rung != primary],
         "verdicts": verdicts,
     }

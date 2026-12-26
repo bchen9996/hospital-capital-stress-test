@@ -141,6 +141,42 @@ def uncounted_government_income(df: pd.DataFrame, counted: list[str]) -> pd.Seri
     return amount * 0 if other_income.GOVERNMENT in counted else amount
 
 
+def excess_non_operating_income(latest: pd.Series, average: pd.Series) -> pd.Series:
+    """How far the latest year's non-operating income is above the hospital's own multi-year average.
+
+    Zero when it is at or below the average, or when there is no average to compare with.
+    """
+    return (latest - average).clip(lower=0).fillna(0.0)
+
+
+def recurring_ebida(ebida: pd.Series, excess: pd.Series) -> pd.Series:
+    """EBIDA without the excess non-operating income: the cash flow that headroom starts from."""
+    return ebida - excess
+
+
+def add_flag(flags: pd.Series, applies: pd.Series, text: str) -> pd.Series:
+    """Append one caveat to the '; '-joined flags of the hospitals it applies to."""
+    return flags.where(~applies, (flags + "; " + text).str.removeprefix("; "))
+
+
+def cap_non_operating_income(df: pd.DataFrame, average: pd.Series | None, years: int) -> pd.DataFrame:
+    """Add the average, the excess over it, `recurring_ebida`, and a flag where the cap did or could not apply.
+
+    `average` is indexed by ccn (history.average_non_operating_income); None turns the cap off.
+    """
+    out = df.copy()
+    out["average_non_operating_income"] = float("nan") if average is None else out["ccn"].map(average).astype(float)
+    latest = out["other_income_non_operating"]
+    out["excess_non_operating_income"] = excess_non_operating_income(latest, out["average_non_operating_income"])
+    out["recurring_ebida"] = recurring_ebida(out["ebida"], out["excess_non_operating_income"])
+    if average is not None:
+        out["flags"] = add_flag(out["flags"], out["excess_non_operating_income"] > 0,
+                                f"non-operating income capped at its {years}-year average in headroom")
+        out["flags"] = add_flag(out["flags"], out["average_non_operating_income"].isna() & (latest > 0),
+                                f"non-operating income not capped (fewer than {years} years)")
+    return out
+
+
 def build_flags(df: pd.DataFrame) -> pd.Series:
     """Plain-English caveats for each hospital, joined with '; '."""
     no_interest = ~df["interest_reported"]

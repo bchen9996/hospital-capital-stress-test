@@ -78,7 +78,7 @@ def test_affordable_principal() -> None:
 
 def test_run_takes_the_lowest_headroom_and_names_the_scenario() -> None:
     df = pd.DataFrame({
-        "ebida": [100.0], "existing_debt_service": [30.0], "net_patient_revenue": [1000.0],
+        "recurring_ebida": [100.0], "existing_debt_service": [30.0], "net_patient_revenue": [1000.0],
         "medicaid_net_revenue": [200.0], "medicaid_share_days": [0.2], "salaries": [400.0],
         "operating_expense": [960.0], "depreciation": [50.0], "interest_expense": [10.0],
     })
@@ -102,7 +102,7 @@ def test_assume_zero_interest_only_without_debt() -> None:
 
 def test_run_adds_stressed_ebida_from_the_same_scenario() -> None:
     df = pd.DataFrame({
-        "ebida": [100.0], "existing_debt_service": [30.0], "net_patient_revenue": [1000.0],
+        "recurring_ebida": [100.0], "existing_debt_service": [30.0], "net_patient_revenue": [1000.0],
         "medicaid_net_revenue": [200.0], "medicaid_share_days": [0.2], "salaries": [400.0],
         "operating_expense": [960.0], "depreciation": [50.0], "interest_expense": [10.0],
     })
@@ -117,7 +117,7 @@ def test_annual_fee_is_added_to_the_rate() -> None:
     assert stress.all_in_rate(with_fee) == pytest.approx(0.062)
     assert stress.all_in_rate({"annual_rate": 0.05, "term_years": 10}) == 0.05
     df = pd.DataFrame({
-        "ebida": [100.0], "existing_debt_service": [0.0], "net_patient_revenue": [1000.0],
+        "recurring_ebida": [100.0], "existing_debt_service": [0.0], "net_patient_revenue": [1000.0],
         "medicaid_net_revenue": [200.0], "medicaid_share_days": [0.2], "salaries": [400.0],
         "operating_expense": [900.0], "depreciation": [0.0], "interest_expense": [0.0],
     })
@@ -130,3 +130,16 @@ def test_basis_text_says_what_is_sourced() -> None:
     terms = {"rate_basis": "sourced", "term_basis": "placeholder", "as_of": "2026-12-10"}
     assert stress.basis_text(terms) == "rate sourced, term placeholder (as of 2026-12-10)"
     assert stress.basis_text({**terms, "as_of": ""}) == "rate sourced, term placeholder"
+
+
+def test_every_case_starts_from_recurring_ebida_not_ebida() -> None:
+    # EBIDA is 140, but 40 of it is non-operating income above the hospital's average.
+    df = pd.DataFrame({
+        "ebida": [140.0], "recurring_ebida": [100.0], "existing_debt_service": [30.0], "net_patient_revenue": [1000.0],
+        "medicaid_net_revenue": [200.0], "medicaid_share_days": [0.2], "salaries": [400.0],
+        "operating_expense": [960.0], "depreciation": [50.0], "interest_expense": [10.0],
+    })
+    out = stress.run(df, {"medicaid_cut": Scenario(medicaid_cut=0.10)}, 1.25, 0.40, {}).iloc[0]
+    assert out["headroom_baseline"] == pytest.approx(100 / 1.25 - 30)
+    assert out["ebida_medicaid_cut"] == pytest.approx(80.0) and out["ebida_stressed"] == pytest.approx(80.0)
+    assert out["ebida"] == 140.0  # left alone, because HUD's coverage test reads it

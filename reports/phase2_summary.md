@@ -248,16 +248,18 @@ Expected where an alias merges regional home offices (for example Mercy). Elsewh
 
 | flag                                                            |   hospitals |
 |:----------------------------------------------------------------|------------:|
+| non-operating income capped at its 3-year average in headroom   |        1830 |
 | values taken from newer HCRIS version                           |        1529 |
 | interest not reported                                           |        1367 |
 | interest estimated from long-term debt (median reported rate)   |         870 |
 | interest assumed zero (none reported, no debt on balance sheet) |         835 |
-| interest missing (headroom cannot be calculated)                |         542 |
 | negative net assets                                             |         542 |
+| interest missing (headroom cannot be calculated)                |         542 |
 | negative cash                                                   |         383 |
 | long-term debt unusable (negative component)                    |         212 |
 | no balance sheet                                                |         113 |
 | partial year scaled to 12 months                                |         110 |
+| non-operating income not capped (fewer than 3 years)            |          61 |
 | no patient days reported                                        |          51 |
 | interest negative, unusable                                     |          45 |
 | short-term notes negative, unusable                             |          32 |
@@ -265,7 +267,7 @@ Expected where an alias merges regional home offices (for example Mercy). Elsewh
 
 ## Multi-year figures (for HUD Section 242's 3-year test)
 
-Each earlier CMS file is cleaned by the same rules as the latest. A year is usable when both its operating margin and its debt service coverage can be calculated. These figures feed only the HUD/bank rung; everything else uses the latest year.
+Each earlier CMS file is cleaned by the same rules as the latest. A year is usable when both its operating margin and its debt service coverage can be calculated. These figures feed only the HUD/bank rung and the cap on non-operating income (last section); everything else uses the latest year.
 
 Estimated interest rate, by file year:
 
@@ -298,3 +300,16 @@ Fewer than 3: the HUD/bank rung applies HUD's floors to the latest year alone.
 |:-------------------|------------:|
 | improved           |        2340 |
 | worsened           |        1226 |
+
+## Non-operating income in headroom
+
+Gifts, investments and similar income count toward headroom only up to the hospital's own 3-year average. EBIDA and HUD's tests are not affected.
+
+|   file year |   $ billions, hospitals with every year |
+|------------:|----------------------------------------:|
+|        2022 |                                    13.9 |
+|        2023 |                                    36.3 |
+|        2024 |                                    41.1 |
+
+- 1,830 hospitals are capped; $15.1B is left out.
+- 114 have no 3-year average, so they are not capped.

@@ -64,3 +64,9 @@ def test_bond_rung_has_a_sourced_typical_debt_load() -> None:
 def test_hud_fee_is_part_of_the_all_in_rate() -> None:
     hud = CFG["capital_types"]["hud_242"]
     assert stress.all_in_rate(hud) == hud["annual_rate"] + hud["annual_fee"]
+
+
+def test_non_operating_income_cap_uses_years_that_are_loaded() -> None:
+    years = CFG["stress"]["non_operating_income_average_years"]
+    assert isinstance(years, int) and not isinstance(years, bool)
+    assert 0 <= years <= len(CFG["data"]["earlier_years"]) + 1

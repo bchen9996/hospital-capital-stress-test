@@ -21,9 +21,9 @@ data:
   prefer_hcris_when_versions_differ: true
   cost_report_url: "https://data.cms.gov/sites/default/files/2026-10/46b1f5a0-a9dd-4431-beee-2ee7194b4135/CostReport_2024_Final.csv"
   # Earlier years, read the same way and cleaned by the same rules. They feed only HUD
-  # Section 242's three-year test (24 CFR 242.16(a)(2)) on the capital ladder, and the
-  # three-year figures shown in the Phase 2 report and the dashboard. The latest year
-  # above drives every other metric, the stress test and every other rung.
+  # Section 242's three-year test (24 CFR 242.16(a)(2)) on the capital ladder, the average that
+  # caps non-operating income in the stress test, and the three-year figures shown in the Phase 2
+  # report and the dashboard. The latest year above drives everything else.
   earlier_years:
     2023:
       cost_report_url: "https://data.cms.gov/sites/default/files/2026-10/e48e1326-aeeb-4ad4-acf6-a506871b6d20/CostReport_2023_Final.csv"
@@ -168,6 +168,16 @@ stress:
   # No public source used. (A 1999 JAMA study, Roberts et al., put hospitals' short-run
   # variable costs at about 16% of total; that would make the volume scenario much harsher.)
   variable_cost_share: 0.40
+  # ASSUMPTION: headroom counts non-operating income (gifts, investments and similar; see
+  # metrics.other_income_labels) only up to the hospital's own average over this many years, so one
+  # strong market year or large gift cannot inflate it. The cap only ever lowers cash flow. It leaves
+  # EBIDA, debt service coverage and HUD's own tests alone: 24 CFR 242.1 starts from net income.
+  # Basis: the National Federation of Municipal Analysts' recommended term sheet for hospital debt
+  # (December 2005, p. 72) counts non-operating income but leaves out unrealized gains, asset sales
+  # and extraordinary items. The cost report does not separate those, so an average stands in.
+  # A hospital without every year is not capped, and is flagged. 0 turns the cap off. At most the
+  # number of years loaded (data.earlier_years + 1). Rerun phases 2-4 after a change.
+  non_operating_income_average_years: 3
   # Each scenario lists the shocks it applies; a shock left out is zero.
   #   medicaid_cut:   fractional fall in Medicaid net revenue
   #   volume_drop:    fractional fall in net patient revenue

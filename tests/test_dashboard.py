@@ -52,7 +52,7 @@ def test_disclaimer_wording_is_exact() -> None:
 def test_bigger_shock_never_raises_stressed_headroom() -> None:
     cfg = load_config()
     base = pd.DataFrame({
-        "ccn": ["1"], "hospital_name": ["test"], "flags": [""], "ebida": [100.0], "operating_margin": [0.04],
+        "ccn": ["1"], "hospital_name": ["test"], "flags": [""], "ebida": [100.0], "recurring_ebida": [100.0], "operating_margin": [0.04],
         "existing_debt_service": [30.0], "net_patient_revenue": [1000.0], "medicaid_net_revenue": [200.0],
         "medicaid_share_days": [0.2], "salaries": [400.0], "operating_expense": [960.0],
         "depreciation": [50.0], "interest_expense": [10.0], "total_fixed_assets": [500.0],
@@ -192,3 +192,32 @@ def test_hospital_panel_shows_the_last_three_years() -> None:
     app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
     assert any(md.value == "**Last three years of cost reports**" for md in app.markdown)
     assert any("HUD Section 242 looks at" in caption.value for caption in app.caption)
+
+
+def test_scenario_table_baseline_is_the_ebida_headroom_starts_from() -> None:
+    row = pd.Series({"ebida": 14e6, "recurring_ebida": 10e6, "headroom_baseline": 5e6})
+    assert dash.scenario_table(row).iloc[0].tolist() == ["Baseline", "$10.0M", "$5.0M"]
+
+
+def test_cash_flow_note_gives_both_figures_only_when_capped() -> None:
+    row = pd.Series({"ebida": 14e6, "recurring_ebida": 10e6, "excess_non_operating_income": 4e6,
+                     "average_non_operating_income": 1e6, "other_income_non_operating": 5e6})
+    assert dash.cash_flow_note(row).startswith("The stress test starts from $10.0M, not the full EBIDA of $14.0M.")
+    row["excess_non_operating_income"] = 0.0
+    assert dash.cash_flow_note(row) == ""
+
+
+def test_plain_dollars_stops_amounts_being_read_as_a_formula() -> None:
+    assert dash.plain_dollars("from $1.0M to $2.0M") == "from \\$1.0M to \\$2.0M"
+
+
+@needs_db
+def test_capped_hospital_explains_its_cash_flow() -> None:
+    from streamlit.testing.v1 import AppTest
+
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
+    pick = next(o for o in picker(app, HOSPITAL_PICKER).options if o.endswith("(260179)"))  # St. Luke's, capped
+    picker(app, HOSPITAL_PICKER).set_value(pick).run()
+    assert not app.exception
+    assert any(caption.value.startswith("The stress test starts from") for caption in app.caption)
+    assert any("at its average over recent years" in box.value for box in app.info)

@@ -1,7 +1,9 @@
 """Phase 3: headroom, stress scenarios, and conversion of headroom to principal.
 
 "Headroom" is the extra annual debt or rent payment a hospital could take on while
-still keeping EBIDA at the target multiple of its total payments.
+still keeping EBIDA at the target multiple of its total payments. The EBIDA used here is
+`recurring_ebida`, which counts non-operating income only up to the hospital's multi-year
+average (prepare.cap_non_operating_income).
 """
 
 from dataclasses import dataclass
@@ -91,7 +93,7 @@ def run(
 ) -> pd.DataFrame:
     """Add baseline and scenario headroom, stressed headroom, and principal per capital type.
 
-    `df` is the Phase 2 metrics table. Stressed headroom is the lowest of the baseline
+    `df` is the Phase 2 metrics table; every case starts from its `recurring_ebida`. Stressed headroom is the lowest of the baseline
     and every scenario; it is missing if any of them could not be computed. Stressed EBIDA
     is the lowest EBIDA on the same basis (debt service is the same in every scenario, so
     it comes from the same scenario as stressed headroom).
@@ -101,11 +103,11 @@ def run(
         out["medicaid_net_revenue"], out["medicaid_share_days"], out["net_patient_revenue"])
     cash_opex = out["operating_expense"] - out["depreciation"] - out["interest_expense"]
 
-    out["headroom_baseline"] = headroom(out["ebida"], out["existing_debt_service"], target_dscr)
-    columns, ebida_columns = ["headroom_baseline"], ["ebida"]
+    out["headroom_baseline"] = headroom(out["recurring_ebida"], out["existing_debt_service"], target_dscr)
+    columns, ebida_columns = ["headroom_baseline"], ["recurring_ebida"]
     for name, scenario in scenarios.items():
         ebida_s = stressed_ebida(
-            out["ebida"], out["net_patient_revenue"], out["medicaid_revenue_est"],
+            out["recurring_ebida"], out["net_patient_revenue"], out["medicaid_revenue_est"],
             out["salaries"], cash_opex, scenario, variable_cost_share)
         out[f"ebida_{name}"] = ebida_s
         out[f"headroom_{name}"] = headroom(ebida_s, out["existing_debt_service"], target_dscr)

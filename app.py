@@ -113,7 +113,8 @@ def show_history(row: pd.Series, history: pd.DataFrame, cfg: dict) -> None:
         st.write("No cost reports from earlier years.")
     else:
         st.dataframe(dash.history_table(years), hide_index=True, use_container_width=True)
-    st.caption(dash.hud_summary(row, cfg["capital_ladder"]) + " Only the HUD/bank rung uses the earlier years.")
+    st.caption(dash.hud_summary(row, cfg["capital_ladder"]) + " Earlier years feed only the HUD/bank rung "
+               "and the average that caps non-operating income.")
 
 
 def show_hospital(row: pd.Series, details: pd.DataFrame, history: pd.DataFrame, cfg: dict) -> None:
@@ -152,6 +153,8 @@ def show_hospital(row: pd.Series, details: pd.DataFrame, history: pd.DataFrame, 
         if pd.isna(row["headroom_stressed"]):
             st.write("Not available: headroom needs EBIDA and debt service, and interest expense is missing.")
         else:
+            if dash.cash_flow_note(row):
+                st.caption(dash.plain_dollars(dash.cash_flow_note(row)))
             st.dataframe(dash.scenario_table(row), hide_index=True, use_container_width=True)
             st.caption("Headroom is the extra annual debt or rent payment the hospital could carry. "
                        f"Stressed headroom (the lowest): {dash.fmt_money(row['headroom_stressed'])} a year.")
@@ -159,16 +162,18 @@ def show_hospital(row: pd.Series, details: pd.DataFrame, history: pd.DataFrame, 
             st.dataframe(dash.principal_table(row, cfg["capital_types"]), hide_index=True, use_container_width=True)
     with right:
         st.markdown("**Capital match**")
-        st.info(f"**Primary: {row['primary_label']}**\n\n{row['primary_reason']}")
+        st.info(f"**Primary: {row['primary_label']}**\n\n{dash.plain_dollars(row['primary_reason'])}")
         if in_system:
             with st.container(border=True):
-                st.markdown(f"**If it stood alone: {row['standalone_label']}**  \n{row['standalone_reason']}")
+                st.markdown(f"**If it stood alone: {row['standalone_label']}**  \n"
+                            f"{dash.plain_dollars(row['standalone_reason'])}")
         mine = details[details["ccn"] == row["ccn"]].set_index("rung")
         shown = {row["primary_match"], row["standalone_match"]}
         prefix = "Also fits on its own figures" if in_system else "Alternate"
         for rung in [r for r in reversed(list(matcher.LADDER)) if r in mine.index and r not in shown]:
             if mine.loc[rung, "qualifies"] is True or mine.loc[rung, "qualifies"] == True:  # noqa: E712
-                st.success(f"**{prefix}: {mine.loc[rung, 'label']}**\n\n{mine.loc[rung, 'reason']}")
+                st.success(f"**{prefix}: {mine.loc[rung, 'label']}**\n\n"
+                           f"{dash.plain_dollars(mine.loc[rung, 'reason'])}")
         if row["sale_leaseback_warning"]:
             st.warning(row["sale_leaseback_warning"])
         with st.expander("Why each rung of the ladder does or does not fit"):
@@ -176,7 +181,7 @@ def show_hospital(row: pd.Series, details: pd.DataFrame, history: pd.DataFrame, 
                 st.write("No rung was tested because headroom could not be calculated.")
             for rung, item in mine.iterrows():
                 mark = {True: "✅ Fits", False: "❌ Does not fit"}.get(item["qualifies"], "❔ Unknown")
-                st.markdown(f"**{item['label']}** — {mark}  \n{item['reason']}")
+                st.markdown(f"**{item['label']}** — {mark}  \n{dash.plain_dollars(item['reason'])}")
                 if rung == "sale_leaseback":
                     st.caption(matcher.SALE_LEASEBACK_WARNING)
         st.caption("Each rung is a screen, not an eligibility decision. Thresholds, rates and terms are set in "
@@ -237,6 +242,7 @@ def main() -> None:
         "Days cash": st.column_config.NumberColumn(format="%.0f"),
         "Age of plant (yrs)": st.column_config.NumberColumn(format="%.1f"),
         "EBIDA ($)": st.column_config.NumberColumn(format="dollar"),
+        "EBIDA used for headroom ($)": st.column_config.NumberColumn(format="dollar"),
         "Existing debt service ($)": st.column_config.NumberColumn(format="dollar"),
         "Baseline headroom ($)": st.column_config.NumberColumn(format="dollar"),
         "Stressed headroom ($)": st.column_config.NumberColumn(format="dollar"),

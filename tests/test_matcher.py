@@ -291,3 +291,26 @@ def test_hud_reason_notes_government_income_only_when_it_decides_the_margin_test
     assert "government appropriations" in matcher.hud_bank(turnaround, cfg).reason
     passing = three_years(**{**money_in, "operating_margin": 0.05})
     assert "government appropriations" not in matcher.hud_bank(passing, cfg).reason
+
+
+CAPPED = {"excess_non_operating_income": 6e6, "average_non_operating_income": 2e6, "other_income_non_operating": 8e6}
+
+
+def test_reason_says_when_non_operating_income_was_capped() -> None:
+    reason = matcher.match_hospital(hospital(**CAPPED), CFG)["primary_reason"]
+    assert "at its average over recent years, $2.0M, not the latest year's $8.0M." in reason
+    for excess in (0.0, float("nan")):
+        plain = matcher.match_hospital(hospital(**{**CAPPED, "excess_non_operating_income": excess}), CFG)
+        assert "non-operating income" not in plain["primary_reason"]
+
+
+def test_hud_coverage_reads_full_ebida_even_when_capped() -> None:
+    # EBIDA 1.25M covers the 1M debt service exactly 1.25x; after the cap only 0.5M would be left.
+    row = hospital(**CAPPED, ebida=1.25e6, recurring_ebida=0.5e6)
+    assert matcher.hud_bank(row, CFG["hud_bank"]).qualifies is True
+
+
+def test_system_reason_does_not_mention_the_cap() -> None:
+    row = hospital(**CAPPED, system_member=True, system_name="SSM Health")
+    out = matcher.match_hospital(row, {**CFG, "system_members": {"primary_is_system_level": True}})
+    assert "non-operating" not in out["primary_reason"] and "non-operating" in out["standalone_reason"]

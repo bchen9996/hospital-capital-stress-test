@@ -82,3 +82,23 @@ def test_government_income_figures_sit_beside_the_real_ones() -> None:
     assert out["recent_positive_margin_years"] == 0
     assert out["aggregate_operating_margin_with_government"] == pytest.approx(8 / 320)
     assert out["recent_positive_margin_years_with_government"] == 2
+
+
+def test_average_non_operating_income_needs_every_year_but_not_a_usable_one() -> None:
+    frame = years([("A", 2022, 100, 95, 0.05, None), ("A", 2023, 100, 95, 0.05, 2.0), ("A", 2024, 100, 95, 0.05, 2.0),
+                   ("B", 2023, 100, 95, 0.05, 2.0), ("B", 2024, 100, 95, 0.05, 2.0),
+                   ("C", 2022, 100, 95, 0.05, 2.0), ("C", 2023, 100, 95, 0.05, 2.0), ("C", 2024, 100, 95, 0.05, 2.0),
+                   ("A", 2021, 100, 95, 0.05, 2.0)])
+    frame["other_income_non_operating"] = [-30.0, 30.0, 60.0, 5.0, 5.0, 5.0, None, 5.0, 999.0]
+    out = history.average_non_operating_income(frame, 2024, 3)
+    # A: 2022 has no coverage figure but still counts, and 2021 is outside the window.
+    # B has only two years, and C has a blank one.
+    assert out.to_dict() == {"A": pytest.approx(20.0)}
+
+
+def test_yearly_figures_blank_out_income_that_was_not_itemised() -> None:
+    frame = years([("A", 2024, 100, 95, 0.05, 2.0), ("B", 2024, 100, 95, 0.05, 2.0)]).drop(columns="file_year").assign(
+        ebida=1.0, existing_debt_service=1.0, interest_source="booked", other_income=[50.0, 50.0],
+        other_income_operating=[30.0, 0.0], other_income_government=0.0, other_income_non_operating=[20.0, 0.0])
+    out = history.yearly_figures(frame, 2024)["other_income_non_operating"]
+    assert out.iloc[0] == 20.0 and pd.isna(out.iloc[1])  # B's lines do not explain its total, so zero is not a fact

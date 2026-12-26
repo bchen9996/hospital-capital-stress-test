@@ -133,3 +133,27 @@ def test_report_without_itemised_income_keeps_patient_revenue_only() -> None:
 def test_unknown_kind_of_other_income_is_refused() -> None:
     with pytest.raises(ValueError, match="unknown kinds"):
         prepare.operating_revenue(income(), ["operatng"])
+
+
+def test_non_operating_income_is_capped_at_the_average_and_never_raised() -> None:
+    latest, average = s(120, 40, -10, 50, 30), s(50, 50, 20, None, -20)
+    # above the average, below it, a loss below it, no average to compare with, average is a loss
+    assert prepare.excess_non_operating_income(latest, average).tolist() == [70, 0, 0, 0, 50]
+
+
+def test_cap_adds_recurring_ebida_and_says_what_it_did() -> None:
+    df = pd.DataFrame({"ccn": ["A", "B", "C", "D"], "flags": ["", "", "negative cash", ""], "ebida": [100.0] * 4,
+                       "other_income_non_operating": [60.0, 10.0, 60.0, 0.0]})
+    average = pd.Series({"A": 20.0, "B": 20.0})
+    out = prepare.cap_non_operating_income(df, average, 3).set_index("ccn")
+    assert out["recurring_ebida"].tolist() == [60.0, 100.0, 100.0, 100.0]
+    assert out["ebida"].tolist() == [100.0] * 4
+    assert out.loc["A", "flags"] == "non-operating income capped at its 3-year average in headroom"
+    assert out.loc["C", "flags"] == "negative cash; non-operating income not capped (fewer than 3 years)"
+    assert out.loc["B", "flags"] == "" and out.loc["D", "flags"] == ""
+
+
+def test_cap_can_be_turned_off() -> None:
+    df = pd.DataFrame({"ccn": ["A"], "flags": [""], "ebida": [100.0], "other_income_non_operating": [60.0]})
+    out = prepare.cap_non_operating_income(df, None, 0).iloc[0]
+    assert out["recurring_ebida"] == 100.0 and out["flags"] == ""

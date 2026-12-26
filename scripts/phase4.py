@@ -18,7 +18,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from hcap import geo, ingest, matcher  # noqa: E402
+from hcap import geo, ingest, matcher, stress  # noqa: E402
 from hcap.config import load_config  # noqa: E402
 
 TOWN_SOURCES = ["geocoded address", "town or township", "mailing city name", "unknown"]
@@ -106,8 +106,34 @@ def bond_table(matches: pd.DataFrame, cfg: dict) -> pd.DataFrame:
         ["tested against", "hospitals", "coverage met", "rung met (coverage and scale)"]]
 
 
-def summary(matches: pd.DataFrame, ladder_cfg: dict) -> str:
-    """Markdown summary: rungs, HUD's and the bond rung's tests, location coverage, and both broken down by state."""
+def match_without_cap(inputs: pd.DataFrame, cfg: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """The stress test and matches again with every dollar of non-operating income counted, for comparison."""
+    st = cfg["stress"]
+    scenarios = {name: stress.Scenario(**shocks) for name, shocks in st["scenarios"].items()}
+    uncapped = inputs.assign(recurring_ebida=inputs["ebida"], excess_non_operating_income=0.0)
+    return matcher.run(stress.run(uncapped, scenarios, st["target_dscr"], st["variable_cost_share"],
+                                  cfg["capital_types"]), cfg["capital_ladder"])
+
+
+def cap_table(with_cap: tuple[pd.DataFrame, pd.DataFrame], without: tuple[pd.DataFrame, pd.DataFrame]) -> pd.DataFrame:
+    """Hospitals meeting each rung, and primary matches, with and without the cap on non-operating income."""
+    def met(details: pd.DataFrame) -> pd.Series:
+        return details.loc[details["qualifies"] == True, "rung"].value_counts()  # noqa: E712
+    return pd.DataFrame({
+        "rung": list(matcher.LADDER.values()),
+        **{f"{what}, {name}": counts.reindex(list(matcher.LADDER), fill_value=0).to_numpy()
+           for what, pick in [("meet the rung", lambda r: met(r[1])),
+                              ("primary match", lambda r: r[0]["primary_match"].value_counts())]
+           for name, counts in [("no cap", pick(without)), ("with cap", pick(with_cap))]},
+    })
+
+
+def summary(matches: pd.DataFrame, ladder_cfg: dict, cap: pd.DataFrame, moved: int) -> str:
+    """Markdown summary: rungs, HUD's and the bond rung's tests, the non-operating income cap, and
+    location coverage and primary matches by state.
+
+    `cap` comes from cap_table; `moved` is how many primary matches the cap changed.
+    """
     order = list(matcher.LABELS.values())
     members = int((matches["primary_match"] == matcher.SYSTEM_LEVEL).sum())
     return "\n\n".join([
@@ -123,6 +149,9 @@ def summary(matches: pd.DataFrame, ladder_cfg: dict) -> str:
         "worst stress scenario is tested against the hospital's own debt payments or a typical bond issuer's "
         f"({ladder_cfg['bonds']['typical_debt_service_share_of_revenue']:.1%} of net patient revenue), whichever is "
         "larger.\n\n" + bond_table(matches, ladder_cfg["bonds"]).to_markdown(index=False),
+        "## Non-operating income cap\n\nHeadroom counts gifts, investments and similar income only up to the "
+        f"hospital's multi-year average. That changed {moved} primary matches. \"No cap\" counts every dollar of the "
+        "latest year.\n\n" + cap.to_markdown(index=False),
         "## Location data coverage\n\n" + location_coverage(matches).to_markdown(index=False),
         "## Location data coverage by state\n\n" + location_by_state(matches).to_markdown(index=False),
         "## Primary match by state\n\n" + match_by_state(matches, order).to_markdown(index=False),
@@ -134,7 +163,7 @@ def main() -> None:
     data, loc = cfg["data"], cfg["location"]
     geo_dir = ROOT / data["raw_dir"] / "geo"
     with duckdb.connect(str(ROOT / data["db_path"]), read_only=True) as con:
-        stress = con.execute("SELECT * FROM stress").df()
+        stressed = con.execute("SELECT * FROM stress").df()
         address = con.execute(
             "SELECT h.ccn, h.hospital_name, h.state, h.hgi_state, h.hgi_address, h.hgi_city, h.hgi_zip, "
             "h.street, h.city, h.zip FROM hospitals h JOIN stress s ON s.ccn = h.ccn AND s.fy_end = h.fy_end").df()
@@ -149,13 +178,17 @@ def main() -> None:
     keep = ["ccn", "latitude", "longitude", "geocoded", "geocode_source", "tract_geoid", "nmtc_eligible",
             "town_name", "town_population", "town_source"]
 
-    matches, details = matcher.run(stress.merge(located[keep], on="ccn"), cfg["capital_ladder"])
+    inputs = stressed.merge(located[keep], on="ccn")
+    matches, details = matcher.run(inputs, cfg["capital_ladder"])
+    uncapped = match_without_cap(inputs, cfg)
+    moved = int((matches["primary_match"].to_numpy() != uncapped[0]["primary_match"].to_numpy()).sum())
 
     ingest.write_duckdb(ROOT / data["db_path"], {"matches": matches, "match_details": details})
     report_dir = ROOT / data["report_dir"]
     matches.to_csv(report_dir / "phase4_matches.csv", index=False)
     details.to_csv(report_dir / "phase4_match_details.csv", index=False)
-    (report_dir / "phase4_summary.md").write_text(summary(matches, cfg["capital_ladder"]), encoding="utf-8")
+    (report_dir / "phase4_summary.md").write_text(
+        summary(matches, cfg["capital_ladder"], cap_table((matches, details), uncapped), moved), encoding="utf-8")
     print("Wrote tables 'matches' and 'match_details', reports/phase4_matches.csv, "
           "phase4_match_details.csv and phase4_summary.md")
 

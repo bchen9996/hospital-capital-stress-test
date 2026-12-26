@@ -29,7 +29,8 @@ pytest
 
 `phase1.py` downloads three years of CMS files: three cost report extracts (about 4 MB each) and
 three raw HCRIS zips (about 135 MB each). Unzipped, the HCRIS files take about 2.7 GB in
-`data/raw/hcris`. The earlier two years feed only HUD's three-year test (see the capital ladder).
+`data/raw/hcris`. The earlier two years feed only HUD's three-year test (see the capital ladder) and
+the average that caps non-operating income (see the stress test).
 
 The first `phase4.py` run geocodes about 4,400 addresses, which takes roughly an hour. It saves
 progress every 25 hospitals to `data/geo_cache.csv`, so it can be stopped and restarted, and
@@ -129,8 +130,9 @@ into three kinds, following HUD's definitions in
   investments, so this line should be mostly operating, but some of it may not be.
 - **Switch:** `metrics.counted_other_income`. `[]` counts patient revenue only, and listing all three
   kinds counts everything.
-- This changes operating margin only. EBIDA, headroom and the stress test start from net income,
-  which already includes all other income, investment gains and gifts too.
+- This changes operating margin only. EBIDA starts from net income, which already includes all other
+  income, investment gains and gifts too. Headroom and the stress test cap the non-operating part (see
+  [Non-operating income is capped](#non-operating-income-is-capped)).
 - A report with no raw HCRIS record cannot be itemised. It keeps patient revenue only and is
   flagged (1 in-scope hospital in 2024).
 
@@ -268,12 +270,46 @@ coverage (`operating_margin_fy2022` and so on); table `metrics_history` has ever
 Formulas are in `src/hcap/stress.py`. Every parameter is under `stress:` in `config.yaml`.
 The scenarios are "what if" tests, not forecasts.
 
-**Headroom** = (EBIDA / target DSCR) − existing debt service.
+**Headroom** = (EBIDA, with non-operating income capped / target DSCR) − existing debt service.
 The extra annual debt or rent payment the hospital could take on and still keep EBIDA at
 1.25 times its total payments. Negative means it is already below that cushion. The 1.25 is
 HUD Section 242's minimum debt service coverage.
 
-**Scenarios.** Each one recomputes EBIDA, then headroom. Debt service does not change. Each
+### Non-operating income is capped
+
+A strong market year or a large gift raises net income, and so EBIDA, but it cannot be counted on to
+pay a 25-year loan. For the hospitals with all three years, non-operating income (gifts, investments and
+similar) was $13.9B in the 2022 file, $36.3B in 2023 and $41.1B in 2024.
+
+So headroom counts it only up to the **hospital's own 2022–2024 average**. If the latest year is lower,
+the latest year is used: the cap never raises cash flow. The result is `recurring_ebida`, and headroom,
+every scenario, the bond rung and the sale-leaseback rung all start from it.
+
+- **HUD's coverage test does not use the cap.** HUD's ratio starts from net income, gains included
+  ([24 CFR 242.1](https://www.law.cornell.edu/cfr/text/24/242.1)). The HUD/bank rung is touched only
+  through this tool's extra condition that headroom stays positive under stress.
+- **Why an average.** The National Federation of Municipal Analysts'
+  [recommended term sheet](https://nfma.memberclicks.net/assets/documents/DG.BP.rbp_hosp_term_sheet.doc.pdf) (2005, p. 72)
+  counts non-operating income but leaves out unrealized gains, asset sales and extraordinary items. The cost
+  report puts dividends and paper gains on one line, so they cannot be told apart. The average is this
+  tool's stand-in, not a published rule.
+- **Effect:** 1,830 hospitals are capped, and $15.1B is left out. 96 primary matches changed, all to a lower
+  rung. Bonds went from 136 to 105, HUD/bank from 289 to 268, and grants/affiliation from 528 to 563.
+- **Switch:** `stress.non_operating_income_average_years`. 0 turns the cap off.
+
+What it gets wrong:
+
+- A hospital whose endowment income is growing steadily is capped too.
+- Some hospitals book investment losses as an expense (Worksheet G-3 line 27, about $3.6B in 2022).
+  Those losses are not in the average, so those hospitals' caps are too high.
+- 2022 includes COVID relief, which also raises some averages.
+- Income from related companies is averaged with the rest, although some of it recurs.
+- 114 hospitals lack an itemised figure in all three years and are not capped. The 61 with
+  non-operating income in the latest year are flagged.
+
+### Scenarios
+
+Each one recomputes EBIDA, then headroom. Debt service does not change. Each
 shock is sized to a real recent episode, so the combined scenario is all three in one year.
 
 | Scenario | What happens | Size | Sized to |
@@ -336,13 +372,15 @@ gives quotes the source of the threshold it used.
   passes only through an exception says so. A hospital with fewer than three usable years is
   tested on the latest year alone, and its reason says that too (a one-year stand-in). Banks
   publish no standard, so HUD's tests stand in for both.
-- **How the HUD rung changed when operating other income counted.** 1,465 hospitals now meet the rung,
+- **How the HUD rung changed when operating other income counted.** 1,465 hospitals met the rung,
   against 1,098 when operating revenue was patient revenue only:
   - 368 gained it. About a third of them (125) would still show a loss over the years tested if the income
     with unclear labels were left out, so treat those as the least certain.
   - 1 lost it: SGHS Brunswick in Georgia, which books large losses under labels the tool cannot
     recognise ("INCOME FROM CHSI").
-  - Primary matches on this rung went from 152 to 289, "if it stood alone" from 624 to 909. The new
+  - The cap on non-operating income later took 72 off, leaving 1,393. Those hospitals still pass HUD's own
+    two tests, but their headroom no longer stays positive under stress.
+  - Primary matches on this rung went from 152 to 289 (268 after the cap), "if it stood alone" from 624 to 909 (904). The new
     primary matches came from CDFI/NMTC (76), USDA (40) and grants/affiliation (22), and 1 left.
   - **Government appropriations** are left out, because HUD counts them only at its discretion, when
     they have been received reliably. 149 hospitals fail the margin test but would meet it with them
@@ -373,15 +411,15 @@ gives quotes the source of the threshold it used.
   automatically. In practice stressed EBIDA must be at least 7.5% of net patient revenue.
   - Of the 3,768 hospitals with headroom figures, 2,738 carry less than the typical load, so they
     are tested on it. The median hospital's own payments are about 1% of revenue.
-  - 589 hospitals meet the rung, against 885 when only existing debt counted. No hospital gained it.
+  - 589 hospitals met the rung (507 after the cap on non-operating income), against 885 when only existing debt counted. No hospital gained it.
     Of the 296 that lost it, 96 have no debt payments and 200 have payments below the typical load.
-  - Primary matches on this rung went from 201 to 136. Of those 65 hospitals, 28 moved to HUD/bank,
+  - Primary matches on this rung went from 201 to 136 (105 after the cap). Of those 65 hospitals, 28 moved to HUD/bank,
     22 to CDFI/NMTC, 5 to USDA and 10 to grants/affiliation.
   - It is strict in one way: Fitch's medians describe an ordinary year, and here they are applied to the
     worst stress scenario. It is lenient in another: Fitch divides by total revenue, which is a little
     larger than net patient revenue.
-- **Positive headroom but no debt rung.** 72 independent hospitals are matched to grants/affiliation
-  even though their baseline headroom is positive. For 7 of them headroom also survives the stress
+- **Positive headroom but no debt rung.** 78 independent hospitals are matched to grants/affiliation
+  even though their baseline headroom is positive. For 8 of them headroom also survives the stress
   test; what they fail is HUD's margin floor. City of Hope is one: nearly half of its 2024 other income is of kinds
   that do not count. Read those matches with care. (Before operating other income counted there were
   29, including Memorial Sloan Kettering, which now passes through HUD's turnaround exception.)
@@ -454,6 +492,7 @@ relying on them.
 | What counts as operating revenue | operating other income in; gifts, investments, related-company income, COVID relief and government appropriations out | [24 CFR 242.1](https://www.law.cornell.edu/cfr/text/24/242.1), definitions of "operating margin" and "non-operating revenues and expenses". The label lists that apply it are this tool's. | regulation | sourced rule, assumed sorting |
 | HUD turnaround exceptions | positive margin in each of the last 2 years; coverage ≥ 1.4x in the latest year | [24 CFR 242.16(a)(2)(i)–(ii)](https://www.law.cornell.edu/cfr/text/24/242.16); HUD decides each case | regulation | sourced |
 | Target coverage for headroom | 1.25x | [24 CFR 242.16(a)(2)(ii) and (a)(4)(ii)](https://www.law.cornell.edu/cfr/text/24/242.16) | regulation | sourced |
+| Non-operating income in headroom | lower of the latest year and the hospital's 3-year average | [NFMA recommended term sheet for hospital debt](https://nfma.memberclicks.net/assets/documents/DG.BP.rbp_hosp_term_sheet.doc.pdf), p. 72, "Income Available for Debt Service": counts non-operating income, leaves out unrealized gains, asset sales and extraordinary items. The average is this tool's stand-in. | Dec 2005 | assumption |
 | HUD Section 242 term, premium | 25 years; 0.70% a year | [HUD Section 242](https://hud.gov/federal_housing_administration/healthcare_facilities/section_242/About_242); premium table in [Federal Register 2025-11808](https://www.govinfo.gov/content/pkg/FR-2025-06-26/html/2025-11808.htm) | Jun 2025 | sourced |
 | HUD Section 242 interest rate | 5.5% | none: set by the market for each loan | | placeholder |
 | Bank loan rate | 7.25% | Bank prime rate after the Federal Reserve's December 9, 2026 increase ([H.15 / FRED](https://fred.stlouisfed.org/series/DPRIME) showed 7.00% through December 8) | Dec 10, 2026 | sourced |

@@ -95,7 +95,7 @@ def main() -> None:
     prefer_hcris = data["prefer_hcris_when_versions_differ"]
     if prefer_hcris:
         hospitals = hcris.apply_newer_version(hospitals, list(hcris.CHECKS))
-    # Earlier years feed only HUD's three-year test and the three-year figures in the reports.
+    # Earlier years feed only HUD's three-year test, the cap on non-operating income and the reports.
     history = load_earlier_years(data.get("earlier_years") or {}, hgi, raw_dir, q, prefer_hcris, income_labels)
     every_year = pd.concat([hospitals.assign(file_year=year), history], ignore_index=True)
 
@@ -137,7 +137,8 @@ def main() -> None:
         section("Every year loaded",
                 quality.year_coverage(every_year),
                 "The earlier files are read and matched to raw HCRIS the same way as the latest. They feed "
-                "only HUD Section 242's three-year test and the three-year figures in the reports."),
+                "only HUD Section 242's three-year test, the cap on non-operating income and the three-year figures "
+                "in the reports."),
         section("Other income by kind, every facility type", quality.other_income_by_year(every_year),
                 "Billions of dollars, from Worksheet G-3 lines 6 to 24, sorted by the rules in config.yaml "
                 "(`metrics.other_income_labels`). The last column counts reports whose lines do not add up to "

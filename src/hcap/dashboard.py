@@ -91,6 +91,11 @@ def fmt_money(value: float | None) -> str:
     return "n/a" if value is None or pd.isna(value) else matcher.money(value)
 
 
+def plain_dollars(text: str) -> str:
+    """Escape dollar signs, which Streamlit would otherwise read as the start and end of a formula."""
+    return text.replace("$", "\\$")
+
+
 def fmt_pct(value: float | None) -> str:
     return "n/a" if value is None or pd.isna(value) else f"{value:.1%}"
 
@@ -100,13 +105,22 @@ def fmt_number(value: float | None, suffix: str = "") -> str:
 
 
 def scenario_table(row: pd.Series) -> pd.DataFrame:
-    """One hospital's EBIDA and headroom under each scenario."""
+    """One hospital's EBIDA and headroom under each scenario. The baseline is the EBIDA headroom starts from."""
     names = [n for n in SCENARIO_LABELS if n == "baseline" or f"headroom_{n}" in row.index]
     return pd.DataFrame({
         "Scenario": [SCENARIO_LABELS[n] for n in names],
-        "EBIDA": [fmt_money(row["ebida"] if n == "baseline" else row[f"ebida_{n}"]) for n in names],
+        "EBIDA": [fmt_money(row["recurring_ebida"] if n == "baseline" else row[f"ebida_{n}"]) for n in names],
         "Headroom": [fmt_money(row[f"headroom_{n}"]) for n in names],
     })
+
+
+def cash_flow_note(row: pd.Series) -> str:
+    """Why the stress test starts from less than the EBIDA shown above it, or '' when the two are equal."""
+    note = matcher.capped_income_note(row)
+    if not note:
+        return ""
+    return (f"The stress test starts from {fmt_money(row['recurring_ebida'])}, not the full EBIDA of "
+            f"{fmt_money(row['ebida'])}.{note}")
 
 
 def principal_table(row: pd.Series, capital_types: dict[str, dict]) -> pd.DataFrame:
@@ -161,7 +175,8 @@ TABLE_COLUMNS = {
     "star_rating": "Stars", "operating_margin": "Operating margin", "days_cash_on_hand": "Days cash",
     "avg_age_of_plant": "Age of plant (yrs)", "debt_to_capitalization": "Debt / capitalization",
     "medicaid_share_days": "Medicaid share of days", "medicare_share_days": "Medicare share of days",
-    "ebida": "EBIDA ($)", "existing_debt_service": "Existing debt service ($)",
+    "ebida": "EBIDA ($)", "recurring_ebida": "EBIDA used for headroom ($)",
+    "existing_debt_service": "Existing debt service ($)",
     "headroom_baseline": "Baseline headroom ($)", "headroom_stressed": "Stressed headroom ($)",
     "headroom_stressed_margin": "Stressed headroom / revenue", "primary_label": "Primary match",
     "standalone_label": "If it stood alone", "alternates": "Other rungs it fits", "flags": "Data caveats",

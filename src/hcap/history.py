@@ -1,7 +1,9 @@
-"""Several years of cost reports, for HUD Section 242's three-year test (24 CFR 242.16(a)(2)).
+"""Several years of cost reports, for HUD Section 242's three-year test (24 CFR 242.16(a)(2))
+and the average that caps non-operating income.
 
 The latest year drives every other part of the tool. The earlier years feed only the
-HUD/bank rung and the multi-year figures shown in the Phase 2 report and the dashboard.
+HUD/bank rung, the cap on non-operating income (average_non_operating_income) and the
+multi-year figures shown in the Phase 2 report and the dashboard.
 
 A "year" is a hospital's report in one CMS file, chosen and cleaned by the same rules as
 the latest year (prepare.py). A year is *usable* when both its operating margin and its
@@ -11,20 +13,24 @@ debt service coverage can be calculated.
 import numpy as np
 import pandas as pd
 
-from hcap import metrics
+from hcap import metrics, other_income
 
 YEAR_COLUMNS = [
     "ccn", "file_year", "fy_end", "operating_revenue", "operating_expense", "operating_margin",
     "ebida", "existing_debt_service", "debt_service_coverage", "interest_source", "uncounted_government_income",
+    "other_income_non_operating",
 ]
 
 
 def yearly_figures(df: pd.DataFrame, file_year: int) -> pd.DataFrame:
     """One row per hospital for one CMS file year: the figures HUD's test reads.
 
-    `df` is a frame from prepare.compute_metrics for that year.
+    `df` is a frame from prepare.compute_metrics for that year. Non-operating income is missing,
+    not zero, where the report's other income could not be itemised.
     """
-    return df.assign(file_year=file_year)[YEAR_COLUMNS]
+    itemised = other_income.itemised_difference(df).abs() <= 1
+    return df.assign(file_year=file_year,
+                     other_income_non_operating=df["other_income_non_operating"].where(itemised))[YEAR_COLUMNS]
 
 
 def usable(years: pd.DataFrame) -> pd.Series:
@@ -59,6 +65,17 @@ def window(years: pd.DataFrame, latest_year: int, years_needed: int) -> pd.DataF
     """The usable years among the `years_needed` most recent file years, latest first."""
     recent = years["file_year"].between(latest_year - years_needed + 1, latest_year)
     return years[recent & usable(years)].sort_values(["ccn", "file_year"], ascending=[True, False])
+
+
+def average_non_operating_income(years: pd.DataFrame, latest_year: int, years_needed: int) -> pd.Series:
+    """Mean yearly non-operating income per hospital (index: ccn) over the most recent file years.
+
+    Only hospitals with a figure in every one of the `years_needed` years are returned. Unlike
+    window(), a year counts even when its margin or coverage cannot be calculated.
+    """
+    recent = years[years["file_year"].between(latest_year - years_needed + 1, latest_year)]
+    grouped = recent.groupby("ccn")["other_income_non_operating"].agg(["count", "mean"])
+    return grouped.loc[grouped["count"] == years_needed, "mean"].rename("average_non_operating_income")
 
 
 def with_government_income(years: pd.DataFrame) -> pd.DataFrame:
