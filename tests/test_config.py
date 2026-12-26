@@ -84,3 +84,7 @@ def test_non_operating_income_cap_uses_years_that_are_loaded() -> None:
     years = CFG["stress"]["non_operating_income_average_years"]
     assert isinstance(years, int) and not isinstance(years, bool)
     assert 0 <= years <= len(CFG["data"]["earlier_years"]) + 1
+
+
+def test_shared_balance_sheet_setting_is_a_switch() -> None:
+    assert isinstance(CFG["metrics"]["shared_balance_sheet_is_missing"], bool)

@@ -88,7 +88,8 @@ def test_every_year_is_cleaned_of_unusable_patient_revenue() -> None:
         "ccn_facility_type": ["STH", "STH"], "is_latest_for_ccn": [True, True], "period_days": [365, 365],
         "is_full_year": [True, True]}).assign(net_patient_revenue=[-7.0, 7.0])
     out = clean_year(reports, {"facility_types": ["STH"], "min_period_days": 180},
-                     {"blank_lines_are_zero_when_statement_filed": False, "days_in_year": 365})
+                     {"blank_lines_are_zero_when_statement_filed": False, "days_in_year": 365,
+                      "shared_balance_sheet_is_missing": False})
     assert out["net_patient_revenue"].isna().tolist() == [True, False]
 
 
@@ -101,6 +102,7 @@ def _report(net_patient_revenue: float | None) -> pd.DataFrame:
                               "total_fund_balances", "accumulated_depreciation", "days_medicaid", "days_medicare",
                               "days_total")},
         "net_patient_revenue": net_patient_revenue, "annualized": False, "values_from_hcris": False,
+        "total_fixed_assets": 100.0, "shared_balance_sheet": False,
     }])
 
 
@@ -201,3 +203,77 @@ def test_cap_can_be_turned_off() -> None:
     df = pd.DataFrame({"ccn": ["A"], "flags": [""], "ebida": [100.0], "other_income_non_operating": [60.0]})
     out = prepare.cap_non_operating_income(df, None, 0).iloc[0]
     assert out["recurring_ebida"] == 100.0 and out["flags"] == ""
+
+
+def test_shared_balance_sheet_needs_the_same_real_total() -> None:
+    totals = s(500, 500, 501, None, None, 0, 0, 1, 1)
+    assert prepare.shared_balance_sheet(totals).tolist() == [True, True] + [False] * 7
+
+
+def _campuses(**overrides: object) -> pd.DataFrame:
+    """Two campuses that filed one balance sheet, then an unrelated hospital with the same debt."""
+    df = pd.concat([_report(200.0)] * 3, ignore_index=True).assign(
+        total_assets=[900.0, 900.0, 901.0], notes_payable=1000.0, patient_revenue_unusable=False)
+    return df.assign(**overrides)
+
+
+def test_shared_lines_become_missing_but_a_shared_zero_stays_zero() -> None:
+    out = prepare.drop_shared_balance_sheet(_campuses())
+    assert out["shared_balance_sheet"].tolist() == [True, True, False]
+    assert out["mortgage_payable"].tolist() == [0, 0, 0]
+    assert out["net_income"].tolist() == [100, 100, 100]  # the income statement is left alone
+
+
+@pytest.mark.parametrize("amount", [5.0, -5.0])
+def test_every_shared_balance_sheet_line_is_dropped(amount: float) -> None:
+    out = prepare.drop_shared_balance_sheet(_campuses(**{col: amount for col in prepare.SHARED_LINES}))
+    for col in prepare.SHARED_LINES:
+        assert out[col].isna().tolist() == [True, True, False], col
+    for col in ("cash", "temp_investments", "notes_loans_short_term", "mortgage_payable", "notes_payable",
+                "unsecured_loans", "total_fixed_assets", "accumulated_depreciation", "total_fund_balances"):
+        assert col in prepare.SHARED_LINES
+
+
+def test_interest_is_not_estimated_from_shared_debt_but_booked_interest_is_kept() -> None:
+    df = _campuses(interest_ws_a=[None, 7.0, None], interest_a7_booked=float("nan")).astype({"interest_ws_a": "float64"})
+    out = prepare.compute_metrics(prepare.drop_shared_balance_sheet(df), ["operating"], 365, True, 0.05)
+    assert out["interest_source"].tolist() == ["missing", "booked", "estimated"]
+    assert out["interest_expense"].tolist()[1:] == [7, 50]
+
+
+def test_shared_balance_sheet_with_no_debt_still_means_no_interest() -> None:
+    df = _campuses(notes_payable=0.0, interest_ws_a=float("nan"), interest_a7_booked=float("nan"))
+    out = prepare.compute_metrics(prepare.drop_shared_balance_sheet(df), ["operating"], 365, True, 0.05)
+    assert (out["interest_source"] == "assumed zero").all() and (out["existing_debt_service"] == 0).all()
+
+
+def test_shared_balance_sheet_has_one_flag_of_its_own() -> None:
+    out = prepare.compute_metrics(prepare.drop_shared_balance_sheet(_campuses()), ["operating"], 365, True)
+    flag = "balance sheet is shared with other hospitals, treated as missing"
+    assert [flags.count(flag) for flags in out["flags"]] == [1, 1, 0]
+    assert not out["flags"].str.contains("negative component").any()
+
+
+def test_every_year_drops_shared_balance_sheets_only_when_told_to() -> None:
+    script = Path(__file__).parents[1] / "scripts" / "phase2.py"
+    clean_year = runpy.run_path(str(script))["clean_year"]
+    reports = _campuses().assign(ccn=["1", "2", "3"], ccn_facility_type="STH", is_latest_for_ccn=True,
+                                 period_days=365, is_full_year=True)
+    for column in prepare.FLOW_FIELDS:
+        reports[column] = reports.get(column, 0.0)
+    for on, expected in ((True, [True, True, False]), (False, [False] * 3)):
+        out = clean_year(reports, {"facility_types": ["STH"], "min_period_days": 180},
+                         {"blank_lines_are_zero_when_statement_filed": True, "days_in_year": 365,
+                          "shared_balance_sheet_is_missing": on})
+        assert out["notes_payable"].isna().tolist() == expected == out["shared_balance_sheet"].tolist()
+
+
+def test_phase2_joins_shared_balance_sheets_into_systems_and_reports_it() -> None:
+    phase2 = runpy.run_path(str(Path(__file__).parents[1] / "scripts" / "phase2.py"))
+    hospitals = prepare.drop_shared_balance_sheet(_campuses()).assign(
+        ccn=["1", "2", "3"], hospital_name=["A", "B", "C"], home_office_name=[None, None, "SOLO"], home_office_chain=None)
+    sys_cfg = {"chain_aliases": {}, "name_aliases": {}, "ignore_names": [], "min_hospitals": 2}
+    out = phase2["with_systems"](hospitals, sys_cfg)
+    assert out["system_member"].tolist() == [True, True, False] == out["system_from_balance_sheet"].tolist()
+    # the matcher's reason and the dashboard's notes read these two columns
+    assert {"system_from_balance_sheet", "shared_balance_sheet"} <= set(phase2["OUTPUT"])

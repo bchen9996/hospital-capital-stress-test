@@ -12,6 +12,8 @@ BALANCE_SHEET_LINES = [
     "cash", "temp_investments", "notes_loans_short_term",
     "mortgage_payable", "notes_payable", "unsecured_loans", "other_lt_liabilities",
 ]
+# Everything read from the balance sheet, which is the group's when several hospitals file the same one.
+SHARED_LINES = [*BALANCE_SHEET_LINES, "total_fixed_assets", "accumulated_depreciation", "total_fund_balances"]
 INCOME_LINES = ["other_income", "other_expenses", *other_income.COLUMNS.values()]
 
 # Amounts that accumulate over the reporting period, so a short period needs scaling up.
@@ -42,6 +44,30 @@ def drop_unusable_revenue(df: pd.DataFrame) -> pd.DataFrame:
     out = df.copy()
     out["net_patient_revenue"] = usable_patient_revenue(df["net_patient_revenue"])
     out["patient_revenue_unusable"] = df["net_patient_revenue"].notna() & out["net_patient_revenue"].isna()
+    return out
+
+
+def shared_balance_sheet(total_assets: pd.Series) -> pd.Series:
+    """True where another hospital reports the same total assets, to the dollar.
+
+    Two hospitals do not own exactly the same amount by chance: the campuses of one organization
+    each filed the whole organization's balance sheet. Blank, zero and negative totals never match,
+    nor does $1, which three hospitals typed as a placeholder in the FY2024 file.
+    """
+    return (total_assets > 1) & total_assets.duplicated(keep=False)
+
+
+def drop_shared_balance_sheet(df: pd.DataFrame) -> pd.DataFrame:
+    """Blank balance sheet lines that belong to a whole group, and record where in `shared_balance_sheet`.
+
+    `df` has one row per hospital, for one file year. A line of zero (or blank and already read as
+    zero) is kept as zero for each hospital. Total assets are kept, because they identify the group.
+    The income statement is left alone: it is nearly always each hospital's own.
+    """
+    out = df.copy()
+    out["shared_balance_sheet"] = shared_balance_sheet(df["total_assets"])
+    for col in SHARED_LINES:
+        out[col] = out[col].mask(out["shared_balance_sheet"] & (out[col] != 0))
     return out
 
 
@@ -204,13 +230,14 @@ def build_flags(df: pd.DataFrame) -> pd.Series:
         "net patient revenue zero or negative as filed, treated as missing (stress test cannot be run)":
             df["patient_revenue_unusable"],
         "no balance sheet": df["total_assets"].isna(),
+        "balance sheet is shared with other hospitals, treated as missing": df["shared_balance_sheet"],
         "interest assumed zero (none reported, no debt on balance sheet)": df["interest_source"] == "assumed zero",
         "interest not reported": no_interest & (df["interest_source"] != "assumed zero"),
         "interest negative, unusable": ~no_interest & df["interest_booked"].isna(),
         "interest estimated from long-term debt (median reported rate)": df["interest_source"] == "estimated",
         "interest missing (headroom cannot be calculated)": df["interest_expense"].isna(),
         "long-term debt unusable (negative component)":
-            df["total_assets"].notna() & df["long_term_debt"].isna(),
+            df["total_assets"].notna() & df["long_term_debt"].isna() & ~df["shared_balance_sheet"],
         "short-term notes negative, unusable": df["notes_loans_short_term"] < 0,
         "negative cash": df["cash"] < 0,
         "negative net assets": df["total_fund_balances"] < 0,
@@ -238,7 +265,7 @@ def compute_metrics(
 ) -> pd.DataFrame:
     """Add derived inputs, the Phase 2 metrics, and the flags column.
 
-    `df` has been through drop_unusable_revenue and annualize.
+    `df` has been through drop_unusable_revenue, drop_shared_balance_sheet and annualize.
     `counted_other_income`: which kinds of other income join operating revenue (see other_income.py).
     `estimated_interest_rate`: None leaves missing interest blank; a rate fills it from
     long-term debt (see estimate_interest_from_debt).

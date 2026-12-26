@@ -1,17 +1,17 @@
 # Phase 2 metrics summary
 
-4444 hospitals in scope in 51 states (incl. DC); 2738 are in a multi-hospital system.
+4444 hospitals in scope in 51 states (incl. DC); 2747 are in a multi-hospital system.
 
 ## Coverage and spread
 
 |                        |   hospitals with a value |             min |             25% |              50% |          75% |            max |
 |:-----------------------|-------------------------:|----------------:|----------------:|-----------------:|-------------:|---------------:|
 | operating_margin       |                     4371 |   -37.993       |    -0.046       |      0.03        |  0.113       |    0.856       |
-| ebida                  |                     3866 |    -3.86625e+09 |     1.41727e+06 |      9.05781e+06 |  3.65484e+07 |    2.20268e+09 |
-| days_cash_on_hand      |                     4293 | -3801.83        |     0.072       |     13.625       | 72.055       | 3438.61        |
-| avg_age_of_plant       |                     4154 |   -47.352       |     7.589       |     12.571       | 18.804       |    9.3267e+06  |
-| debt_to_capitalization |                     3749 |     0           |     0           |      0.023       |  0.291       |   87.684       |
-| existing_debt_service  |                     3863 |     0           | 12446.5         | 821676           |  4.27035e+06 |    1.31071e+09 |
+| ebida                  |                     3842 |    -3.86625e+09 |     1.41727e+06 |      9.01073e+06 |  3.64168e+07 |    2.20268e+09 |
+| days_cash_on_hand      |                     4245 | -3801.83        |     0.067       |     13.546       | 71.768       | 3438.61        |
+| avg_age_of_plant       |                     4115 |   -47.352       |     7.539       |     12.455       | 18.621       |    9.3267e+06  |
+| debt_to_capitalization |                     3702 |     0           |     0           |      0.022       |  0.288       |   87.684       |
+| existing_debt_service  |                     3833 |     0           | 11566           | 802468           |  4.15814e+06 |    1.31073e+09 |
 | medicaid_share_days    |                     3947 |     0           |     0.019       |      0.045       |  0.092       |    0.999       |
 | medicare_share_days    |                     4372 |     0.001       |     0.206       |      0.282       |  0.406       |    1           |
 
@@ -31,19 +31,19 @@ Other income is sorted line by line from Worksheet G-3 (see `metrics.other_incom
 | interest source   |   hospitals |
 |:------------------|------------:|
 | booked            |        2197 |
-| estimated         |         870 |
+| estimated         |         846 |
 | assumed zero      |         835 |
-| missing           |         542 |
+| missing           |         566 |
 
-Estimated interest = long-term debt x 4.29%, the median of booked interest / long-term debt across 1,495 hospitals.
+Estimated interest = long-term debt x 4.29%, the median of booked interest / long-term debt across 1,485 hospitals.
 
 ## Health systems (home office on Worksheet S-2)
 
-Membership is counted over every in-scope hospital nationwide. Independents include hospitals whose home office is only their own holding company. Largest 40 systems; 347 smaller systems with 1572 hospitals are not listed.
+Membership is counted over every in-scope hospital nationwide. Independents include hospitals whose home office is only their own holding company. Largest 40 systems; 351 smaller systems with 1581 hospitals are not listed.
 
 | system                         |   hospitals |   debt_service_zero |   interest_estimated |   interest_missing |
 |:-------------------------------|------------:|--------------------:|---------------------:|-------------------:|
-| (independent)                  |        1706 |                 186 |                  275 |                 97 |
+| (independent)                  |        1697 |                 186 |                  270 |                 97 |
 | HCA Healthcare                 |         152 |                   0 |                   35 |                102 |
 | LIFEPOINT HEALTH               |          63 |                   0 |                   12 |                 40 |
 | Community Health Systems       |          56 |                   0 |                   55 |                  1 |
@@ -62,11 +62,11 @@ Membership is counted over every in-scope hospital nationwide. Independents incl
 | AHS MANAGEMENT COMPANY INC     |          25 |                  25 |                    0 |                  0 |
 | SSM Health                     |          24 |                   3 |                    4 |                  5 |
 | BON SECOURS MERCY HEALTH       |          23 |                  21 |                    2 |                  0 |
-| SUTTER HEALTH                  |          23 |                   1 |                    5 |                  2 |
+| SUTTER HEALTH                  |          23 |                   1 |                    4 |                  3 |
 | STEWARD HEALTH CARE SYSTEM LLC |          22 |                   6 |                    4 |                  2 |
 | SANFORD                        |          22 |                  10 |                    1 |                  3 |
 | ADVENTIST HEALTH               |          21 |                   0 |                    1 |                  0 |
-| ADVOCATE HEALTH CARE           |          20 |                   8 |                    9 |                  3 |
+| ADVOCATE HEALTH CARE           |          20 |                   8 |                    3 |                  9 |
 | UPMC                           |          20 |                   5 |                   12 |                  3 |
 | MERCY HEALTH NETWORK INC       |          19 |                   2 |                    3 |                  0 |
 | BAYLOR SCOTT WHITE HEALTH      |          19 |                   9 |                    5 |                  5 |
@@ -76,9 +76,9 @@ Membership is counted over every in-scope hospital nationwide. Independents incl
 | COREWELL HEALTH                |          18 |                   7 |                    0 |                 11 |
 | CATHOLIC HEALTH INITIATIVES    |          17 |                   3 |                    4 |                  4 |
 | WVUHS                          |          17 |                   0 |                   16 |                  0 |
-| PIEDMONT HEALTHCARE INC        |          17 |                   4 |                    2 |                  0 |
 | CMHA D B A ATRIUM HEALTH       |          17 |                  12 |                    0 |                  2 |
 | BALLAD HEALTH                  |          17 |                   2 |                    2 |                  0 |
+| PIEDMONT HEALTHCARE INC        |          17 |                   4 |                    2 |                  0 |
 | CLEVELAND CLINIC               |          16 |                   4 |                    6 |                  1 |
 | COMMONSPIRIT MOUNTAIN REGION   |          16 |                   1 |                    8 |                  1 |
 | OSF HEALTHCARE SYSTEM          |          15 |                  15 |                    0 |                  0 |
@@ -188,25 +188,51 @@ Expected where an alias merges regional home offices (for example Mercy). Elsewh
 | REGIONAL WEST HEALTH SERVICES        |           2 | (none), HB0931                                                                         |             2 | REGIONAL WEST HEALTH SERVICES                                                                           |
 | WAYNE MEMORIAL HEALTH SYSTEM INC     |           2 | (none), HB2620                                                                         |             2 | WAYNE MEMORIAL HEALTH SYSTEM INC                                                                        |
 
+## Hospitals that filed the same balance sheet
+
+Same total assets, to the dollar, so the figures cover all of them. Every non-zero balance sheet line is treated as missing, and the hospitals count as one system.
+
+| system_name                             |   hospitals | names                                                                                                                                                                                                                                          | system_known_only_from_this   |
+|:----------------------------------------|------------:|:-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|:------------------------------|
+| ADVOCATE HEALTH CARE                    |           6 | ADVOCATE CHRIST HOSPITAL (IL); ADVOCATE GOOD SAMARITAN HOSPITAL (IL); ADVOCATE LUTHERAN GENERAL HOSPITAL (IL); ADVOCATE NORTH SIDE HEALTH NETWORK (IL); ADVOCATE SOUTHLAND HEALTH NETWORK (IL); CONDELL MEDICAL CENTER (IL)                    | no                            |
+| ALAMEDA HEALTH SYSTEM                   |           2 | ALAMEDA HEALTH SYSTEM (CA); ALAMEDA HOSPITAL (CA)                                                                                                                                                                                              | no                            |
+| ARKANSAS HEART HOSPITAL group           |           2 | ARKANSAS HEART HOSPITAL (AR); ENCORE MEDICAL CENTER (AR)                                                                                                                                                                                       | yes                           |
+| BAYHEALTH MEDICAL CENTER INC            |           2 | BAYHEALTH HOSPITAL  KENT CAMPUS (DE); BAYHEALTH HOSPITAL  SUSSEX CAMPUS (DE)                                                                                                                                                                   | no                            |
+| BJC HealthCare                          |           2 | PARKLAND HEALTH CENTER - FARMINGTON (MO); PARKLAND HLTH CTR - BONNE TERRE (MO)                                                                                                                                                                 | no                            |
+| GENERAL HEALTH SYSTEM                   |           2 | BATON ROUGE GENERAL (LA); THE GENERAL (LA)                                                                                                                                                                                                     | no                            |
+| GREATER HUDSON VALLEY HEALTH SYSTEM     |           2 | GARNET HEALTH MEDICAL CENTER - CATSK (NY); GARNET HEALTH MEDICAL CENTER - CATSK (NY)                                                                                                                                                           | no                            |
+| HACKENSACK MERIDIAN HEALTH INC          |           3 | BAYSHORE MEDICAL CENTER (NJ); JFK UNIVERSITY MEDICAL CENTER (NJ); RIVERVIEW MEDICAL CENTER (NJ)                                                                                                                                                | no                            |
+| HENRY FORD HEALTH SYSTEM                |           2 | HENRY FORD HOSPITAL (MI); HENRY FORD WEST BLOOMFIELD HOSPITAL (MI)                                                                                                                                                                             | no                            |
+| INSPIRA MEDICAL CENTER VINELAND group   |           2 | INSPIRA MEDICAL CENTER MULLICA HILL (NJ); INSPIRA MEDICAL CENTER VINELAND (NJ)                                                                                                                                                                 | yes                           |
+| MARSHFIELD CLINIC HEALTH SYSTEM         |           6 | MARSHFIELD MEDICAL CENTER (WI); MARSHFIELD MEDICAL CENTER - RIVER RE (WI); MARSHFIELD MEDICAL CENTER WESTON (WI); MARSHFIELD MEDICAL CENTER-EAU CLAIRE (WI); MARSHFIELD MEDICAL CENTER-LADYSMITH (WI); MARSHFIELD MEDICAL CENTER-MINOCQUA (WI) | no                            |
+| MAUI HEALTH SYSTEM A KAISER FOUNDATI    |           3 | KULA HOSPITAL (HI); LANAI COMMUNITY HOSPITAL (HI); MAUI MEMORIAL MEDICAL CENTER (HI)                                                                                                                                                           | no                            |
+| MERCY HOME OFFICE                       |           2 | MERCY HEALTH SYSTEM CORPORATION (WI); MERCY WALWORTH HOSPITAL (WI)                                                                                                                                                                             | no                            |
+| NORTHEAST MONTANA HEALTH SERVICES group |           2 | NORTHEAST MONTANA HEALTH SERVICES (MT); NORTHEAST MONTANA HEALTHCARE-POPLAR (MT)                                                                                                                                                               | yes                           |
+| SOUTH GEORGIA MEDICAL CENTER group      |           3 | SGMC  LANIER CAMPUS (GA); SGMC BERRIEN CAMPUS (GA); SOUTH GEORGIA MEDICAL CENTER (GA)                                                                                                                                                          | yes                           |
+| SUTTER HEALTH                           |           2 | ALTA BATES MEDICAL CENTER (CA); SUMMIT MEDICAL CENTER (CA)                                                                                                                                                                                     | no                            |
+| SUTTER HEALTH                           |           2 | CALIFORNIA PACIFIC MEDICAL CENTER (CA); CPMC-R.K. DAVIES MEDICAL CENTER (CA)                                                                                                                                                                   | no                            |
+| TRINITY REGIONAL HEALTH SYSTEM          |           2 | TRINITY BETTENDORF (IA); TRINITY ROCK ISLAND (IL)                                                                                                                                                                                              | no                            |
+| WAKE COUNTY HOSPITAL SYSTEM             |           2 | WAKE MED CARY HOSPITAL (NC); WAKEMED RALEIGH CAMPUS (NC)                                                                                                                                                                                       | no                            |
+
 ## By state
 
 | state   |   hospitals |   system_members |   interest assumed zero |   interest booked |   interest estimated |   interest missing |
 |:--------|------------:|-----------------:|------------------------:|------------------:|---------------------:|-------------------:|
 | AK      |          21 |               14 |                       5 |                 5 |                    4 |                  7 |
 | AL      |          85 |               41 |                      11 |                48 |                   17 |                  9 |
-| AR      |          75 |               39 |                      14 |                46 |                    9 |                  6 |
+| AR      |          75 |               41 |                      14 |                46 |                    9 |                  6 |
 | AZ      |          79 |               59 |                      11 |                28 |                   27 |                 13 |
-| CA      |         316 |              216 |                      48 |               149 |                   63 |                 56 |
+| CA      |         316 |              216 |                      48 |               149 |                   62 |                 57 |
 | CO      |          83 |               47 |                       1 |                50 |                   25 |                  7 |
 | CT      |          27 |               19 |                       2 |                13 |                    5 |                  7 |
 | DC      |           6 |                4 |                       4 |                 1 |                    0 |                  1 |
 | DE      |           6 |                3 |                       0 |                 5 |                    1 |                  0 |
 | FL      |         181 |              145 |                      17 |                64 |                   43 |                 57 |
-| GA      |         127 |               60 |                      22 |                74 |                   23 |                  8 |
-| HI      |          20 |               18 |                       7 |                 8 |                    5 |                  0 |
+| GA      |         127 |               63 |                      22 |                74 |                   21 |                 10 |
+| HI      |          20 |               18 |                       7 |                 8 |                    3 |                  2 |
 | IA      |         112 |               76 |                      20 |                76 |                   12 |                  4 |
 | ID      |          43 |               21 |                       8 |                32 |                    2 |                  1 |
-| IL      |         170 |              100 |                      46 |                78 |                   36 |                 10 |
+| IL      |         170 |              100 |                      46 |                78 |                   30 |                 16 |
 | IN      |         114 |               81 |                      28 |                41 |                   38 |                  7 |
 | KS      |         130 |               41 |                      23 |                69 |                   26 |                 12 |
 | KY      |          88 |               62 |                      37 |                24 |                   13 |                 14 |
@@ -218,15 +244,15 @@ Expected where an alias merges regional home offices (for example Mercy). Elsewh
 | MN      |         123 |               80 |                      18 |                70 |                   22 |                 13 |
 | MO      |          99 |               59 |                      20 |                54 |                   16 |                  9 |
 | MS      |          93 |               41 |                      11 |                41 |                   30 |                 11 |
-| MT      |          61 |               23 |                       6 |                44 |                    6 |                  5 |
-| NC      |         100 |               78 |                      29 |                38 |                   22 |                 11 |
+| MT      |          61 |               25 |                       6 |                44 |                    5 |                  6 |
+| NC      |         100 |               78 |                      29 |                38 |                   20 |                 13 |
 | ND      |          44 |               22 |                       3 |                29 |                    4 |                  8 |
 | NE      |          88 |               32 |                      12 |                59 |                   13 |                  4 |
 | NH      |          26 |               21 |                       1 |                18 |                    4 |                  3 |
-| NJ      |          61 |               36 |                       8 |                42 |                   11 |                  0 |
+| NJ      |          61 |               38 |                       8 |                42 |                    9 |                  2 |
 | NM      |          40 |               25 |                      12 |                13 |                    6 |                  9 |
 | NV      |          35 |               24 |                       5 |                12 |                    7 |                 11 |
-| NY      |         153 |               71 |                      17 |                99 |                   28 |                  9 |
+| NY      |         153 |               71 |                      17 |                99 |                   26 |                 11 |
 | OH      |         149 |               98 |                      49 |                55 |                   26 |                 19 |
 | OK      |         117 |               73 |                      35 |                65 |                    8 |                  9 |
 | OR      |          57 |               40 |                       4 |                31 |                    9 |                 13 |
@@ -240,7 +266,7 @@ Expected where an alias merges regional home offices (for example Mercy). Elsewh
 | VA      |          72 |               56 |                      22 |                14 |                   22 |                 14 |
 | VT      |          14 |                5 |                       0 |                11 |                    3 |                  0 |
 | WA      |          86 |               39 |                      12 |                53 |                   15 |                  6 |
-| WI      |         123 |               91 |                      31 |                52 |                   30 |                 10 |
+| WI      |         123 |               91 |                      31 |                52 |                   24 |                 16 |
 | WV      |          46 |               33 |                       6 |                22 |                   16 |                  2 |
 | WY      |          27 |                8 |                       2 |                22 |                    1 |                  2 |
 
@@ -251,16 +277,17 @@ Expected where an alias merges regional home offices (for example Mercy). Elsewh
 | non-operating income capped at its 3-year average in headroom                                 |        1830 |
 | values taken from newer HCRIS version                                                         |        1529 |
 | interest not reported                                                                         |        1367 |
-| interest estimated from long-term debt (median reported rate)                                 |         870 |
+| interest estimated from long-term debt (median reported rate)                                 |         846 |
 | interest assumed zero (none reported, no debt on balance sheet)                               |         835 |
-| interest missing (headroom cannot be calculated)                                              |         542 |
-| negative net assets                                                                           |         542 |
-| negative cash                                                                                 |         383 |
+| interest missing (headroom cannot be calculated)                                              |         566 |
+| negative net assets                                                                           |         534 |
+| negative cash                                                                                 |         381 |
 | long-term debt unusable (negative component)                                                  |         212 |
 | no balance sheet                                                                              |         113 |
 | partial year scaled to 12 months                                                              |         110 |
 | non-operating income not capped (fewer than 3 years)                                          |          61 |
 | no patient days reported                                                                      |          51 |
+| balance sheet is shared with other hospitals, treated as missing                              |          49 |
 | interest negative, unusable                                                                   |          45 |
 | short-term notes negative, unusable                                                           |          32 |
 | net patient revenue zero or negative as filed, treated as missing (stress test cannot be run) |           6 |
@@ -272,17 +299,17 @@ Each earlier CMS file is cleaned by the same rules as the latest. A year is usab
 
 Estimated interest rate, by file year:
 
-- 2022: 4.00%, the median of booked interest / long-term debt across 1,584 hospitals
-- 2023: 4.24%, the median of booked interest / long-term debt across 1,556 hospitals
-- 2024: 4.29%, the median of booked interest / long-term debt across 1,495 hospitals
+- 2022: 4.00%, the median of booked interest / long-term debt across 1,578 hospitals
+- 2023: 4.24%, the median of booked interest / long-term debt across 1,548 hospitals
+- 2024: 4.29%, the median of booked interest / long-term debt across 1,485 hospitals
 
 ### By file year
 
 |   file_year |   hospitals |   usable |   median_operating_margin |   median_coverage_with_debt |
 |------------:|------------:|---------:|--------------------------:|----------------------------:|
-|        2022 |        4343 |     3753 |                    0.0001 |                        3.26 |
-|        2023 |        4379 |     3804 |                    0.0198 |                        4.73 |
-|        2024 |        4444 |     3819 |                    0.0302 |                        5.71 |
+|        2022 |        4343 |     3726 |                    0.0001 |                        3.31 |
+|        2023 |        4379 |     3776 |                    0.0198 |                        4.8  |
+|        2024 |        4444 |     3789 |                    0.0302 |                        5.81 |
 
 ### Usable years per hospital
 
@@ -290,17 +317,17 @@ Fewer than 3: the HUD/bank rung applies HUD's floors to the latest year alone.
 
 |   usable years |   hospitals |
 |---------------:|------------:|
-|              3 |        3506 |
-|              2 |         340 |
-|              1 |         178 |
-|              0 |         420 |
+|              3 |        3471 |
+|              2 |         344 |
+|              1 |         190 |
+|              0 |         439 |
 
 ### Operating margin, 2022 vs. 2024
 
 | operating margin   |   hospitals |
 |:-------------------|------------:|
-| improved           |        2340 |
-| worsened           |        1225 |
+| improved           |        2320 |
+| worsened           |        1209 |
 
 ## Non-operating income in headroom
 

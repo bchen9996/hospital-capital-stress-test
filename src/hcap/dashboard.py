@@ -136,6 +136,15 @@ STRESS_INPUTS: dict[str, str] = {
 }
 
 
+def system_books_note(row: pd.Series) -> str:
+    """What a system hospital's own figures leave out."""
+    if row.get("shared_balance_sheet"):
+        return ("This hospital filed one balance sheet together with other hospitals in its system, so cash, debt and "
+                "other balance sheet figures are treated as missing unless they are zero.")
+    return ("These are this hospital's own books. Health systems often carry debt and interest at the "
+            "parent, so its debt service may be understated and its headroom overstated.")
+
+
 def missing_inputs_note(row: pd.Series) -> str:
     """Why a hospital has no stress test: the inputs with no usable figure in its cost report.
 
@@ -144,7 +153,10 @@ def missing_inputs_note(row: pd.Series) -> str:
     missing = [field for field in STRESS_INPUTS if pd.isna(row[field])]
     if "net_patient_revenue" in missing and "medicaid_revenue_est" in missing:
         missing.remove("medicaid_revenue_est")
-    return f"Not available: the cost report has no usable figure for {', '.join(STRESS_INPUTS[f] for f in missing)}."
+    note = f"Not available: the cost report has no usable figure for {', '.join(STRESS_INPUTS[f] for f in missing)}."
+    if row.get("shared_balance_sheet") and {"interest_expense", "current_portion_ltd"} & set(missing):
+        note += " Its balance sheet covers several hospitals, so debt figures from it are treated as missing."
+    return note
 
 
 def principal_table(row: pd.Series, capital_types: dict[str, dict]) -> pd.DataFrame:

@@ -367,3 +367,11 @@ def test_system_reason_does_not_mention_the_cap() -> None:
     row = hospital(**CAPPED, system_member=True, system_name="SSM Health")
     out = matcher.match_hospital(row, {**CFG, "system_members": {"primary_is_system_level": True}})
     assert "non-operating" not in out["primary_reason"] and "non-operating" in out["standalone_reason"]
+
+
+def test_system_known_from_a_shared_balance_sheet_does_not_claim_a_home_office() -> None:
+    row = hospital(system_member=True, system_name="BIG HOSPITAL group")
+    named = matcher.match_hospital(row, SYSTEM_CFG)["primary_reason"]
+    shared = matcher.match_hospital({**row, "system_from_balance_sheet": True}, SYSTEM_CFG)["primary_reason"]
+    assert "names as its home office" in named and "balance sheet" not in named
+    assert "filed the same balance sheet" in shared and "home office" not in shared

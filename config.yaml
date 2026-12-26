@@ -82,6 +82,11 @@ metrics:
   # A blank line is read as zero when the hospital filed that statement
   # (balance sheet lines need total assets; income lines need net income).
   blank_lines_are_zero_when_statement_filed: true
+  # ASSUMPTION: hospitals reporting the same total assets, to the dollar, each filed one
+  # balance sheet for all of them (SGMC Berrien, with $10M of patient revenue, reports its group's $285M of
+  # debt). true: every non-zero balance sheet line is treated as missing for them, and they count
+  # as one health system. A line of zero stays zero. false: use the figures as filed.
+  shared_balance_sheet_is_missing: true
   # ASSUMPTION: a hospital that reports no interest and shows no debt on its balance
   # sheet pays zero interest. Others with no reported interest stay blank.
   assume_zero_interest_when_no_debt: true
@@ -91,7 +96,7 @@ metrics:
   estimate_missing_interest_from_debt: true
   # SOURCED (from the data): "median_reported" = the median of booked interest / long-term
   # debt across every in-scope hospital in the file (territories included) that reports both
-  # above zero: 4.29% over 1,495 hospitals in the FY2024 file. Computed before the state filter,
+  # above zero: 4.29% over 1,485 hospitals in the FY2024 file. Computed before the state filter,
   # so a one-state run uses the same rate. A number here (e.g. 0.05) overrides it.
   estimated_interest_rate: median_reported
 
@@ -101,7 +106,8 @@ metrics:
 systems:
   # A hospital is a member when an alias covers it, or when at least this many in-scope
   # hospitals NATIONWIDE share its chain number or its cleaned home office name.
-  # One hospital naming its own holding company does not make it a member.
+  # One hospital naming its own holding company does not make it a member. Hospitals that filed the
+  # same balance sheet are members too (see metrics.shared_balance_sheet_is_missing).
   min_hospitals: 2
   # Chain number -> system. Large systems file under regional home offices, each with
   # its own number; these merge them. Unambiguous, so preferred over name keywords.

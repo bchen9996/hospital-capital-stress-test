@@ -214,6 +214,15 @@ def test_missing_stress_test_names_the_inputs_that_are_missing() -> None:
     assert dash.missing_inputs_note(row) == f"{start} net patient revenue."  # Medicaid is blank only because of it
     row["net_patient_revenue"], row["salaries"] = 1.0, float("nan")
     assert dash.missing_inputs_note(row) == f"{start} Medicaid revenue, salaries."
+    row["shared_balance_sheet"] = True
+    assert "balance sheet" not in dash.missing_inputs_note(row)  # no debt figure is missing, so it is not to blame
+    row["current_portion_ltd"] = float("nan")
+    assert "balance sheet covers several hospitals" in dash.missing_inputs_note(row)
+
+
+def test_system_note_does_not_call_a_shared_balance_sheet_the_hospitals_own() -> None:
+    assert "own books" in dash.system_books_note(pd.Series({"shared_balance_sheet": False}))
+    assert "own books" not in dash.system_books_note(pd.Series({"shared_balance_sheet": True}))
 
 
 @needs_db

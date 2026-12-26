@@ -144,8 +144,7 @@ def show_hospital(row: pd.Series, details: pd.DataFrame, history: pd.DataFrame, 
     show_history(row, history, cfg)
     in_system = row["primary_match"] == matcher.SYSTEM_LEVEL
     if in_system:
-        st.caption("These are this hospital's own books. Health systems often carry debt and interest at the "
-                   "parent, so its debt service may be understated and its headroom overstated.")
+        st.caption(dash.system_books_note(row))
 
     left, right = st.columns(2)
     with left:

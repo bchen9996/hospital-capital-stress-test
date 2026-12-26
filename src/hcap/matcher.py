@@ -374,7 +374,7 @@ def sale_leaseback(row: Row, cfg: dict) -> Verdict:
     coverage, floor = rent_coverage(row, cfg), cfg["min_combined_rent_coverage"]
     if coverage is None:
         return Verdict("sale_leaseback", None, 
-                       "No usable fixed-asset figure is reported, so a rent figure cannot be estimated.")
+                       "There is no usable fixed-asset figure for this hospital, so a rent figure cannot be estimated.")
     detail = (f"Under the combined stress scenario, cash flow would cover existing payments plus an estimated "
               f"rent ({rent_text(row, cfg)}) {ratio(coverage, floor)} times")
     bar = f"the {floor:.1f}x bar ({cfg['source']})"
@@ -430,9 +430,11 @@ def standalone_match(row: Row, cfg: dict) -> dict[str, Any]:
     }
 
 
-def system_reason(system: str) -> str:
-    """Why a system member's primary match is system-level financing."""
-    return (f"Part of {system}, which its cost report names as its home office. Health systems usually "
+def system_reason(row: Row) -> str:
+    """Why a system member's primary match is system-level financing, and how its system is known."""
+    known = ("because it filed the same balance sheet as the other hospitals in the group"
+             if row.get("system_from_balance_sheet") else "which its cost report names as its home office")
+    return (f"Part of {row['system_name']}, {known}. Health systems usually "
             "borrow centrally for their hospitals (often through an obligated group), so the system's "
             "finances, not this hospital's own figures, decide what capital it can get. Debt and interest "
             "are often carried by the parent, so this hospital's own headroom is likely overstated. "
@@ -455,7 +457,7 @@ def match_hospital(row: Row, cfg: dict) -> dict[str, Any]:
     result = {**alone, "standalone": alone["primary"], "standalone_reason": alone["primary_reason"]}
     if is_system_member(row) and cfg["system_members"]["primary_is_system_level"]:
         result["primary"] = SYSTEM_LEVEL
-        result["primary_reason"] = system_reason(row["system_name"])
+        result["primary_reason"] = system_reason(row)
     return result
 
 

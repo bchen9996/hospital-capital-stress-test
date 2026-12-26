@@ -1,23 +1,23 @@
 # Phase 3 stress test summary
 
-4444 hospitals in scope; 3766 have every input needed.
+4444 hospitals in scope; 3736 have every input needed.
 
 ## Headroom (extra annual payment the hospital could carry)
 
 | measure      |   hospitals with a value |   negative |   median ($M) |   25th pct ($M) |   75th pct ($M) |
 |:-------------|-------------------------:|-----------:|--------------:|----------------:|----------------:|
-| baseline     |                     3827 |        953 |          4.75 |            0.03 |           22.72 |
-| medicaid_cut |                     3766 |       1069 |          3.7  |           -0.52 |           19.69 |
-| volume_drop  |                     3766 |       1693 |          0.62 |           -3.79 |            8.94 |
-| labor_shock  |                     3766 |       1174 |          3.2  |           -0.89 |           18.15 |
-| combined     |                     3766 |       2187 |         -0.93 |           -8.64 |            4.26 |
-| stressed     |                     3766 |       2187 |         -0.93 |           -8.64 |            4.26 |
+| baseline     |                     3797 |        933 |          4.78 |            0.07 |           22.98 |
+| medicaid_cut |                     3736 |       1047 |          3.77 |           -0.47 |           19.76 |
+| volume_drop  |                     3736 |       1668 |          0.66 |           -3.64 |            8.98 |
+| labor_shock  |                     3736 |       1152 |          3.24 |           -0.83 |           18.28 |
+| combined     |                     3736 |       2161 |         -0.91 |           -8.4  |            4.36 |
+| stressed     |                     3736 |       2161 |         -0.91 |           -8.4  |            4.36 |
 
 ## Which case sets stressed headroom
 
 | lowest-headroom case   |   hospitals |
 |:-----------------------|------------:|
-| combined               |        3766 |
+| combined               |        3736 |
 
 ## Affordable principal at stressed headroom
 
@@ -28,7 +28,7 @@ Rates and terms come from config.yaml. Each is labelled sourced (with its date) 
 | USDA Community Facilities loan                      | 4.75%             |             40 | rate sourced, term sourced (as of 2026-10-01)     |                                                              124.2 |
 | CDFI / New Markets Tax Credit loan                  | 5.00%             |             20 | rate placeholder, term placeholder                |                                                               87.1 |
 | HUD Section 242 insured mortgage                    | 6.20%             |             25 | rate placeholder, term sourced (as of 2025-06-26) |                                                               87.7 |
-| Bank loan                                           | 7.25%             |             10 | rate sourced, term placeholder (as of 2026-12-10) |                                                               48.6 |
+| Bank loan                                           | 7.25%             |             10 | rate sourced, term placeholder (as of 2026-12-10) |                                                               48.5 |
 | Tax-exempt municipal bonds                          | 5.44%             |             30 | rate sourced, term sourced (as of 2026-11-30)     |                                                              102.3 |
 | Sale-leaseback / REIT (rent treated as the payment) | 7.05%             |             20 | rate sourced, term sourced (as of 2026-08-26)     |                                                               73.8 |
 
@@ -45,19 +45,19 @@ Rates and terms come from config.yaml. Each is labelled sourced (with its date) 
 |:--------|------------:|----------------:|--------------------:|--------------------:|-----------------------:|
 | AK      |          21 |              12 |                   2 |                   8 |                  -5.03 |
 | AL      |          85 |              76 |                  37 |                  55 |                  -2.58 |
-| AR      |          75 |              66 |                  28 |                  54 |                  -1.91 |
+| AR      |          75 |              64 |                  26 |                  52 |                  -1.7  |
 | AZ      |          79 |              64 |                   4 |                  23 |                   1.74 |
-| CA      |         316 |             248 |                  78 |                 179 |                  -8.93 |
+| CA      |         316 |             245 |                  76 |                 176 |                  -8.15 |
 | CO      |          83 |              76 |                  20 |                  50 |                  -2.55 |
 | CT      |          27 |              18 |                   6 |                  16 |                 -16.04 |
 | DC      |           6 |               5 |                   1 |                   3 |                  -8.67 |
 | DE      |           6 |               6 |                   0 |                   3 |                   2.3  |
 | FL      |         181 |             120 |                  22 |                  48 |                   4.7  |
-| GA      |         127 |             115 |                  23 |                  54 |                   0.57 |
-| HI      |          20 |              20 |                   4 |                   8 |                   2.68 |
+| GA      |         127 |             112 |                  21 |                  52 |                   0.6  |
+| HI      |          20 |              18 |                   2 |                   6 |                   3.31 |
 | IA      |         112 |             107 |                  11 |                  45 |                   1.04 |
 | ID      |          43 |              41 |                  13 |                  31 |                  -2.05 |
-| IL      |         170 |             156 |                  48 |                  87 |                  -2.04 |
+| IL      |         170 |             150 |                  46 |                  83 |                  -1.89 |
 | IN      |         114 |             104 |                  26 |                  53 |                  -0.3  |
 | KS      |         130 |             115 |                  47 |                  95 |                  -1.3  |
 | KY      |          88 |              73 |                   6 |                  27 |                   2.47 |
@@ -69,15 +69,15 @@ Rates and terms come from config.yaml. Each is labelled sourced (with its date) 
 | MN      |         123 |             108 |                  17 |                  67 |                  -0.86 |
 | MO      |          99 |              89 |                  29 |                  59 |                  -1.95 |
 | MS      |          93 |              80 |                  24 |                  52 |                  -0.88 |
-| MT      |          61 |              56 |                  16 |                  39 |                  -0.65 |
-| NC      |         100 |              86 |                  12 |                  34 |                   4.05 |
+| MT      |          61 |              54 |                  14 |                  37 |                  -0.62 |
+| NC      |         100 |              84 |                  11 |                  32 |                   4.2  |
 | ND      |          44 |              35 |                  13 |                  29 |                  -0.94 |
 | NE      |          88 |              80 |                  10 |                  41 |                  -0.03 |
 | NH      |          26 |              23 |                   4 |                  10 |                   1.35 |
-| NJ      |          61 |              60 |                  11 |                  35 |                  -7.85 |
+| NJ      |          61 |              58 |                  10 |                  33 |                  -5.64 |
 | NM      |          40 |              30 |                   2 |                   6 |                   6.28 |
 | NV      |          35 |              24 |                   4 |                  10 |                   1.88 |
-| NY      |         153 |             142 |                  55 |                 110 |                 -15.59 |
+| NY      |         153 |             140 |                  55 |                 109 |                 -16.09 |
 | OH      |         149 |             128 |                  27 |                  70 |                  -0.77 |
 | OK      |         117 |              99 |                  34 |                  57 |                  -0.48 |
 | OR      |          57 |              38 |                  16 |                  30 |                  -6.63 |
@@ -91,6 +91,6 @@ Rates and terms come from config.yaml. Each is labelled sourced (with its date) 
 | VA      |          72 |              56 |                  13 |                  30 |                  -1.37 |
 | VT      |          14 |              14 |                   4 |                  11 |                  -4.09 |
 | WA      |          86 |              71 |                  23 |                  62 |                  -4.34 |
-| WI      |         123 |             110 |                  21 |                  47 |                   1.12 |
+| WI      |         123 |             104 |                  15 |                  41 |                   1.29 |
 | WV      |          46 |              44 |                  10 |                  33 |                  -2.11 |
 | WY      |          27 |              24 |                  11 |                  19 |                  -2.36 |

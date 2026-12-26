@@ -11,6 +11,9 @@ A hospital is a SYSTEM MEMBER when an alias names its system, or when at least
 cleaned home office name. A home office used by one hospital only (for example its own
 holding company) does not make it a member.
 
+Hospitals that file the same balance sheet are one organization, so they are members too,
+even when none of them names a home office (see add_shared_balance_sheets).
+
 Counts are meant to be taken over every in-scope hospital in the country, before any
 state filter, so a system with one hospital in the chosen states is still recognised.
 """
@@ -108,6 +111,40 @@ def assign_systems(
     out["system_member"] = groups.notna() & (aliased | shared_chain | shared_name)
     out["system_name"] = display_names(groups, names, aliased).where(out["system_member"])
     return out
+
+
+def largest_hospital_group(group: pd.DataFrame) -> str:
+    """Name for hospitals sharing a balance sheet: the system one of them already has, else the largest one's name."""
+    named = group["system_name"].dropna()
+    if len(named):
+        return str(named.mode().iloc[0])
+    largest = group.sort_values(["net_patient_revenue", "ccn"], ascending=[False, True]).iloc[0]
+    return f"{largest['hospital_name']} group"
+
+
+def add_shared_balance_sheets(df: pd.DataFrame) -> pd.DataFrame:
+    """Make hospitals that share a balance sheet members of one system, where they are not members already.
+
+    `df` has been through assign_systems and prepare.drop_shared_balance_sheet. Adds
+    `system_from_balance_sheet`: True only where this rule, not a home office, made the hospital a member.
+    """
+    out = df.copy()
+    out["system_from_balance_sheet"] = out["shared_balance_sheet"] & ~out["system_member"]
+    for _, group in df[df["shared_balance_sheet"]].groupby("total_assets"):
+        new = group.index[~group["system_member"]]
+        out.loc[new, "system_name"] = largest_hospital_group(group)
+        out.loc[new, "system_member"] = True
+    return out
+
+
+def shared_balance_sheet_table(df: pd.DataFrame) -> pd.DataFrame:
+    """One row per shared balance sheet: the system, its hospitals, and whether this rule made them members."""
+    shared = df[df["shared_balance_sheet"]].sort_values(["system_name", "total_assets", "hospital_name"])
+    label = shared["hospital_name"] + " (" + shared["state"] + ")"
+    table = shared.assign(label=label).groupby(["system_name", "total_assets"]).agg(
+        hospitals=("ccn", "size"), names=("label", "; ".join),
+        system_known_only_from_this=("system_from_balance_sheet", lambda x: "yes" if x.any() else "no"))
+    return table.reset_index().drop(columns="total_assets")
 
 
 def review_table(df: pd.DataFrame) -> pd.DataFrame:

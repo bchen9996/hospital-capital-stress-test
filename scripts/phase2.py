@@ -29,7 +29,8 @@ OUTPUT = [
     "accumulated_depreciation", "total_fixed_assets", "salaries", "medicaid_net_revenue", "total_patient_revenue",
     "net_patient_revenue", "other_income", "other_expenses", "total_expenses", "interest_source",
     *other_income.COLUMNS.values(), "uncounted_government_income",
-    "home_office_name", "home_office_chain", "system_name", "system_member",
+    "home_office_name", "home_office_chain", "system_name", "system_member", "system_from_balance_sheet",
+    "shared_balance_sheet",
     *METRICS, "debt_service_coverage", "flags",
 ]
 
@@ -62,9 +63,11 @@ def revenue_table(result: pd.DataFrame, counted: list[str]) -> pd.DataFrame:
                          for name, col in kinds.items()])
 
 
-def summary(result: pd.DataFrame, review: pd.DataFrame, interest_note: str, counted: list[str]) -> str:
+def summary(result: pd.DataFrame, review: pd.DataFrame, shared: pd.DataFrame, interest_note: str,
+            counted: list[str]) -> str:
     """Markdown summary: coverage and spread of each metric, systems, states, and flag counts.
 
+    `shared` lists the groups of hospitals that filed one balance sheet.
     `interest_note` says which rate estimated missing interest, and where it came from.
     `counted` lists the kinds of other income that count as operating revenue.
     """
@@ -96,6 +99,10 @@ def summary(result: pd.DataFrame, review: pd.DataFrame, interest_note: str, coun
         "Expected where an alias merges regional home offices (for example Mercy). Elsewhere it can mean "
         "a shared name is grouping unrelated hospitals, or a chain number was mistyped.\n\n"
         + (review.to_markdown(index=False) if len(review) else "_None._"),
+        "## Hospitals that filed the same balance sheet\n\n"
+        "Same total assets, to the dollar, so the figures cover all of them. Every non-zero balance sheet line "
+        "is treated as missing, and the hospitals count as one system.\n\n"
+        + (shared.to_markdown(index=False) if len(shared) else "_None._"),
         "## By state\n\n" + state_counts(result).to_markdown(index=False),
         "## Flags\n\n" + flag_counts.to_markdown(index=False),
     ])
@@ -103,12 +110,27 @@ def summary(result: pd.DataFrame, review: pd.DataFrame, interest_note: str, coun
 
 def clean_year(reports: pd.DataFrame, scope: dict, m: dict) -> pd.DataFrame:
     """One year's reports: one per in-scope hospital, unusable revenue dropped, blanks read as zero
-    where allowed, scaled to 12 months."""
+    where allowed, balance sheets shared by several hospitals dropped, scaled to 12 months."""
     selected = prepare.select_reports(reports, scope["facility_types"], scope["min_period_days"])
     selected = prepare.drop_unusable_revenue(selected)
     if m["blank_lines_are_zero_when_statement_filed"]:
         selected = prepare.fill_blank_lines(selected)
+    if m["shared_balance_sheet_is_missing"]:
+        selected = prepare.drop_shared_balance_sheet(selected)
+    else:
+        selected = selected.assign(shared_balance_sheet=False)
     return prepare.annualize(selected, m["days_in_year"])
+
+
+def with_systems(selected: pd.DataFrame, sys_cfg: dict) -> pd.DataFrame:
+    """Health-system membership, from home offices and then from shared balance sheets.
+
+    `selected` must be every in-scope hospital nationwide, so a state filter cannot hide a system's
+    other hospitals.
+    """
+    assigned = systems.assign_systems(selected, sys_cfg["chain_aliases"], sys_cfg["name_aliases"],
+                                      sys_cfg["ignore_names"], sys_cfg["min_hospitals"])
+    return systems.add_shared_balance_sheets(assigned)
 
 
 def interest_rate(selected: pd.DataFrame, m: dict) -> tuple[float | None, str]:
@@ -182,10 +204,8 @@ def main() -> None:
         history = con.execute("SELECT * FROM hospitals_history").df()
 
     selected = clean_year(hospitals, scope, m)
-    sys_cfg = cfg["systems"]
     # Counted nationwide first, so the state filter below cannot hide a system's other hospitals.
-    selected = systems.assign_systems(selected, sys_cfg["chain_aliases"], sys_cfg["name_aliases"],
-                                      sys_cfg["ignore_names"], sys_cfg["min_hospitals"])
+    selected = with_systems(selected, cfg["systems"])
     # Also nationwide, so a one-state run estimates interest with the same rate.
     rate, interest_note = interest_rate(selected, m)
     selected = selected[selected["state"].isin(states.resolve_states(cfg["states"]))].reset_index(drop=True)
@@ -204,7 +224,8 @@ def main() -> None:
     report_dir = ROOT / data["report_dir"]
     result.merge(hist.wide_columns(years), on="ccn", how="left").to_csv(report_dir / "phase2_metrics.csv", index=False)
     (report_dir / "phase2_summary.md").write_text(
-        summary(result, systems.review_table(result), interest_note, m["counted_other_income"]) + "\n\n"
+        summary(result, systems.review_table(result), systems.shared_balance_sheet_table(selected), interest_note,
+                m["counted_other_income"]) + "\n\n"
         + history_section(result, years, {**notes, latest_year: interest_note}, needed) + "\n\n"
         + cap_section(result, years, cap_years), encoding="utf-8")
     print(f"Estimated interest uses {interest_note}.")
