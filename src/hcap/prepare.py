@@ -28,6 +28,23 @@ def select_reports(df: pd.DataFrame, facility_types: list[str], min_period_days:
     return df[keep & (df["period_days"] >= min_period_days)].reset_index(drop=True)
 
 
+def usable_patient_revenue(revenue: pd.Series) -> pd.Series:
+    """Net patient revenue, missing where it was filed as zero or less.
+
+    A hospital with patients cannot earn nothing from them, so such a figure is a filing error.
+    Kept, a negative figure would make the stress test read lost volume as a gain.
+    """
+    return revenue.where(revenue > 0)
+
+
+def drop_unusable_revenue(df: pd.DataFrame) -> pd.DataFrame:
+    """Blank unusable net patient revenue, and record where in `patient_revenue_unusable`."""
+    out = df.copy()
+    out["net_patient_revenue"] = usable_patient_revenue(df["net_patient_revenue"])
+    out["patient_revenue_unusable"] = df["net_patient_revenue"].notna() & out["net_patient_revenue"].isna()
+    return out
+
+
 def fill_blank_lines(df: pd.DataFrame) -> pd.DataFrame:
     """Read a blank line as zero, but only where the hospital filed that statement."""
     out = df.copy()
@@ -184,6 +201,8 @@ def build_flags(df: pd.DataFrame) -> pd.Series:
         "partial year scaled to 12 months": df["annualized"],
         "values taken from newer HCRIS version": df["values_from_hcris"],
         "other income not itemised (left out of operating revenue)": other_income.itemised_difference(df).abs() > 1,
+        "net patient revenue zero or negative as filed, treated as missing (stress test cannot be run)":
+            df["patient_revenue_unusable"],
         "no balance sheet": df["total_assets"].isna(),
         "interest assumed zero (none reported, no debt on balance sheet)": df["interest_source"] == "assumed zero",
         "interest not reported": no_interest & (df["interest_source"] != "assumed zero"),
@@ -219,6 +238,7 @@ def compute_metrics(
 ) -> pd.DataFrame:
     """Add derived inputs, the Phase 2 metrics, and the flags column.
 
+    `df` has been through drop_unusable_revenue and annualize.
     `counted_other_income`: which kinds of other income join operating revenue (see other_income.py).
     `estimated_interest_rate`: None leaves missing interest blank; a rate fills it from
     long-term debt (see estimate_interest_from_debt).

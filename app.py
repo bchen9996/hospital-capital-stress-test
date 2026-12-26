@@ -151,7 +151,7 @@ def show_hospital(row: pd.Series, details: pd.DataFrame, history: pd.DataFrame, 
     with left:
         st.markdown("**Stress test**")
         if pd.isna(row["headroom_stressed"]):
-            st.write("Not available: headroom needs EBIDA and debt service, and interest expense is missing.")
+            st.write(dash.missing_inputs_note(row))
         else:
             if dash.cash_flow_note(row):
                 st.caption(dash.plain_dollars(dash.cash_flow_note(row)))

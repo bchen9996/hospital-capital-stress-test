@@ -207,6 +207,22 @@ def test_cash_flow_note_gives_both_figures_only_when_capped() -> None:
     assert dash.cash_flow_note(row) == ""
 
 
+def test_missing_stress_test_names_the_inputs_that_are_missing() -> None:
+    row = pd.Series({field: 1.0 for field in dash.STRESS_INPUTS})
+    row["net_patient_revenue"] = row["medicaid_revenue_est"] = float("nan")
+    start = "Not available: the cost report has no usable figure for"
+    assert dash.missing_inputs_note(row) == f"{start} net patient revenue."  # Medicaid is blank only because of it
+    row["net_patient_revenue"], row["salaries"] = 1.0, float("nan")
+    assert dash.missing_inputs_note(row) == f"{start} Medicaid revenue, salaries."
+
+
+@needs_db
+def test_every_hospital_without_a_stress_test_is_told_why() -> None:
+    stressed = pd.read_csv(ROOT / "reports" / "phase3_stress.csv", dtype={"ccn": str}, low_memory=False)
+    has_every_input = stressed[list(dash.STRESS_INPUTS)].notna().all(axis=1)
+    assert (has_every_input == stressed["headroom_stressed"].notna()).all()
+
+
 def test_plain_dollars_stops_amounts_being_read_as_a_formula() -> None:
     assert dash.plain_dollars("from $1.0M to $2.0M") == "from \\$1.0M to \\$2.0M"
 

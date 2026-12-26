@@ -102,8 +102,10 @@ def summary(result: pd.DataFrame, review: pd.DataFrame, interest_note: str, coun
 
 
 def clean_year(reports: pd.DataFrame, scope: dict, m: dict) -> pd.DataFrame:
-    """One year's reports: one per in-scope hospital, blanks read as zero where allowed, scaled to 12 months."""
+    """One year's reports: one per in-scope hospital, unusable revenue dropped, blanks read as zero
+    where allowed, scaled to 12 months."""
     selected = prepare.select_reports(reports, scope["facility_types"], scope["min_period_days"])
+    selected = prepare.drop_unusable_revenue(selected)
     if m["blank_lines_are_zero_when_statement_filed"]:
         selected = prepare.fill_blank_lines(selected)
     return prepare.annualize(selected, m["days_in_year"])

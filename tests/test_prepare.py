@@ -1,5 +1,8 @@
 """Tests for the data-preparation rules that feed the metric formulas."""
 
+import runpy
+from pathlib import Path
+
 import pandas as pd
 import pytest
 
@@ -66,6 +69,47 @@ def test_annualize_scales_only_partial_years() -> None:
     assert out["net_income"].tolist() == pytest.approx([100, 500])
     assert out["cash"].tolist() == [7, 7]
     assert out["annualized"].tolist() == [False, True]
+
+
+def test_patient_revenue_of_zero_or_less_becomes_missing() -> None:
+    out = prepare.drop_unusable_revenue(pd.DataFrame({"net_patient_revenue": [-5.0, 0.0, 5.0, None]}))
+    assert out["net_patient_revenue"].isna().tolist() == [True, True, False, True]
+    assert out.loc[2, "net_patient_revenue"] == 5.0
+    # a figure that was never filed is missing already, so it is not called a bad filing
+    assert out["patient_revenue_unusable"].tolist() == [True, True, False, False]
+
+
+def test_every_year_is_cleaned_of_unusable_patient_revenue() -> None:
+    # clean_year runs on the latest file and on each earlier one
+    script = Path(__file__).parents[1] / "scripts" / "phase2.py"
+    clean_year = runpy.run_path(str(script))["clean_year"]
+    reports = pd.DataFrame({
+        **{c: [100.0, 100.0] for c in prepare.FLOW_FIELDS}, "ccn": ["000001", "000002"],
+        "ccn_facility_type": ["STH", "STH"], "is_latest_for_ccn": [True, True], "period_days": [365, 365],
+        "is_full_year": [True, True]}).assign(net_patient_revenue=[-7.0, 7.0])
+    out = clean_year(reports, {"facility_types": ["STH"], "min_period_days": 180},
+                     {"blank_lines_are_zero_when_statement_filed": False, "days_in_year": 365})
+    assert out["net_patient_revenue"].isna().tolist() == [True, False]
+
+
+def _report(net_patient_revenue: float | None) -> pd.DataFrame:
+    """One complete, ordinary cost report with the given net patient revenue."""
+    return pd.DataFrame([{
+        **{c: 0.0 for c in [*prepare.BALANCE_SHEET_LINES, *prepare.INCOME_LINES]},
+        **{c: 100.0 for c in ("total_patient_revenue", "operating_expense", "net_income", "depreciation", "salaries",
+                              "medicaid_net_revenue", "interest_ws_a", "interest_a7_booked", "total_assets",
+                              "total_fund_balances", "accumulated_depreciation", "days_medicaid", "days_medicare",
+                              "days_total")},
+        "net_patient_revenue": net_patient_revenue, "annualized": False, "values_from_hcris": False,
+    }])
+
+
+@pytest.mark.parametrize("revenue, flagged", [(-5.0, True), (0.0, True), (200.0, False), (None, False)])
+def test_unusable_patient_revenue_is_flagged_and_leaves_no_margin(revenue: float | None, flagged: bool) -> None:
+    df = prepare.drop_unusable_revenue(_report(revenue).astype({"net_patient_revenue": "float64"}))
+    out = prepare.compute_metrics(df, ["operating"], 365, True).iloc[0]
+    assert ("net patient revenue zero or negative as filed" in out["flags"]) is flagged
+    assert pd.isna(out["operating_margin"]) == (revenue != 200.0)
 
 
 def test_fill_blank_lines_only_when_statement_was_filed() -> None:

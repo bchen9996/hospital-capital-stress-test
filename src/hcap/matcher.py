@@ -327,6 +327,9 @@ def rent_coverage(row: Row, rent_yield: float) -> float | None:
     """Combined-scenario EBIDA / (existing debt service + hypothetical rent).
 
     Hypothetical rent = rent_yield x net book value of fixed assets. None if no fixed assets.
+
+    EBIDA is after management fees and after any rent the hospital already pays, so the bar it is
+    compared with must be after management fees too (see config.yaml).
     """
     fixed = row["total_fixed_assets"]
     if pd.isna(fixed) or fixed <= 0:
@@ -340,7 +343,7 @@ def sale_leaseback(row: Row, cfg: dict) -> Verdict:
     if coverage is None:
         return Verdict("sale_leaseback", None, "No fixed assets are reported, so a rent figure cannot be estimated.")
     detail = (f"Under the combined stress scenario, cash flow would cover existing payments plus an estimated "
-              f"rent {coverage:.1f} times")
+              f"rent {coverage:.2f} times")
     bar = f"the {floor:.1f}x bar ({cfg['source']})"
     if coverage >= floor:
         return Verdict("sale_leaseback", True, f"{detail}, at or above {bar}.")

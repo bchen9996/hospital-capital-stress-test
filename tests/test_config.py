@@ -31,6 +31,13 @@ def test_sale_leaseback_rent_yield_matches_its_capital_type() -> None:
     assert ladder == CFG["capital_types"]["sale_leaseback"]["annual_rate"]
 
 
+def test_sale_leaseback_bar_is_converted_to_after_management_fees() -> None:
+    # MPT's 2.8x is before management fees; 2.57x / 3.09x are the 2019 medians after and before them.
+    bar = CFG["capital_ladder"]["sale_leaseback"]
+    assert bar["min_combined_rent_coverage"] == round(2.8 * 2.57 / 3.09, 1)
+    assert "after management fees" in bar["source"]
+
+
 def test_earlier_years_name_both_files_and_precede_the_latest() -> None:
     data = CFG["data"]
     assert data["earlier_years"], "HUD's three-year test needs earlier years"

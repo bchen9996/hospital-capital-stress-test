@@ -1,24 +1,24 @@
 # Phase 3 stress test summary
 
-4444 hospitals in scope; 3768 have every input needed.
+4444 hospitals in scope; 3766 have every input needed.
 
 ## Headroom (extra annual payment the hospital could carry)
 
 | measure      |   hospitals with a value |   negative |   median ($M) |   25th pct ($M) |   75th pct ($M) |
 |:-------------|-------------------------:|-----------:|--------------:|----------------:|----------------:|
 | baseline     |                     3827 |        953 |          4.75 |            0.03 |           22.72 |
-| medicaid_cut |                     3768 |       1070 |          3.7  |           -0.52 |           19.73 |
-| volume_drop  |                     3768 |       1694 |          0.62 |           -3.79 |            8.95 |
-| labor_shock  |                     3768 |       1175 |          3.2  |           -0.9  |           18.17 |
-| combined     |                     3768 |       2188 |         -0.93 |           -8.65 |            4.27 |
-| stressed     |                     3768 |       2188 |         -0.93 |           -8.65 |            4.27 |
+| medicaid_cut |                     3766 |       1069 |          3.7  |           -0.52 |           19.69 |
+| volume_drop  |                     3766 |       1693 |          0.62 |           -3.79 |            8.94 |
+| labor_shock  |                     3766 |       1174 |          3.2  |           -0.89 |           18.15 |
+| combined     |                     3766 |       2187 |         -0.93 |           -8.64 |            4.27 |
+| stressed     |                     3766 |       2187 |         -0.93 |           -8.64 |            4.27 |
 
 ## Which case sets stressed headroom
 
 | lowest-headroom case   |   hospitals |
 |:-----------------------|------------:|
 | combined               |        3759 |
-| labor_shock            |           9 |
+| labor_shock            |           7 |
 
 ## Affordable principal at stressed headroom
 
@@ -26,12 +26,12 @@ Rates and terms come from config.yaml. Each is labelled sourced (with its date) 
 
 | capital type                                        | rate incl. fees   |   term (years) | basis                                             |   median principal, hospitals with positive stressed headroom ($M) |
 |:----------------------------------------------------|:------------------|---------------:|:--------------------------------------------------|-------------------------------------------------------------------:|
-| USDA Community Facilities loan                      | 4.75%             |             40 | rate sourced, term sourced (as of 2026-10-01)     |                                                              124.4 |
-| CDFI / New Markets Tax Credit loan                  | 5.00%             |             20 | rate placeholder, term placeholder                |                                                               87.3 |
-| HUD Section 242 insured mortgage                    | 6.20%             |             25 | rate placeholder, term sourced (as of 2025-06-26) |                                                               87.8 |
+| USDA Community Facilities loan                      | 4.75%             |             40 | rate sourced, term sourced (as of 2026-10-01)     |                                                              124.2 |
+| CDFI / New Markets Tax Credit loan                  | 5.00%             |             20 | rate placeholder, term placeholder                |                                                               87.1 |
+| HUD Section 242 insured mortgage                    | 6.20%             |             25 | rate placeholder, term sourced (as of 2025-06-26) |                                                               87.7 |
 | Bank loan                                           | 7.25%             |             10 | rate sourced, term placeholder (as of 2026-12-10) |                                                               48.6 |
-| Tax-exempt municipal bonds                          | 5.44%             |             30 | rate sourced, term sourced (as of 2026-11-30)     |                                                              102.4 |
-| Sale-leaseback / REIT (rent treated as the payment) | 7.05%             |             20 | rate sourced, term sourced (as of 2026-08-26)     |                                                               73.9 |
+| Tax-exempt municipal bonds                          | 5.44%             |             30 | rate sourced, term sourced (as of 2026-11-30)     |                                                              102.3 |
+| Sale-leaseback / REIT (rent treated as the payment) | 7.05%             |             20 | rate sourced, term sourced (as of 2026-08-26)     |                                                               73.8 |
 
 - **USDA Community Facilities loan:** USDA Rural Development Community Facilities direct loan rates for Oct 1 - Dec 31, 2026: market 4.750% (intermediate 4.625%, poverty 4.500%; the market tier is used as the cautious choice). Term: up to 40 years, or less if the facility's useful life or state law is shorter.
 - **CDFI / New Markets Tax Credit loan:** No public rate or term. The CDFI Fund reports that almost all NMTC investments carry below-market rates (about 98%) and interest-only periods (about 97%); the tax credit's compliance period is 7 years. Real NMTC deals do not fit a level-payment loan.
@@ -67,7 +67,7 @@ Rates and terms come from config.yaml. Each is labelled sourced (with its date) 
 | MD      |          43 |              35 |                   3 |                  24 |                  -7.02 |
 | ME      |          33 |              30 |                   7 |                  25 |                  -4.71 |
 | MI      |         127 |             101 |                  21 |                  66 |                  -2.3  |
-| MN      |         123 |             109 |                  17 |                  68 |                  -0.96 |
+| MN      |         123 |             108 |                  17 |                  67 |                  -0.86 |
 | MO      |          99 |              89 |                  29 |                  59 |                  -1.95 |
 | MS      |          93 |              80 |                  24 |                  52 |                  -0.88 |
 | MT      |          61 |              56 |                  16 |                  39 |                  -0.65 |
@@ -92,6 +92,6 @@ Rates and terms come from config.yaml. Each is labelled sourced (with its date) 
 | VA      |          72 |              56 |                  13 |                  30 |                  -1.37 |
 | VT      |          14 |              14 |                   4 |                  11 |                  -4.09 |
 | WA      |          86 |              71 |                  23 |                  62 |                  -4.34 |
-| WI      |         123 |             111 |                  21 |                  47 |                   1.13 |
+| WI      |         123 |             110 |                  21 |                  47 |                   1.12 |
 | WV      |          46 |              44 |                  10 |                  33 |                  -2.11 |
 | WY      |          27 |              24 |                  11 |                  19 |                  -2.36 |

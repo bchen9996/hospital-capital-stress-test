@@ -143,3 +143,14 @@ def test_every_case_starts_from_recurring_ebida_not_ebida() -> None:
     assert out["headroom_baseline"] == pytest.approx(100 / 1.25 - 30)
     assert out["ebida_medicaid_cut"] == pytest.approx(80.0) and out["ebida_stressed"] == pytest.approx(80.0)
     assert out["ebida"] == 140.0  # left alone, because HUD's coverage test reads it
+
+
+def test_missing_patient_revenue_gives_no_stressed_headroom() -> None:
+    df = pd.DataFrame({
+        "recurring_ebida": [100.0], "existing_debt_service": [30.0], "net_patient_revenue": [float("nan")],
+        "medicaid_net_revenue": [200.0], "medicaid_share_days": [0.2], "salaries": [400.0],
+        "operating_expense": [960.0], "depreciation": [50.0], "interest_expense": [10.0],
+    })
+    out = stress.run(df, {"volume_drop": Scenario(volume_drop=0.10)}, 1.25, 0.40, {}).iloc[0]
+    assert out["headroom_baseline"] == pytest.approx(50.0)
+    assert pd.isna(out["headroom_stressed"]) and pd.isna(out["ebida_volume_drop"])

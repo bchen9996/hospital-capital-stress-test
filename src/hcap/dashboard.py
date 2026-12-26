@@ -123,6 +123,30 @@ def cash_flow_note(row: pd.Series) -> str:
             f"{fmt_money(row['ebida'])}.{note}")
 
 
+# Inputs the stress test cannot run without, in the order a reader would look for them.
+STRESS_INPUTS: dict[str, str] = {
+    "net_income": "net income",
+    "interest_expense": "interest expense",
+    "depreciation": "depreciation",
+    "current_portion_ltd": "short-term debt",
+    "net_patient_revenue": "net patient revenue",
+    "medicaid_revenue_est": "Medicaid revenue",
+    "salaries": "salaries",
+    "operating_expense": "operating expense",
+}
+
+
+def missing_inputs_note(row: pd.Series) -> str:
+    """Why a hospital has no stress test: the inputs with no usable figure in its cost report.
+
+    Medicaid revenue is checked against patient revenue, so it is not blamed when that is what is missing.
+    """
+    missing = [field for field in STRESS_INPUTS if pd.isna(row[field])]
+    if "net_patient_revenue" in missing and "medicaid_revenue_est" in missing:
+        missing.remove("medicaid_revenue_est")
+    return f"Not available: the cost report has no usable figure for {', '.join(STRESS_INPUTS[f] for f in missing)}."
+
+
 def principal_table(row: pd.Series, capital_types: dict[str, dict]) -> pd.DataFrame:
     """Loan size each capital type's rate (including fees) and term would support at stressed headroom,
     with where each rate and term comes from."""

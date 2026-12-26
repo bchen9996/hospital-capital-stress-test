@@ -199,6 +199,11 @@ def test_sale_leaseback_is_alternate_only_and_always_warns() -> None:
     assert slb["warning"].startswith("WARNING")
 
 
+def test_rent_coverage_just_under_the_bar_does_not_read_as_equal_to_it() -> None:
+    reason = matcher.sale_leaseback(hospital(ebida_combined=7.88e6), CFG["sale_leaseback"]).reason  # 7.88 / 4 = 1.97
+    assert "rent 1.97 times, below the 2.0x bar" in reason
+
+
 def test_sale_leaseback_below_threshold_is_not_offered() -> None:
     out = matcher.match_hospital(hospital(ebida_combined=7.9e6), CFG)  # coverage 1.98
     assert "sale_leaseback" not in out["alternates"]
@@ -227,6 +232,17 @@ def test_missing_headroom_cannot_be_assessed() -> None:
     out = matcher.match_hospital(hospital(headroom_baseline=float("nan"), flags="interest negative, unusable"), CFG)
     assert out["primary"] == matcher.CANNOT_ASSESS and out["alternates"] == []
     assert "interest negative" in out["primary_reason"]
+
+
+def test_missing_stressed_headroom_cannot_be_assessed_and_meets_no_rung() -> None:
+    # what a hospital with unusable patient revenue looks like: a baseline, but no stress result
+    missing = float("nan")
+    row = hospital(net_patient_revenue=missing, operating_margin=missing, headroom_stressed=missing,
+                   ebida_stressed=missing, ebida_combined=missing, flags="net patient revenue zero or negative")
+    matches, details = matcher.run(pd.DataFrame([{**row, "system_member": False}]), CFG)
+    assert matches.iloc[0]["standalone_match"] == matcher.CANNOT_ASSESS
+    assert "net patient revenue zero or negative" in matches.iloc[0]["standalone_reason"]
+    assert details.empty  # no rung is tested at all
 
 
 SYSTEM_CFG = {**CFG, "system_members": {"primary_is_system_level": True}}

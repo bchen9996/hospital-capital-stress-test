@@ -355,13 +355,20 @@ capital_ladder:
     # SOURCED: hypothetical rent = this yield x net book value of fixed assets. Same figure as
     # capital_types.sale_leaseback.annual_rate (Northmarq/Revista healthcare cap rate, Q2 2026).
     rent_yield_on_fixed_assets: 0.0705
-    # SOURCED: combined-scenario EBIDA / (existing debt service + hypothetical rent) must be at
-    # least this. Medical Properties Trust's general acute care hospital tenants covered their
-    # rent 2.8x (EBITDARM / rent, 12 months to Q1 2026; MPT 2Q 2026 supplemental, p. 13). That is
-    # the typical coverage of current REIT hospital tenants, not an underwriting minimum, and this
-    # tool's test is stricter (stressed cash flow, and existing debt service counts too).
-    min_combined_rent_coverage: 2.8
-    source: "rent coverage of Medical Properties Trust's general acute care hospital tenants, 12 months to Q1 2026"
+    # Combined-scenario EBIDA / (existing debt service + hypothetical rent) must be at least this.
+    # 2.8 x (2.57 / 3.09) = 2.33:
+    #   SOURCED: Medical Properties Trust's general acute care hospital tenants covered their rent
+    #     2.8x, 12 months to Q1 2026 (MPT 2Q 2026 supplemental, p. 13). That is EBITDARM / rent:
+    #     cash flow BEFORE management fees. This tool's cash flow is after them.
+    #   SOURCED: hospital landlords' median rent coverage was 2.57x after management fees and
+    #     3.09x before, March 2019 (Stifel, in The Appraisal Journal, Issue 4 2023, p. 223).
+    #   ASSUMPTION: the 2019 ratio of those two medians converts today's 2.8x.
+    # The 2.8x is the typical coverage of current tenants, not an underwriting minimum. This tool's
+    # test is stricter in two ways: stressed cash flow, and existing debt service counts too.
+    min_combined_rent_coverage: 2.3
+    source: >-
+      rent coverage of Medical Properties Trust's general acute care hospital tenants, 12 months to
+      Q1 2026, converted to after management fees
     # false: sale-leaseback is only ever listed as an alternate, never the primary match.
     can_be_primary: false
 
