@@ -51,13 +51,17 @@ def stressed_ebida(
       2. What is left of patient revenue falls by `volume_drop`.
       3. Salaries rise by `labor_increase`.
       4. Cash operating expenses (after the salary rise) fall by
-         `volume_drop` x `variable_cost_share`; the rest are treated as fixed.
+         `volume_drop` x `variable_cost_share`; the rest are treated as fixed. These savings
+         never exceed the revenue lost in step 2, so losing patients cannot raise EBIDA (without
+         this it would where costs are far above patient revenue, as at some public hospitals, or
+         at many hospitals if `variable_cost_share` is set close to 1).
     """
     medicaid_loss = medicaid_rev * scenario.medicaid_cut
     volume_loss = (net_patient_revenue - medicaid_loss) * scenario.volume_drop
     salary_rise = salaries * scenario.labor_increase
     volume_savings = (cash_operating_expenses + salary_rise) * scenario.volume_drop * variable_cost_share
-    return ebida - medicaid_loss - volume_loss - salary_rise + volume_savings
+    net_volume_loss = (volume_loss - volume_savings).clip(lower=0)
+    return ebida - medicaid_loss - salary_rise - net_volume_loss
 
 
 def annuity_factor(annual_rate: float, term_years: int) -> float:

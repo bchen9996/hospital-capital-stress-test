@@ -7,12 +7,12 @@
 | rung                                                       |   primary match |   if it stood alone (all hospitals) |   if it stood alone (system members only) |   listed as alternate |
 |:-----------------------------------------------------------|----------------:|------------------------------------:|------------------------------------------:|----------------------:|
 | System-level financing                                     |            2738 |                                   0 |                                         0 |                     0 |
-| Grants / affiliation / Rural Emergency Hospital conversion |             563 |                                1229 |                                       666 |                     0 |
-| USDA Community Facilities loan                             |             220 |                                 375 |                                       155 |                  1122 |
-| CDFI / New Markets Tax Credits                             |             378 |                                 752 |                                       374 |                   632 |
+| Grants / affiliation / Rural Emergency Hospital conversion |             562 |                                1223 |                                       661 |                     0 |
+| USDA Community Facilities loan                             |             218 |                                 373 |                                       155 |                  1124 |
+| CDFI / New Markets Tax Credits                             |             381 |                                 760 |                                       379 |                   633 |
 | HUD Section 242 / bank loan                                |             268 |                                 903 |                                       635 |                   489 |
 | Tax-exempt municipal bonds                                 |             105 |                                 507 |                                       402 |                     0 |
-| Sale-leaseback / REIT capital                              |               0 |                                   0 |                                         0 |                   784 |
+| Sale-leaseback / REIT capital                              |               0 |                                   0 |                                         0 |                   434 |
 | Cannot assess                                              |             172 |                                 678 |                                       506 |                     0 |
 
 ## HUD Section 242 / bank rung: HUD's tests
@@ -53,19 +53,19 @@ Headroom counts gifts, investments and similar income only up to the hospital's 
 
 | rung                                                       |   meet the rung, no cap |   meet the rung, with cap |   primary match, no cap |   primary match, with cap |
 |:-----------------------------------------------------------|------------------------:|--------------------------:|------------------------:|--------------------------:|
-| Grants / affiliation / Rural Emergency Hospital conversion |                     874 |                       922 |                     528 |                       563 |
-| USDA Community Facilities loan                             |                    1524 |                      1497 |                     211 |                       220 |
-| CDFI / New Markets Tax Credits                             |                    1415 |                      1384 |                     370 |                       378 |
+| Grants / affiliation / Rural Emergency Hospital conversion |                     874 |                       922 |                     527 |                       562 |
+| USDA Community Facilities loan                             |                    1524 |                      1497 |                     209 |                       218 |
+| CDFI / New Markets Tax Credits                             |                    1424 |                      1393 |                     373 |                       381 |
 | HUD Section 242 / bank loan                                |                    1464 |                      1392 |                     289 |                       268 |
 | Tax-exempt municipal bonds                                 |                     589 |                       507 |                     136 |                       105 |
-| Sale-leaseback / REIT capital                              |                     852 |                       784 |                       0 |                         0 |
+| Sale-leaseback / REIT capital                              |                     482 |                       434 |                       0 |                         0 |
 
 ## Location data coverage
 
 | fact                                                  |   hospitals |
 |:------------------------------------------------------|------------:|
 | address geocoded (coordinates and census tract known) |        4396 |
-| in an NMTC low-income tract                           |        2173 |
+| in an NMTC low-income tract                           |        2191 |
 | town population from: geocoded address                |        3835 |
 | town population from: town or township                |         203 |
 | town population from: mailing city name               |         266 |
@@ -81,7 +81,7 @@ Headroom counts gifts, investments and similar income only up to the hospital's 
 | AZ      |          79 |         75 |           35 |                 64 |                  0 |                   2 |        13 |
 | CA      |         316 |        314 |          144 |                282 |                  0 |                  15 |        19 |
 | CO      |          83 |         82 |           38 |                 73 |                  0 |                   9 |         1 |
-| CT      |          27 |         26 |            0 |                 17 |                  9 |                   1 |         0 |
+| CT      |          27 |         26 |           18 |                 17 |                  9 |                   1 |         0 |
 | DC      |           6 |          6 |            4 |                  6 |                  0 |                   0 |         0 |
 | DE      |           6 |          6 |            3 |                  5 |                  0 |                   1 |         0 |
 | FL      |         181 |        181 |           76 |                137 |                  0 |                  28 |        16 |
@@ -137,7 +137,7 @@ Headroom counts gifts, investments and similar income only up to the hospital's 
 | AZ      |                       59 |                                                            2 |                                3 |                                4 |                             7 |                            2 |               2 |
 | CA      |                      216 |                                                           43 |                                5 |                               24 |                            10 |                            6 |              12 |
 | CO      |                       47 |                                                           11 |                                8 |                               12 |                             5 |                            0 |               0 |
-| CT      |                       19 |                                                            2 |                                2 |                                0 |                             0 |                            2 |               2 |
+| CT      |                       19 |                                                            1 |                                0 |                                3 |                             0 |                            2 |               2 |
 | DC      |                        4 |                                                            1 |                                0 |                                1 |                             0 |                            0 |               0 |
 | DE      |                        3 |                                                            0 |                                1 |                                1 |                             1 |                            0 |               0 |
 | FL      |                      145 |                                                           11 |                                5 |                                9 |                             3 |                            4 |               4 |

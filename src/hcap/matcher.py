@@ -11,6 +11,7 @@ Section 242's three-year tests to the multi-year columns from history.py, or the
 year alone (a one-year stand-in) when fewer years are usable.
 """
 
+import math
 from dataclasses import dataclass
 from typing import Any, Mapping
 
@@ -70,27 +71,33 @@ def debt_service_coverage(ebida: float, debt_service: float) -> float:
     return ebida / debt_service
 
 
-def times(value: float) -> str:
-    """A coverage ratio as text: 2.4x, or 'no debt payments' when infinite."""
-    return "no debt payments" if value == float("inf") else f"{value:.2f}x"
+def ratio(value: float, bar: float) -> str:
+    """A coverage ratio to two decimals, rounded down if rounding would make a miss read as meeting `bar`."""
+    text = f"{value:.2f}"
+    return f"{math.floor(value * 100) / 100:.2f}" if value < bar <= float(text) else text
 
 
-def coverage_text(value: float, average: bool = False) -> str:
+def times(value: float, bar: float) -> str:
+    """A coverage ratio as text: 2.40x, or 'no debt payments' when infinite."""
+    return "no debt payments" if value == float("inf") else f"{ratio(value, bar)}x"
+
+
+def coverage_text(value: float, bar: float, average: bool = False) -> str:
     """A coverage ratio as a clause: 'cash flow covers debt payments 2.40x' (or 'on average')."""
     if value == float("inf"):
         return "it has no debt payments and cash flow is positive"
     if value == float("-inf"):
         return "it has no debt payments and cash flow is not positive"
-    return f"cash flow covers debt payments {value:.2f}x" + (" on average" if average else "")
+    return f"cash flow covers debt payments {ratio(value, bar)}x" + (" on average" if average else "")
 
 
-def average_coverage_text(value: float) -> str:
+def average_coverage_text(value: float, bar: float) -> str:
     """A multi-year average coverage as a clause (see history.average_coverage for the infinite cases)."""
     if value == float("inf"):
         return "it had no debt payments in any year, with positive cash flow every year"
     if value == float("-inf"):
         return "it had no debt payments in any year, and cash flow was not positive every year"
-    return coverage_text(value, average=True)
+    return coverage_text(value, bar, average=True)
 
 
 def grants_affiliation(row: Row) -> Verdict:
@@ -126,7 +133,10 @@ def cdfi_nmtc(row: Row) -> Verdict:
     if base < 0:
         return Verdict("cdfi_nmtc", False, f"Baseline headroom is negative ({money(base)} a year); it cannot carry a loan.")
     if pd.isna(eligible):
-        return Verdict("cdfi_nmtc", None, "The address could not be geocoded, so its census tract is unknown.")
+        if pd.isna(row["tract_geoid"]):
+            return Verdict("cdfi_nmtc", None, "The address could not be geocoded, so its census tract is unknown.")
+        return Verdict("cdfi_nmtc", None, f"Census tract {row['tract_geoid']} is not in the CDFI Fund's file, so "
+                                          "whether it is a low-income community is unknown.")
     tract = row["tract_geoid"]
     if eligible:
         return Verdict("cdfi_nmtc", True,
@@ -187,13 +197,14 @@ def hud_test(row: Row, cfg: dict) -> HudTest | None:
 
 def hud_figures(test: HudTest, cfg: dict) -> str:
     """The figures HUD's tests read, as a sentence (with the one-year stand-in noted first)."""
+    floor = cfg["min_debt_service_coverage"]
     if test.years_used == 1:
         have = ("Only the latest year of cost reports is usable" if test.years_available <= 1
                 else f"Only {test.years_available} usable years of cost reports")
         return (f"{have}, so HUD's {cfg['years']}-year tests are applied to the latest year alone "
-                f"(a one-year stand-in). Operating margin is {test.margin:.1%} and {coverage_text(test.coverage)}")
+                f"(a one-year stand-in). Operating margin is {test.margin:.1%} and {coverage_text(test.coverage, floor)}")
     return (f"Over {test.years_used} years the aggregate operating margin is {test.margin:.1%} and "
-            f"{average_coverage_text(test.coverage)}")
+            f"{average_coverage_text(test.coverage, floor)}")
 
 
 def hud_floors(cfg: dict) -> str:
@@ -210,7 +221,7 @@ def hud_pass(test: HudTest, cfg: dict) -> str:
                      f"the last {cfg['turnaround_positive_margin_years']} years)")
     if test.coverage_turnaround:
         latest = ("no debt payments and positive cash flow in the latest year" if test.latest_coverage == float("inf")
-                  else f"{times(test.latest_coverage)} in the latest year, at least "
+                  else f"{times(test.latest_coverage, cfg['turnaround_min_debt_service_coverage'])} in the latest year, at least "
                        f"{cfg['turnaround_min_debt_service_coverage']:.1f}x")
         parts.append(f"the coverage test only through HUD's turnaround exception ({latest})")
     if not parts:
@@ -226,10 +237,11 @@ def hud_failure(test: HudTest, cfg: dict) -> str:
             reason += (f", and it was not positive in each of the last {cfg['turnaround_positive_margin_years']} "
                        "years, so HUD's turnaround exception does not apply")
         return reason + "."
+    turnaround = cfg["turnaround_min_debt_service_coverage"]
     reason = f"Coverage is under HUD's {cfg['min_debt_service_coverage']:.2f}x floor ({cfg['source']})"
     if test.years_used > 1:
-        reason += (f", and the latest year's {times(test.latest_coverage)} is under HUD's "
-                   f"{cfg['turnaround_min_debt_service_coverage']:.1f}x turnaround exception")
+        reason += (f", and the latest year's {times(test.latest_coverage, turnaround)} is under HUD's "
+                   f"{turnaround:.1f}x turnaround exception")
     return reason + "."
 
 
@@ -297,12 +309,12 @@ def bond_coverage(row: Row, cfg: dict) -> float:
 
 def bond_coverage_text(row: Row, cfg: dict) -> str:
     """The bond coverage as a clause, saying so when it is measured against a typical debt load."""
-    coverage = bond_coverage(row, cfg)
+    coverage, floor = bond_coverage(row, cfg), cfg["min_stressed_debt_service_coverage"]
     if not uses_typical_debt(row, cfg):
-        return coverage_text(coverage)
+        return coverage_text(coverage, floor)
     own = row["existing_debt_service"]
     has = f"its own debt payments are smaller, {money(own)} a year" if own > 0 else "it has no debt payments of its own"
-    return (f"cash flow is {coverage:.2f}x a typical bond issuer's debt payments "
+    return (f"cash flow is {ratio(coverage, floor)}x a typical bond issuer's debt payments "
             f"({cfg['typical_debt_service_share_of_revenue']:.1%} of revenue, {cfg['typical_debt_source']}; here "
             f"{money(typical_bond_debt_service(row, cfg))} a year, used because {has})")
 
@@ -323,27 +335,48 @@ def bonds(row: Row, cfg: dict) -> Verdict:
                    f"patient revenue is {money(revenue)}.")
 
 
-def rent_coverage(row: Row, rent_yield: float) -> float | None:
-    """Combined-scenario EBIDA / (existing debt service + hypothetical rent).
+def typical_rent(row: Row, cfg: dict) -> float:
+    """The low end of a typical hospital rent at this hospital's size (a share of net patient revenue)."""
+    return cfg["min_rent_share_of_revenue"] * row["net_patient_revenue"]
 
-    Hypothetical rent = rent_yield x net book value of fixed assets. None if no fixed assets.
 
-    EBIDA is after management fees and after any rent the hospital already pays, so the bar it is
-    compared with must be after management fees too (see config.yaml).
+def estimated_rent(row: Row, cfg: dict) -> float | None:
+    """Hypothetical yearly rent: the larger of a yield on the net book value of fixed assets and
+    `typical_rent`, because old buildings are written down far below what a buyer would pay.
+    None if fixed assets are missing, zero or negative, since there is nothing to estimate from.
     """
     fixed = row["total_fixed_assets"]
     if pd.isna(fixed) or fixed <= 0:
         return None
-    return row["ebida_combined"] / (row["existing_debt_service"] + rent_yield * fixed)
+    return max(cfg["rent_yield_on_fixed_assets"] * fixed, typical_rent(row, cfg))
+
+
+def rent_text(row: Row, cfg: dict) -> str:
+    """The estimated rent in dollars and what set it, as a phrase."""
+    rent, share = estimated_rent(row, cfg), cfg["min_rent_share_of_revenue"]
+    if rent > typical_rent(row, cfg):
+        return f"{money(rent)} a year, {cfg['rent_yield_on_fixed_assets']:.2%} of its fixed assets' book value"
+    return f"{money(rent)} a year, {share * 100:g}% of net patient revenue, {cfg['rent_share_source']}"
+
+
+def rent_coverage(row: Row, cfg: dict) -> float | None:
+    """Combined-scenario EBIDA / (existing debt service + estimated rent). None if there is no rent estimate.
+
+    EBIDA is after management fees and after any rent the hospital already pays, so the bar it is
+    compared with must be after management fees too (see config.yaml).
+    """
+    rent = estimated_rent(row, cfg)
+    return None if rent is None else row["ebida_combined"] / (row["existing_debt_service"] + rent)
 
 
 def sale_leaseback(row: Row, cfg: dict) -> Verdict:
     """Rung 6: only if rent coverage stays above a high threshold in the combined stress scenario."""
-    coverage, floor = rent_coverage(row, cfg["rent_yield_on_fixed_assets"]), cfg["min_combined_rent_coverage"]
+    coverage, floor = rent_coverage(row, cfg), cfg["min_combined_rent_coverage"]
     if coverage is None:
-        return Verdict("sale_leaseback", None, "No fixed assets are reported, so a rent figure cannot be estimated.")
+        return Verdict("sale_leaseback", None, 
+                       "No usable fixed-asset figure is reported, so a rent figure cannot be estimated.")
     detail = (f"Under the combined stress scenario, cash flow would cover existing payments plus an estimated "
-              f"rent {coverage:.2f} times")
+              f"rent ({rent_text(row, cfg)}) {ratio(coverage, floor)} times")
     bar = f"the {floor:.1f}x bar ({cfg['source']})"
     if coverage >= floor:
         return Verdict("sale_leaseback", True, f"{detail}, at or above {bar}.")

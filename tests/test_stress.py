@@ -40,6 +40,24 @@ def test_volume_drop() -> None:
     assert _stressed(Scenario(volume_drop=0.10)) == pytest.approx(36.0)
 
 
+@pytest.mark.parametrize("scenario, expected", [
+    # revenue -10 ; savings would be 10% x 40% x 900 = 36, capped at the 10 lost -> no net effect
+    (Scenario(volume_drop=0.10), 100.0),
+    # Medicaid -2 ; volume -9.8, savings of 10% x 40% x 920 capped at 9.8 ; salaries +20 -> 78
+    (Scenario(medicaid_cut=0.10, volume_drop=0.10, labor_increase=0.05), 78.0),
+])
+def test_losing_patients_never_raises_cash_flow(scenario: Scenario, expected: float) -> None:
+    # Costs of 900 against patient revenue of 100, like a public hospital living on other income.
+    out = stress.stressed_ebida(s(100), s(100), s(20), s(400), s(900), scenario, 0.40)
+    assert out.iloc[0] == pytest.approx(expected)
+
+
+def test_volume_drop_with_a_missing_input_stays_missing() -> None:
+    drop = Scenario(volume_drop=0.10)
+    assert stress.stressed_ebida(s(100), s(None), s(20), s(400), s(900), drop, 0.40).isna().all()
+    assert stress.stressed_ebida(s(100), s(100), s(20), s(400), s(None), drop, 0.40).isna().all()
+
+
 def test_labor_shock() -> None:
     # 5% of 400 = 20 more salaries -> 80
     assert _stressed(Scenario(labor_increase=0.05)) == pytest.approx(80.0)

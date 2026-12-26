@@ -10,15 +10,14 @@
 | medicaid_cut |                     3766 |       1069 |          3.7  |           -0.52 |           19.69 |
 | volume_drop  |                     3766 |       1693 |          0.62 |           -3.79 |            8.94 |
 | labor_shock  |                     3766 |       1174 |          3.2  |           -0.89 |           18.15 |
-| combined     |                     3766 |       2187 |         -0.93 |           -8.64 |            4.27 |
-| stressed     |                     3766 |       2187 |         -0.93 |           -8.64 |            4.27 |
+| combined     |                     3766 |       2187 |         -0.93 |           -8.64 |            4.26 |
+| stressed     |                     3766 |       2187 |         -0.93 |           -8.64 |            4.26 |
 
 ## Which case sets stressed headroom
 
 | lowest-headroom case   |   hospitals |
 |:-----------------------|------------:|
-| combined               |        3759 |
-| labor_shock            |           7 |
+| combined               |        3766 |
 
 ## Affordable principal at stressed headroom
 

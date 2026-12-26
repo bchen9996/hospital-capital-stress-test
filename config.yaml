@@ -167,6 +167,9 @@ stress:
   # ASSUMPTION: share of cash operating expenses that falls in step with patient volume.
   # No public source used. (A 1999 JAMA study, Roberts et al., put hospitals' short-run
   # variable costs at about 16% of total; that would make the volume scenario much harsher.)
+  # ASSUMPTION: the savings are never more than the revenue lost, so a volume drop cannot raise
+  # cash flow. At the 0.40 share this matters only where costs are far above patient revenue (17
+  # hospitals). At much higher shares it applies to many more, and a volume drop then costs them nothing.
   variable_cost_share: 0.40
   # ASSUMPTION: headroom counts non-operating income (gifts, investments and similar; see
   # metrics.other_income_labels) only up to the hospital's own average over this many years, so one
@@ -352,9 +355,16 @@ capital_ladder:
     source: "Fitch's BBB median coverage, average of FY2021 and FY2022"
     typical_debt_source: "Fitch's BBB median, FY2021 and FY2022"
   sale_leaseback:
-    # SOURCED: hypothetical rent = this yield x net book value of fixed assets. Same figure as
+    # Estimated rent = the larger of the two figures below.
+    # SOURCED: this yield x net book value of fixed assets. Same figure as
     # capital_types.sale_leaseback.annual_rate (Northmarq/Revista healthcare cap rate, Q2 2026).
     rent_yield_on_fixed_assets: 0.0705
+    # SOURCED: "our rent typically represents approximately 5% to 7% of a hospital's net revenue"
+    # (Medical Properties Trust's CEO, Q2 2022 earnings call, August 3, 2022).
+    # ASSUMPTION: the low end of that range is used as a floor, applied to net patient revenue.
+    # Book value alone makes old, written-down buildings look almost free to rent.
+    min_rent_share_of_revenue: 0.05
+    rent_share_source: "the low end of what Medical Properties Trust says its hospital rents typically are"
     # Combined-scenario EBIDA / (existing debt service + hypothetical rent) must be at least this.
     # 2.8 x (2.57 / 3.09) = 2.33:
     #   SOURCED: Medical Properties Trust's general acute care hospital tenants covered their rent

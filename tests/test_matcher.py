@@ -13,8 +13,9 @@ CFG = {
     "bonds": {"min_stressed_debt_service_coverage": 3.0, "min_net_patient_revenue": 75_000_000,
               "typical_debt_service_share_of_revenue": 0.025, "source": "fitch-median-cite",
               "typical_debt_source": "fitch-debt-cite"},
-    "sale_leaseback": {"rent_yield_on_fixed_assets": 0.075, "min_combined_rent_coverage": 2.0, "can_be_primary": False,
-                       "source": "reit-coverage-cite"},
+    "sale_leaseback": {"rent_yield_on_fixed_assets": 0.075, "min_rent_share_of_revenue": 0.02,
+                       "min_combined_rent_coverage": 2.0, "can_be_primary": False,
+                       "source": "reit-coverage-cite", "rent_share_source": "reit-rent-cite"},
 }
 
 
@@ -26,7 +27,8 @@ def hospital(**overrides: object) -> dict:
         "net_patient_revenue": 100e6, "operating_margin": 0.05,
         "ebida": 12e6, "ebida_stressed": 10e6,  # worst scenario: 10x own debt, 4x a typical 2.5M load
         "ebida_combined": 8e6, "existing_debt_service": 1e6,
-        "total_fixed_assets": 40e6,  # rent = 7.5% x 40M = 3M ; coverage = 8 / (1 + 3) = 2.0
+        # rent = 7.5% x 40M = 3M, above the floor of 2% x 100M = 2M ; coverage = 8 / (1 + 3) = 2.0
+        "total_fixed_assets": 40e6,
         "town_population": 150_000, "town_name": "Bigtown", "town_source": "geocoded address",
         "nmtc_eligible": False, "tract_geoid": "29000000100",
     }
@@ -58,7 +60,10 @@ def test_town_over_limit_fails_usda() -> None:
 def test_low_income_tract_gets_cdfi_and_unknown_tract_is_unknown() -> None:
     assert matcher.cdfi_nmtc(hospital(nmtc_eligible=True)).qualifies is True
     assert matcher.cdfi_nmtc(hospital(nmtc_eligible=False)).qualifies is False
-    assert matcher.cdfi_nmtc(hospital(nmtc_eligible=None)).qualifies is None
+    not_listed = matcher.cdfi_nmtc(hospital(nmtc_eligible=None))
+    assert not_listed.qualifies is None and "29000000100 is not in the CDFI Fund's file" in not_listed.reason
+    not_located = matcher.cdfi_nmtc(hospital(nmtc_eligible=None, tract_geoid=None))
+    assert not_located.qualifies is None and "could not be geocoded" in not_located.reason
 
 
 def test_debt_service_coverage_handles_no_debt() -> None:
@@ -184,8 +189,25 @@ def test_bond_coverage_uses_the_larger_debt_load() -> None:
 
 def test_rent_coverage_formula() -> None:
     # 8M / (1M existing + 7.5% x 40M = 3M rent) = 2.0
-    assert matcher.rent_coverage(hospital(), 0.075) == pytest.approx(2.0)
-    assert matcher.rent_coverage(hospital(total_fixed_assets=0), 0.075) is None
+    assert matcher.rent_coverage(hospital(), CFG["sale_leaseback"]) == pytest.approx(2.0)
+
+
+def test_estimated_rent_is_the_larger_of_book_value_and_revenue_share() -> None:
+    cfg = CFG["sale_leaseback"]
+    assert matcher.estimated_rent(hospital(), cfg) == pytest.approx(3e6)  # 7.5% x 40M beats 2% x 100M
+    written_down = hospital(total_fixed_assets=4e6)  # 7.5% x 4M = 0.3M, so the floor of 2M applies
+    assert matcher.estimated_rent(written_down, cfg) == pytest.approx(2e6)
+    assert matcher.rent_coverage(written_down, cfg) == pytest.approx(8 / 3)  # 8M / (1M + 2M)
+    assert "($3.0M a year, 7.50% of its fixed assets' book value)" in matcher.sale_leaseback(hospital(), cfg).reason
+    assert "($2.0M a year, 2% of net patient revenue, reit-rent-cite)" in matcher.sale_leaseback(written_down, cfg).reason
+
+
+@pytest.mark.parametrize("fixed", [0, -5e6, None, float("nan")])
+def test_no_fixed_assets_means_no_rent_estimate(fixed: float | None) -> None:
+    row = hospital(total_fixed_assets=fixed)
+    assert matcher.estimated_rent(row, CFG["sale_leaseback"]) is None
+    assert matcher.rent_coverage(row, CFG["sale_leaseback"]) is None
+    assert matcher.sale_leaseback(row, CFG["sale_leaseback"]).qualifies is None
 
 
 def test_sale_leaseback_is_alternate_only_and_always_warns() -> None:
@@ -201,7 +223,22 @@ def test_sale_leaseback_is_alternate_only_and_always_warns() -> None:
 
 def test_rent_coverage_just_under_the_bar_does_not_read_as_equal_to_it() -> None:
     reason = matcher.sale_leaseback(hospital(ebida_combined=7.88e6), CFG["sale_leaseback"]).reason  # 7.88 / 4 = 1.97
-    assert "rent 1.97 times, below the 2.0x bar" in reason
+    assert ") 1.97 times, below the 2.0x bar" in reason
+    reason = matcher.sale_leaseback(hospital(ebida_combined=7.99e6), CFG["sale_leaseback"]).reason  # 1.9975
+    assert ") 1.99 times, below the 2.0x bar" in reason
+
+
+def test_ratio_rounds_down_only_when_rounding_would_reach_the_bar() -> None:
+    assert matcher.ratio(2.2951, 2.3) == "2.29"
+    assert matcher.ratio(2.3, 2.3) == "2.30"
+    assert matcher.ratio(1.186, 2.3) == "1.19"
+    assert matcher.ratio(2.396, 2.3) == "2.40"
+    assert matcher.times(1.3999, 1.4) == "1.39x"
+
+
+def test_rent_share_with_half_a_percent_is_not_rounded_in_the_reason() -> None:
+    cfg = {**CFG["sale_leaseback"], "min_rent_share_of_revenue": 0.055}
+    assert "5.5% of net patient revenue" in matcher.rent_text(hospital(total_fixed_assets=1.0), cfg)
 
 
 def test_sale_leaseback_below_threshold_is_not_offered() -> None:

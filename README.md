@@ -298,7 +298,7 @@ every scenario, the bond rung and the sale-leaseback rung all start from it.
   report puts dividends and paper gains on one line, so they cannot be told apart. The average is this
   tool's stand-in, not a published rule.
 - **Effect:** 1,830 hospitals are capped, and $15.1B is left out. 96 primary matches changed, all to a lower
-  rung. Bonds went from 136 to 105, HUD/bank from 289 to 268, and grants/affiliation from 528 to 563.
+  rung. Bonds went from 136 to 105, HUD/bank from 289 to 268, and grants/affiliation from 527 to 562.
 - **Switch:** `stress.non_operating_income_average_years`. 0 turns the cap off.
 
 What it gets wrong:
@@ -331,6 +331,11 @@ shock is sized to a real recent episode, so the combined scenario is all three i
 - The 40% variable cost share is still an **assumption** with no public source behind it. One
   academic estimate (Roberts et al., JAMA 1999) put hospitals' short-run variable costs at about
   16% of the total; using that would make the volume scenario much harsher.
+- **Losing patients never raises cash flow.** The costs saved are capped at the revenue lost. Without the
+  cap, 13 hospitals gained cash in the volume scenario, and for 17 the volume drop added cash within the combined
+  one, because their costs are far above their patient revenue (Alameda Health System's total operating expenses are
+  4.6 times it). Those 17 now have lower stressed headroom, and no match changed. The cap is this tool's assumption.
+  In the combined scenario the volume drop now has no net effect on these 17, which may still be too kind.
 
 - Medicaid revenue is the figure reported on Worksheet S-10 where it is positive and no larger
   than net patient revenue; otherwise Medicaid's share of inpatient days times net patient revenue.
@@ -363,7 +368,7 @@ gives quotes the source of the threshold it used.
 | 3. CDFI / New Markets Tax Credits | Baseline headroom is not negative, and the census tract is on the CDFI Fund's NMTC low-income list |
 | 4. HUD Section 242 / bank loan | Over the three most recent years, an aggregate operating margin of at least 0% and average debt service coverage of at least 1.25x, or HUD's turnaround exceptions (HUD's tests); and stressed headroom stays above zero. With fewer than three usable years, both floors are applied to the latest year. |
 | 5. Tax-exempt municipal bonds | Even in the worst stress scenario, EBIDA covers debt payments at least 3.0 times (Fitch's BBB median), and net patient revenue is at least $75M (placeholder). "Debt payments" is the larger of the hospital's own and a typical bond issuer's, 2.5% of net patient revenue (also Fitch's BBB median). |
-| 6. Sale-leaseback / REIT capital | Combined-scenario EBIDA covers existing debt service plus an estimated rent at least 2.3 times (the coverage of a hospital REIT's current tenants, converted to after management fees). Always shown with a warning; never the primary match. |
+| 6. Sale-leaseback / REIT capital | Combined-scenario EBIDA covers existing debt service plus an estimated rent (at least 5% of net patient revenue) at least 2.3 times (the coverage of a hospital REIT's current tenants, converted to after management fees). Always shown with a warning; never the primary match. |
 
 - **HUD Section 242** ([24 CFR 242.16(a)(2)](https://www.law.cornell.edu/cfr/text/24/242.16))
   looks at the three most recent years:
@@ -423,7 +428,7 @@ gives quotes the source of the threshold it used.
   - It is strict in one way: Fitch's medians describe an ordinary year, and here they are applied to the
     worst stress scenario. It is lenient in another: Fitch divides by total revenue, which is a little
     larger than net patient revenue.
-- **Positive headroom but no debt rung.** 78 independent hospitals are matched to grants/affiliation
+- **Positive headroom but no debt rung.** 77 independent hospitals are matched to grants/affiliation
   even though their baseline headroom is positive. For 8 of them headroom also survives the stress
   test; what they fail is HUD's margin floor. City of Hope is one: nearly half of its 2024 other income is of kinds
   that do not count. Read those matches with care. (Before operating other income counted there were
@@ -437,17 +442,28 @@ gives quotes the source of the threshold it used.
 - **Cannot assess:** hospitals with no baseline or no stressed headroom figure get no
   standalone match: 678 of 4,444 hospitals. 506 of them are system members, whose primary
   match is still system-level, which leaves 172 independent hospitals with no match at all.
-- **Estimated rent** for rung 6 = 7.05% (an average healthcare property yield) × the net book
-  value of fixed assets. Book value is a stand-in for what a buyer would pay; a real lease would
-  be priced on an appraisal. Old buildings are written down on the books, so their estimated rent can be
-  far too low: about 140 of the 784 hospitals that meet this rung have an estimated rent under 1% of
-  net patient revenue, against a median of 2.5% for all hospitals.
+- **Estimated rent** for rung 6 is the larger of two figures:
+  1. 7.05% (an average healthcare property yield) × the net book value of fixed assets;
+  2. 5% of net patient revenue. Medical Properties Trust, a hospital landlord, says its rent
+     is typically "approximately 5% to 7% of a hospital's net revenue". This is the low end.
+
+  Book value alone made old buildings look too cheap to rent, because they are written down on the books. Across
+  hospitals with fixed assets, the median rent came to 2.6% of patient revenue, and 140 of the 784 hospitals that
+  passed had rent below 1%. (The same 7.05% on original cost, before depreciation, would give a median of 6.4%.)
+  - The 5% sets the rent for 3,218 of the 3,733 hospitals tested on this rung.
+  - 434 hospitals meet the rung, against 784 on book value alone: 350 lost it and none gained it. No primary match
+    changed, because this rung is never the primary match.
+  - Using the 5% as a floor is this tool's assumption. The range is one landlord's description of its own leases in
+    2022, and it does not separate general hospitals from other types. It says "net revenue"; this tool applies it to
+    net patient revenue.
+  - A real lease would be priced on an appraisal. Where a hospital reports no usable fixed-asset figure (33 of those
+    with headroom figures), there is nothing to estimate from, so this rung reads as unknown.
 - **The sale-leaseback bar is converted to match this tool's cash flow.** Medical Properties Trust's
   hospital tenants cover their rent 2.8 times, but that counts cash flow *before* management fees. EBIDA
   is after them, and the cost report has no clean figure to add back. So the bar is converted instead:
   2.8 × (2.57 ÷ 3.09) = 2.3, using hospital landlords' median coverage after and before those fees.
-  - 784 hospitals meet the rung, against 683 at 2.8x: 102 gained it, and Mercy Health System lost it
-    because its patient revenue is unusable. No primary match changed.
+  - Before the rent floor above, this took the rung from 683 hospitals to 784: 102 gained it, and Mercy Health System
+    lost it because its patient revenue is unusable. No primary match changed.
   - The conversion is this tool's assumption. The medians are from 2019 and cover several landlords, whose
     own ratios ran from about 0.75 to 0.91.
   - 2.8x is what current tenants achieve, not a minimum. The only hospital minimum found is one lease:
@@ -486,9 +502,13 @@ gives quotes the source of the threshold it used.
   primary match: Inspira Mullica Hill NJ, Westlake TX, Bethesda OH, and Mountainview MT (a spelling
   difference). Check the town on the first three.
 - **NMTC low-income tracts:** the CDFI Fund's eligibility dataset (2016-2020 ACS, 2020 tracts).
-- **Known problem, Connecticut:** the Census geocoder returns the state's newer planning-region tract codes, and
-  the CDFI Fund's file uses the old county codes. So the NMTC status of 26 of its 27 hospitals reads as unknown, and
-  they cannot meet the CDFI rung. Their reason wrongly says the address could not be geocoded.
+- **Connecticut tracts:** in 2022 the Census Bureau replaced the state's counties with planning regions. The geocoder
+  returns the new codes and the CDFI Fund's file uses the old ones, so Connecticut tracts are matched on their last six
+  digits. Those did not change: they agree for all 879 tracts in
+  [CTData's crosswalk](https://github.com/CT-Data-Collaborative/2022-tract-crosswalk). Before this fix, all 27
+  hospitals read as unknown. Now only Stamford Hospital does, because its address could not be located. 18 are in
+  low-income tracts, and 9 of those meet the CDFI rung (none did before). It is now the primary match for Griffin,
+  Day Kimball and Bristol.
 - A town of 20,000 or fewer is not the same as USDA-eligible: small suburbs of large metro
   areas pass this screen. USDA's own eligibility map is the real test.
 - The CMS rural/urban flag in the cost report is not used. It marks Barnes-Jewish Hospital in
@@ -527,6 +547,7 @@ relying on them.
 | Bond scale floor | $75M net patient revenue | none: no public minimum size exists. Fitch's BBB median revenue ($791M) is a midpoint of rated systems, not a floor. | | placeholder |
 | NMTC rate, term | 5.0%, 20 years | none. The [CDFI Fund](https://www.cdfifund.gov/documents/data-releases) reports almost all NMTC investments carry below-market rates and interest-only periods; the credit's compliance period is 7 years. | | placeholder |
 | Sale-leaseback rent yield | 7.05% | Average healthcare cap rate, Q2 2026 ([Northmarq](https://www.northmarq.com/insights/research/healthcare-vital-signs-investors-buying-income), Revista data; mostly medical office). No hospital figure is published, so hospital rents are likely higher. | Aug 2026 | sourced |
+| Sale-leaseback rent floor | 5% of net patient revenue | "our rent typically represents approximately 5% to 7% of a hospital's net revenue": Medical Properties Trust's CEO, [Q2 2022 earnings call transcript](https://allmind.ai/earnings/event/bt_MPW_2022_Q2) | Aug 3, 2022 | sourced figure, use as a floor is an assumption |
 | Sale-leaseback lease term | 20 years | Medical Properties Trust's recent hospital leases (15 and 20 years) | 2026 | sourced |
 | Sale-leaseback coverage bar | 2.3x = 2.8 × (2.57 ÷ 3.09) | 2.8x: general acute care tenants' rent coverage before management fees (EBITDARM ÷ rent, 12 months to Q1 2026), [Medical Properties Trust 2Q 2026 supplemental](https://s206.q4cdn.com/146646187/files/doc_financials/2026/q2/2Q-2026-Supplemental-FINAL.pdf), p. 13. 2.57x and 3.09x: hospital landlords' median coverage after and before management fees, Stifel data in [The Appraisal Journal](https://appraisalinstitute.org/getmedia/b18daf18-9821-4783-9e7f-c072f75e4fff/taj_issue_4-23_feat1_leased_fee_ch_18.pdf), Issue 4 2023, p. 223. Typical coverage of current tenants, not an underwriting minimum. | Q1 2026; Mar 2019 | sourced figures, conversion is an assumption |
 | Estimated interest rate | 4.29% (2023 file: 4.24%; 2022 file: 4.00%) | Median of booked interest ÷ long-term debt in the cost reports themselves (1,495 hospitals in 2024; 1,556 and 1,584 in the earlier files), each year from its own file | each file | sourced (data) |

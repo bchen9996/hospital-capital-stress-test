@@ -38,6 +38,13 @@ def test_sale_leaseback_bar_is_converted_to_after_management_fees() -> None:
     assert "after management fees" in bar["source"]
 
 
+def test_sale_leaseback_rent_floor_is_inside_the_sourced_range() -> None:
+    # MPT: "approximately 5% to 7% of a hospital's net revenue".
+    rent = CFG["capital_ladder"]["sale_leaseback"]
+    assert 0.05 <= rent["min_rent_share_of_revenue"] <= 0.07
+    assert "Medical Properties Trust" in rent["rent_share_source"]
+
+
 def test_earlier_years_name_both_files_and_precede_the_latest() -> None:
     data = CFG["data"]
     assert data["earlier_years"], "HUD's three-year test needs earlier years"

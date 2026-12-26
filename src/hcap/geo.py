@@ -238,6 +238,26 @@ def load_nmtc_tracts(path: Path) -> pd.DataFrame:
     })
 
 
+def tract_key(geoid: pd.Series) -> pd.Series:
+    """Tract codes in a form both sources share, for joining the CDFI Fund's list to the geocoder.
+
+    In 2022 the Census Bureau replaced Connecticut's counties with planning regions, so the geocoder
+    returns new county digits and the CDFI Fund's list has the old ones. The tracts and their last six
+    digits did not change, so Connecticut is keyed on state + those six. Other states keep all 11.
+    """
+    connecticut = geoid.str.startswith(states.fips("CT"), na=False)
+    return geoid.where(~connecticut, states.fips("CT") + geoid.str[-6:])
+
+
+def nmtc_by_key(nmtc: pd.DataFrame) -> pd.Series:
+    """NMTC eligibility indexed by `tract_key`. Raises if tracts sharing a key disagree."""
+    keyed = nmtc.assign(key=tract_key(nmtc["tract_geoid"])).drop_duplicates(["key", "nmtc_eligible"])
+    conflicts = keyed.loc[keyed["key"].duplicated(), "key"].tolist()
+    if conflicts:
+        raise ValueError(f"NMTC file: tracts sharing a code disagree on eligibility: {conflicts}")
+    return keyed.set_index("key")["nmtc_eligible"]
+
+
 def towns_by_name(towns: pd.DataFrame, township_states: list[str]) -> pd.DataFrame:
     """Town lookup by (state FIPS, comparable name), for matching a mailing city.
 
@@ -271,7 +291,8 @@ def attach_location(
          `township_states` (where those are general-purpose local governments);
       3. "mailing city name": the mailing city matched by name within the same state;
       4. "unknown".
-    `nmtc_eligible` stays missing when the address could not be geocoded (tract unknown).
+    `nmtc_eligible` stays missing when the address could not be geocoded (tract unknown) or
+    the tract is not in the CDFI Fund's file.
     """
     out = df.merge(geo, on="ccn", how="left")
     places = towns[towns["geo_type"] == "place"].set_index("geoid")
@@ -291,6 +312,6 @@ def attach_location(
         out.loc[use, ["town_population", "town_name", "town_source"]] = pd.DataFrame(
             {"town_population": population, "town_name": name, "town_source": source})[use]
     out["town_name"] = out["town_name"].fillna(out["place_name"]).fillna(mailing.str.title())
-    out = out.merge(nmtc, on="tract_geoid", how="left")
+    out["nmtc_eligible"] = tract_key(out["tract_geoid"]).map(nmtc_by_key(nmtc))
     out["geocoded"] = out["latitude"].notna()
     return out

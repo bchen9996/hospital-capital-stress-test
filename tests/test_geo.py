@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 from hcap import geo
 
@@ -112,3 +113,31 @@ def test_town_population_order_place_then_township_then_mailing_name() -> None:
     assert out.loc["F", "town_population"] == 7_000
     assert out.loc["A", "nmtc_eligible"] == True and pd.isna(out.loc["D", "nmtc_eligible"])  # noqa: E712
     assert out["geocoded"].tolist() == [True, True, True, False, True, True]
+
+
+def test_connecticut_tracts_match_on_their_last_six_digits() -> None:
+    # 09140 is a planning region (geocoder) and 09009 the old county (CDFI Fund file): the same tract.
+    nmtc = pd.DataFrame({
+        "tract_geoid": ["09009120200", "09001990000", "09009990000", "29019001100"],
+        "nmtc_eligible": [True, False, False, True],
+    })
+    tracts = pd.Series(["09140120200", "09190990000", "29019001100", "29510001100", None])
+    out = geo.tract_key(tracts).map(geo.nmtc_by_key(nmtc))
+    # Missouri needs all 11 digits, so the same last six in another county is not a match.
+    assert out.iloc[:3].tolist() == [True, False, True]
+    assert out.iloc[3:].isna().all()
+
+
+def test_attach_location_reads_connecticut_eligibility_and_keeps_the_geocoded_tract() -> None:
+    hospitals = pd.DataFrame({"ccn": ["A"], "state": ["CT"], "hgi_city": ["DERBY"], "city": ["DERBY"]})
+    located = pd.DataFrame({"ccn": ["A"], "latitude": [41.3], "longitude": [-73.1], "tract_geoid": ["09140120200"],
+                            "place_geoid": [None], "place_name": [None], "cousub_geoid": [None]})
+    nmtc = pd.DataFrame({"tract_geoid": ["09009120200"], "nmtc_eligible": [True]})
+    out = geo.attach_location(hospitals, located, towns(), nmtc, TOWNSHIP_STATES).iloc[0]
+    assert out["nmtc_eligible"] == True and out["tract_geoid"] == "09140120200"  # noqa: E712
+
+
+def test_tracts_sharing_a_code_must_agree_on_eligibility() -> None:
+    nmtc = pd.DataFrame({"tract_geoid": ["09001990000", "09009990000"], "nmtc_eligible": [True, False]})
+    with pytest.raises(ValueError, match="09990000"):
+        geo.nmtc_by_key(nmtc)
