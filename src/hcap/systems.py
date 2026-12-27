@@ -127,22 +127,29 @@ def add_shared_balance_sheets(df: pd.DataFrame) -> pd.DataFrame:
 
     `df` has been through assign_systems and prepare.drop_shared_balance_sheet. Adds
     `system_from_balance_sheet`: True only where this rule, not a home office, made the hospital a member.
+    A hospital that shares only with excluded facility types is not made a member: that is not a second hospital
+    of the kind this tool covers.
     """
     out = df.copy()
-    out["system_from_balance_sheet"] = out["shared_balance_sheet"] & ~out["system_member"]
+    out["system_from_balance_sheet"] = False
     for _, group in df[df["shared_balance_sheet"]].groupby("balance_sheet_group"):
         new = group.index[~group["system_member"]]
+        if len(group) < 2 or new.empty:
+            continue
         out.loc[new, "system_name"] = largest_hospital_group(group)
-        out.loc[new, "system_member"] = True
+        out.loc[new, ["system_member", "system_from_balance_sheet"]] = True
     return out
 
 
 def shared_balance_sheet_table(df: pd.DataFrame) -> pd.DataFrame:
-    """One row per shared balance sheet: the system, its hospitals, and whether this rule made them members."""
+    """One row per shared balance sheet: the system, its hospitals, any excluded hospital that filed the same
+    one, and whether this rule made them members."""
     shared = df[df["shared_balance_sheet"]].sort_values(["system_name", "balance_sheet_group", "hospital_name"])
     label = shared["hospital_name"] + " (" + shared["state"] + ")"
-    table = shared.assign(label=label).groupby(["system_name", "balance_sheet_group"]).agg(
-        hospitals=("ccn", "size"), names=("label", "; ".join),
+    shared = shared.assign(label=label, system_name=shared["system_name"].fillna("(independent)"),
+                           excluded=shared["excluded_sharers"].fillna(""))
+    table = shared.groupby(["system_name", "balance_sheet_group"]).agg(
+        hospitals=("ccn", "size"), names=("label", "; ".join), also_filed_by_excluded_hospital=("excluded", "first"),
         system_known_only_from_this=("system_from_balance_sheet", lambda x: "yes" if x.any() else "no"))
     return table.reset_index().drop(columns="balance_sheet_group")
 

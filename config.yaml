@@ -83,6 +83,7 @@ metrics:
   # A blank line is read as zero when the hospital filed that statement
   # (balance sheet lines need total assets; income lines need net income).
   blank_lines_are_zero_when_statement_filed: true
+  # Every facility type is compared, including those left out of scope (a psychiatric or children's hospital).
   # ASSUMPTION: hospitals whose balance sheets agree on the figures below each filed one
   # balance sheet for all of them (SGMC Berrien, with $10M of patient revenue, reports its group's $285M of
   # debt). true: every balance sheet line where any of them reports an amount is treated as missing for all
@@ -107,7 +108,7 @@ metrics:
   estimate_missing_interest_from_debt: true
   # SOURCED (from the data): "median_reported" = the median of booked interest / long-term
   # debt across every in-scope hospital in the file (territories included) that reports both
-  # above zero: 4.29% over 1,485 hospitals in the FY2024 file. Computed before the state filter,
+  # above zero: 4.29% over 1,484 hospitals in the FY2024 file. Computed before the state filter,
   # so a one-state run uses the same rate. A number here (e.g. 0.05) overrides it.
   estimated_interest_rate: median_reported
   # ASSUMPTION: the cost report has no loan-principal line, so short-term notes and loans stand in

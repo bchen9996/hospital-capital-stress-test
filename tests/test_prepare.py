@@ -13,16 +13,24 @@ def s(*values: float | None) -> pd.Series:
     return pd.Series(values, dtype="float64")
 
 
-def test_select_reports_scope_latest_and_minimum_length() -> None:
+def test_select_reports_latest_and_minimum_length() -> None:
     df = pd.DataFrame({
         "ccn": ["1", "2", "3", "3", "4"],
-        "ccn_facility_type": ["STH", "PH", "CAH", "CAH", "STH"],
         "is_latest_for_ccn": [True, True, False, True, True],
         "period_days": [365, 365, 274, 365, 43],
     })
-    out = prepare.select_reports(df, ["STH", "CAH"], 180)
-    # 2 is psychiatric, first row of 3 is superseded, 4 is only 43 days
-    assert out[["ccn", "period_days"]].values.tolist() == [["1", 365], ["3", 365]]
+    out = prepare.select_reports(df, 180)
+    # the first row of 3 is superseded, and 4 is only 43 days
+    assert out[["ccn", "period_days"]].values.tolist() == [["1", 365], ["2", 365], ["3", 365]]
+
+
+def test_keep_facility_types_drops_excluded_hospitals_but_names_those_that_shared() -> None:
+    df = pd.DataFrame({
+        "ccn": ["1", "2", "3", "4"], "hospital_name": ["MAIN", "MIND", "OTHER MIND", "RURAL"],
+        "ccn_facility_type": ["STH", "PH", "PH", "CAH"], "balance_sheet_group": pd.array([0, 0, pd.NA, pd.NA], "Int64")})
+    out = prepare.keep_facility_types(df, ["STH", "CAH"])
+    assert out["ccn"].tolist() == ["1", "4"] and out.index.tolist() == [0, 1]
+    assert out["excluded_sharers"].iloc[0] == "MIND (PH)" and pd.isna(out["excluded_sharers"].iloc[1])
 
 
 def test_interest_adds_the_two_booked_sources() -> None:
@@ -84,7 +92,7 @@ def test_every_year_is_cleaned_of_unusable_patient_revenue() -> None:
     script = Path(__file__).parents[1] / "scripts" / "phase2.py"
     clean_year = runpy.run_path(str(script))["clean_year"]
     reports = pd.DataFrame({
-        **{c: [100.0, 100.0] for c in prepare.FLOW_FIELDS}, "ccn": ["000001", "000002"],
+        **{c: [100.0, 100.0] for c in prepare.FLOW_FIELDS}, "ccn": ["000001", "000002"], "hospital_name": ["A", "B"],
         "ccn_facility_type": ["STH", "STH"], "is_latest_for_ccn": [True, True], "period_days": [365, 365],
         "is_full_year": [True, True]}).assign(net_patient_revenue=[-7.0, 7.0])
     out = clean_year(reports, {"facility_types": ["STH"], "min_period_days": 180},
@@ -321,8 +329,8 @@ def test_shared_balance_sheet_has_one_flag_of_its_own() -> None:
 def test_every_year_drops_shared_balance_sheets_only_when_told_to() -> None:
     script = Path(__file__).parents[1] / "scripts" / "phase2.py"
     clean_year = runpy.run_path(str(script))["clean_year"]
-    reports = _campuses().assign(ccn=["1", "2", "3"], ccn_facility_type="STH", is_latest_for_ccn=True,
-                                 period_days=365, is_full_year=True)
+    reports = _campuses().assign(ccn=["1", "2", "3"], hospital_name=["A", "B", "C"], ccn_facility_type="STH",
+                                 is_latest_for_ccn=True, period_days=365, is_full_year=True)
     for column in prepare.FLOW_FIELDS:
         reports[column] = reports.get(column, 0.0)
     for on, expected in ((True, [True, True, False]), (False, [False] * 3)):
@@ -331,6 +339,27 @@ def test_every_year_drops_shared_balance_sheets_only_when_told_to() -> None:
                           "shared_balance_sheet_is_missing": on, "shared_balance_sheet_min_figures": 2,
                           "shared_balance_sheet_smallest_figure": 1000, "shared_balance_sheet_rounding": 2})
         assert out["notes_payable"].isna().tolist() == expected == out["shared_balance_sheet"].tolist()
+
+
+def test_balance_sheet_shared_with_an_excluded_hospital_is_caught_without_making_a_system() -> None:
+    phase2 = runpy.run_path(str(Path(__file__).parents[1] / "scripts" / "phase2.py"))
+    reports = _campuses().assign(
+        ccn=["1", "2", "3"], hospital_name=["MAIN", "MIND", "C"], state="GA", home_office_name=None,
+        home_office_chain=None, ccn_facility_type=["STH", "PH", "STH"], is_latest_for_ccn=True, period_days=365,
+        is_full_year=True)
+    for column in prepare.FLOW_FIELDS:
+        reports[column] = reports.get(column, 0.0)
+    cleaned = phase2["clean_year"](
+        reports, {"facility_types": ["STH"], "min_period_days": 180},
+        {"blank_lines_are_zero_when_statement_filed": True, "days_in_year": 365,
+         "shared_balance_sheet_is_missing": True, "shared_balance_sheet_min_figures": 2,
+         "shared_balance_sheet_smallest_figure": 1000, "shared_balance_sheet_rounding": 2})
+    assert cleaned["ccn"].tolist() == ["1", "3"] and cleaned["notes_payable"].isna().tolist() == [True, False]
+    out = phase2["with_systems"](cleaned, {"chain_aliases": {}, "name_aliases": {}, "ignore_names": [],
+                                           "min_hospitals": 2})
+    assert not out["system_member"].any()
+    table = systems.shared_balance_sheet_table(out)
+    assert table[["system_name", "also_filed_by_excluded_hospital"]].values.tolist() == [["(independent)", "MIND (PH)"]]
 
 
 def test_phase2_joins_shared_balance_sheets_into_systems_and_reports_it() -> None:

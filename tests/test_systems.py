@@ -99,7 +99,7 @@ def shared(names: list[str | None], shared_flags: list[bool], groups: list[int |
     df = pd.DataFrame({
         "ccn": [str(i) for i in range(len(names))], "hospital_name": [f"HOSPITAL {i}" for i in range(len(names))],
         "state": "GA", "system_name": pd.Series(names, dtype=object), "balance_sheet_group": groups,
-        "shared_balance_sheet": shared_flags, "net_patient_revenue": [None, 90.0, 20.0, 500.0][:len(names)]})
+        "shared_balance_sheet": shared_flags, "excluded_sharers": None, "net_patient_revenue": [None, 90.0, 20.0, 500.0][:len(names)]})
     return systems.add_shared_balance_sheets(df.assign(system_member=df["system_name"].notna()))
 
 

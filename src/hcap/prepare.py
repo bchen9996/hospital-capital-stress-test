@@ -30,10 +30,24 @@ FLOW_FIELDS = [
 ]
 
 
-def select_reports(df: pd.DataFrame, facility_types: list[str], min_period_days: int) -> pd.DataFrame:
-    """One report per hospital: in-scope types, latest period, long enough to annualize."""
-    keep = df["ccn_facility_type"].isin(facility_types) & df["is_latest_for_ccn"]
-    return df[keep & (df["period_days"] >= min_period_days)].reset_index(drop=True)
+def select_reports(df: pd.DataFrame, min_period_days: int) -> pd.DataFrame:
+    """One report per hospital of any facility type: latest period, long enough to annualize."""
+    return df[df["is_latest_for_ccn"] & (df["period_days"] >= min_period_days)].reset_index(drop=True)
+
+
+def keep_facility_types(df: pd.DataFrame, facility_types: list[str]) -> pd.DataFrame:
+    """Only the in-scope facility types.
+
+    Runs after drop_shared_balance_sheet, so that a balance sheet shared with an excluded hospital (say a
+    psychiatric one) is still caught. Adds `excluded_sharers`: the names and facility types of those hospitals.
+    """
+    keep = df["ccn_facility_type"].isin(facility_types)
+    excluded = df[~keep & df["balance_sheet_group"].notna()]
+    labels = excluded["hospital_name"] + " (" + excluded["ccn_facility_type"] + ")"
+    names = labels.groupby(excluded["balance_sheet_group"]).agg("; ".join).to_dict()
+    out = df[keep].reset_index(drop=True)
+    out["excluded_sharers"] = pd.Series([names.get(g) for g in out["balance_sheet_group"]], index=out.index, dtype=object)
+    return out
 
 
 def usable_patient_revenue(revenue: pd.Series) -> pd.Series:
@@ -89,7 +103,7 @@ def balance_sheet_groups(df: pd.DataFrame, min_figures: int, smallest: float, ro
 def drop_shared_balance_sheet(df: pd.DataFrame, min_figures: int, smallest: float, rounding: float) -> pd.DataFrame:
     """Blank balance sheet lines that belong to a whole group, and record where.
 
-    `df` has one row per hospital, for one file year. Adds `balance_sheet_group` (see
+    `df` has one row per hospital of every facility type, for one file year. Adds `balance_sheet_group` (see
     balance_sheet_groups, which explains the settings) and `shared_balance_sheet` (true or false).
     A line stays zero only where no hospital in the group reports an amount on it: one copy showing
     zero debt proves nothing when another copy shows some. Total assets are kept as filed. The income

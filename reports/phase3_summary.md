@@ -1,23 +1,23 @@
 # Phase 3 stress test summary
 
-4444 hospitals in scope; 3731 have every input needed.
+4444 hospitals in scope; 3729 have every input needed.
 
 ## Headroom (extra annual payment the hospital could carry)
 
 | measure      |   hospitals with a value |   negative |   median ($M) |   25th pct ($M) |   75th pct ($M) |
 |:-------------|-------------------------:|-----------:|--------------:|----------------:|----------------:|
-| baseline     |                     3792 |        965 |          4.66 |           -0.06 |           22.21 |
-| medicaid_cut |                     3731 |       1082 |          3.55 |           -0.6  |           19.3  |
-| volume_drop  |                     3731 |       1709 |          0.5  |           -3.98 |            8.24 |
-| labor_shock  |                     3731 |       1191 |          3    |           -0.96 |           17.73 |
-| combined     |                     3731 |       2198 |         -1.04 |           -9.02 |            3.83 |
-| stressed     |                     3731 |       2198 |         -1.04 |           -9.02 |            3.83 |
+| baseline     |                     3790 |        965 |          4.65 |           -0.07 |           22.15 |
+| medicaid_cut |                     3729 |       1082 |          3.54 |           -0.6  |           19.28 |
+| volume_drop  |                     3729 |       1709 |          0.5  |           -3.99 |            8.21 |
+| labor_shock  |                     3729 |       1191 |          3    |           -0.96 |           17.72 |
+| combined     |                     3729 |       2197 |         -1.04 |           -9    |            3.82 |
+| stressed     |                     3729 |       2197 |         -1.04 |           -9    |            3.82 |
 
 ## Which case sets stressed headroom
 
 | lowest-headroom case   |   hospitals |
 |:-----------------------|------------:|
-| combined               |        3731 |
+| combined               |        3729 |
 
 ## Affordable principal at stressed headroom
 
@@ -25,11 +25,11 @@ Rates and terms come from config.yaml. Each is labelled sourced (with its date) 
 
 | capital type                                        | rate incl. fees   |   term (years) | basis                                             |   median principal, hospitals with positive stressed headroom ($M) |
 |:----------------------------------------------------|:------------------|---------------:|:--------------------------------------------------|-------------------------------------------------------------------:|
-| USDA Community Facilities loan                      | 4.75%             |             40 | rate sourced, term sourced (as of 2026-10-01)     |                                                              123.7 |
-| CDFI / New Markets Tax Credit loan                  | 5.00%             |             20 | rate placeholder, term placeholder                |                                                               86.8 |
+| USDA Community Facilities loan                      | 4.75%             |             40 | rate sourced, term sourced (as of 2026-10-01)     |                                                              123.8 |
+| CDFI / New Markets Tax Credit loan                  | 5.00%             |             20 | rate placeholder, term placeholder                |                                                               86.9 |
 | HUD Section 242 insured mortgage                    | 6.20%             |             25 | rate placeholder, term sourced (as of 2025-06-26) |                                                               87.4 |
 | Bank loan                                           | 7.25%             |             10 | rate sourced, term placeholder (as of 2026-12-10) |                                                               48.4 |
-| Tax-exempt municipal bonds                          | 5.44%             |             30 | rate sourced, term sourced (as of 2026-11-30)     |                                                              101.9 |
+| Tax-exempt municipal bonds                          | 5.44%             |             30 | rate sourced, term sourced (as of 2026-11-30)     |                                                              102   |
 | Sale-leaseback / REIT (rent treated as the payment) | 7.05%             |             20 | rate sourced, term sourced (as of 2026-08-26)     |                                                               73.5 |
 
 - **USDA Community Facilities loan:** USDA Rural Development Community Facilities direct loan rates for Oct 1 - Dec 31, 2026: market 4.750% (intermediate 4.625%, poverty 4.500%; the market tier is used as the cautious choice). Term: up to 40 years, or less if the facility's useful life or state law is shorter.
@@ -47,7 +47,7 @@ Rates and terms come from config.yaml. Each is labelled sourced (with its date) 
 | AL      |          85 |              76 |                  39 |                  58 |                  -2.8  |
 | AR      |          75 |              64 |                  27 |                  52 |                  -1.76 |
 | AZ      |          79 |              64 |                   5 |                  24 |                   1.46 |
-| CA      |         316 |             242 |                  78 |                 178 |                 -10.74 |
+| CA      |         316 |             241 |                  78 |                 177 |                 -10.5  |
 | CO      |          83 |              76 |                  20 |                  50 |                  -2.55 |
 | CT      |          27 |              18 |                   6 |                  16 |                 -16.04 |
 | DC      |           6 |               5 |                   1 |                   3 |                  -8.67 |
@@ -63,7 +63,7 @@ Rates and terms come from config.yaml. Each is labelled sourced (with its date) 
 | KY      |          88 |              73 |                   7 |                  28 |                   2.47 |
 | LA      |         110 |              93 |                  24 |                  55 |                  -0.84 |
 | MA      |          60 |              52 |                  25 |                  40 |                 -21.77 |
-| MD      |          43 |              35 |                   4 |                  24 |                  -7.18 |
+| MD      |          43 |              34 |                   4 |                  24 |                  -7.61 |
 | ME      |          33 |              30 |                   7 |                  25 |                  -4.71 |
 | MI      |         127 |             101 |                  21 |                  66 |                  -2.32 |
 | MN      |         123 |             108 |                  18 |                  68 |                  -1    |

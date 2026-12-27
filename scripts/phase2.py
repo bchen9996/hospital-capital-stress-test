@@ -114,7 +114,9 @@ def summary(result: pd.DataFrame, review: pd.DataFrame, shared: pd.DataFrame, in
         "## Hospitals that filed the same balance sheet\n\n"
         "Several large balance sheet figures agree, apart from rounding (see "
         "`metrics.shared_balance_sheet_is_missing` in config.yaml), so the figures cover all of them. Every line "
-        "where any of them reports an amount is treated as missing, and the hospitals count as one system.\n\n"
+        "where any of them reports an amount is treated as missing, and the hospitals count as one system. "
+        "Excluded facility types are compared too (PH psychiatric, CH children's, LTCH long-term care, RH "
+        "rehabilitation); sharing with one of those alone does not make a hospital a system member.\n\n"
         + (shared.to_markdown(index=False) if len(shared) else "_None._"),
         "## By state\n\n" + state_counts(result).to_markdown(index=False),
         "## Flags\n\n" + flag_counts.to_markdown(index=False),
@@ -123,8 +125,11 @@ def summary(result: pd.DataFrame, review: pd.DataFrame, shared: pd.DataFrame, in
 
 def clean_year(reports: pd.DataFrame, scope: dict, m: dict) -> pd.DataFrame:
     """One year's reports: one per in-scope hospital, unusable revenue dropped, blanks read as zero
-    where allowed, balance sheets shared by several hospitals dropped, scaled to 12 months."""
-    selected = prepare.select_reports(reports, scope["facility_types"], scope["min_period_days"])
+    where allowed, balance sheets shared by several hospitals dropped, scaled to 12 months.
+
+    Balance sheets are compared across every facility type, and only then are the excluded types dropped.
+    """
+    selected = prepare.select_reports(reports, scope["min_period_days"])
     selected = prepare.drop_unusable_revenue(selected)
     if m["blank_lines_are_zero_when_statement_filed"]:
         selected = prepare.fill_blank_lines(selected)
@@ -134,6 +139,7 @@ def clean_year(reports: pd.DataFrame, scope: dict, m: dict) -> pd.DataFrame:
             m["shared_balance_sheet_rounding"])
     else:
         selected = selected.assign(shared_balance_sheet=False, balance_sheet_group=pd.NA)
+    selected = prepare.keep_facility_types(selected, scope["facility_types"])
     return prepare.annualize(selected, m["days_in_year"])
 
 

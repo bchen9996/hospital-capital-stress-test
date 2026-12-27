@@ -7,11 +7,11 @@
 |                        |   hospitals with a value |             min |             25% |          50% |          75% |            max |
 |:-----------------------|-------------------------:|----------------:|----------------:|-------------:|-------------:|---------------:|
 | operating_margin       |                     4371 |   -37.993       |    -0.046       |  0.03        |  0.113       |    0.856       |
-| ebida                  |                     3837 |    -3.86625e+09 |     1.41673e+06 |  8.9953e+06  |  3.63945e+07 |    2.20268e+09 |
-| days_cash_on_hand      |                     4238 | -3801.83        |     0.067       | 13.577       | 71.772       | 3438.61        |
-| avg_age_of_plant       |                     4108 |   -47.352       |     7.538       | 12.45        | 18.604       |    9.3267e+06  |
-| debt_to_capitalization |                     3695 |     0           |     0           |  0.022       |  0.287       |   87.684       |
-| existing_debt_service  |                     3828 |     0           | 20594.2         |  1.00847e+06 |  5.00423e+06 |    1.31073e+09 |
+| ebida                  |                     3836 |    -3.86625e+09 |     1.41647e+06 |  8.98664e+06 |  3.63594e+07 |    2.20268e+09 |
+| days_cash_on_hand      |                     4234 | -3801.83        |     0.067       | 13.592       | 71.826       | 3438.61        |
+| avg_age_of_plant       |                     4105 |   -47.352       |     7.536       | 12.454       | 18.604       |    9.3267e+06  |
+| debt_to_capitalization |                     3692 |     0           |     0           |  0.022       |  0.286       |   87.684       |
+| existing_debt_service  |                     3826 |     0           | 20573.4         |  1.00438e+06 |  4.99906e+06 |    1.31072e+09 |
 | medicaid_share_days    |                     3947 |     0           |     0.019       |  0.045       |  0.092       |    0.999       |
 | medicare_share_days    |                     4372 |     0.001       |     0.206       |  0.282       |  0.406       |    1           |
 
@@ -31,21 +31,21 @@ Other income is sorted line by line from Worksheet G-3 (see `metrics.other_incom
 | interest source   |   hospitals |
 |:------------------|------------:|
 | booked            |        2197 |
-| estimated         |         842 |
+| estimated         |         841 |
 | assumed zero      |         834 |
-| missing           |         571 |
+| missing           |         572 |
 
-Estimated interest = long-term debt x 4.29%, the median of booked interest / long-term debt across 1,485 hospitals.
+Estimated interest = long-term debt x 4.29%, the median of booked interest / long-term debt across 1,484 hospitals.
 
 ## Where loan principal came from
 
 | principal source        |   hospitals |   $ billions a year |
 |:------------------------|------------:|--------------------:|
-| reported                |        2221 |               16.01 |
+| reported                |        2219 |               16    |
 | none                    |         918 |                0    |
 | estimated from debt     |         661 |                1.74 |
 | estimated from interest |         469 |                1.14 |
-| missing                 |         175 |                0    |
+| missing                 |         177 |                0    |
 
 Reported = short-term notes and loans. Where they are zero, principal is estimated as a share of long-term debt (or of booked interest / the estimated interest rate, if there is no usable debt figure): 3.15%, the median yearly fall in long-term debt across 1,249 comparisons.
 
@@ -202,31 +202,35 @@ Expected where an alias merges regional home offices (for example Mercy). Elsewh
 
 ## Hospitals that filed the same balance sheet
 
-Several large balance sheet figures agree, apart from rounding (see `metrics.shared_balance_sheet_is_missing` in config.yaml), so the figures cover all of them. Every line where any of them reports an amount is treated as missing, and the hospitals count as one system.
+Several large balance sheet figures agree, apart from rounding (see `metrics.shared_balance_sheet_is_missing` in config.yaml), so the figures cover all of them. Every line where any of them reports an amount is treated as missing, and the hospitals count as one system. Excluded facility types are compared too (PH psychiatric, CH children's, LTCH long-term care, RH rehabilitation); sharing with one of those alone does not make a hospital a system member.
 
-| system_name                             |   hospitals | names                                                                                                                                                                                                                                          | system_known_only_from_this   |
-|:----------------------------------------|------------:|:-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|:------------------------------|
-| ADVOCATE HEALTH CARE                    |           6 | ADVOCATE CHRIST HOSPITAL (IL); ADVOCATE GOOD SAMARITAN HOSPITAL (IL); ADVOCATE LUTHERAN GENERAL HOSPITAL (IL); ADVOCATE NORTH SIDE HEALTH NETWORK (IL); ADVOCATE SOUTHLAND HEALTH NETWORK (IL); CONDELL MEDICAL CENTER (IL)                    | no                            |
-| ALAMEDA HEALTH SYSTEM                   |           2 | ALAMEDA HEALTH SYSTEM (CA); ALAMEDA HOSPITAL (CA)                                                                                                                                                                                              | no                            |
-| ARKANSAS HEART HOSPITAL group           |           2 | ARKANSAS HEART HOSPITAL (AR); ENCORE MEDICAL CENTER (AR)                                                                                                                                                                                       | yes                           |
-| BAYHEALTH MEDICAL CENTER INC            |           2 | BAYHEALTH HOSPITAL  KENT CAMPUS (DE); BAYHEALTH HOSPITAL  SUSSEX CAMPUS (DE)                                                                                                                                                                   | no                            |
-| BJC HealthCare                          |           2 | PARKLAND HEALTH CENTER - FARMINGTON (MO); PARKLAND HLTH CTR - BONNE TERRE (MO)                                                                                                                                                                 | no                            |
-| GENERAL HEALTH SYSTEM                   |           2 | BATON ROUGE GENERAL (LA); THE GENERAL (LA)                                                                                                                                                                                                     | no                            |
-| GREATER HUDSON VALLEY HEALTH SYSTEM     |           2 | GARNET HEALTH MEDICAL CENTER - CATSK (NY); GARNET HEALTH MEDICAL CENTER - CATSK (NY)                                                                                                                                                           | no                            |
-| HACKENSACK MERIDIAN HEALTH INC          |           5 | BAYSHORE MEDICAL CENTER (NJ); HMH -OCEAN UNIVERSITY MEDICAL CENTER (NJ); JERSEY SHORE UNIVERSITY MED CTR (NJ); JFK UNIVERSITY MEDICAL CENTER (NJ); RIVERVIEW MEDICAL CENTER (NJ)                                                               | no                            |
-| HEALTHALLIANCE-CLINTON group            |           2 | HARRINGTON MEMORIAL HOSPITAL (MA); HEALTHALLIANCE-CLINTON (MA)                                                                                                                                                                                 | yes                           |
-| HENRY FORD HEALTH SYSTEM                |           2 | HENRY FORD HOSPITAL (MI); HENRY FORD WEST BLOOMFIELD HOSPITAL (MI)                                                                                                                                                                             | no                            |
-| INSPIRA MEDICAL CENTER VINELAND group   |           2 | INSPIRA MEDICAL CENTER MULLICA HILL (NJ); INSPIRA MEDICAL CENTER VINELAND (NJ)                                                                                                                                                                 | yes                           |
-| MARSHFIELD CLINIC HEALTH SYSTEM         |           6 | MARSHFIELD MEDICAL CENTER (WI); MARSHFIELD MEDICAL CENTER - RIVER RE (WI); MARSHFIELD MEDICAL CENTER WESTON (WI); MARSHFIELD MEDICAL CENTER-EAU CLAIRE (WI); MARSHFIELD MEDICAL CENTER-LADYSMITH (WI); MARSHFIELD MEDICAL CENTER-MINOCQUA (WI) | no                            |
-| MAUI HEALTH SYSTEM A KAISER FOUNDATI    |           3 | KULA HOSPITAL (HI); LANAI COMMUNITY HOSPITAL (HI); MAUI MEMORIAL MEDICAL CENTER (HI)                                                                                                                                                           | no                            |
-| MERCY HOME OFFICE                       |           2 | MERCY HEALTH SYSTEM CORPORATION (WI); MERCY WALWORTH HOSPITAL (WI)                                                                                                                                                                             | no                            |
-| NORTHEAST MONTANA HEALTH SERVICES group |           2 | NORTHEAST MONTANA HEALTH SERVICES (MT); NORTHEAST MONTANA HEALTHCARE-POPLAR (MT)                                                                                                                                                               | yes                           |
-| SOUTH GEORGIA MEDICAL CENTER group      |           3 | SGMC  LANIER CAMPUS (GA); SGMC BERRIEN CAMPUS (GA); SOUTH GEORGIA MEDICAL CENTER (GA)                                                                                                                                                          | yes                           |
-| SUTTER HEALTH                           |           3 | CALIFORNIA PACIFIC MEDICAL CENTER (CA); CPMC - MISSION BERNAL CAMPUS (CA); CPMC-R.K. DAVIES MEDICAL CENTER (CA)                                                                                                                                | no                            |
-| SUTTER HEALTH                           |           2 | ALTA BATES MEDICAL CENTER (CA); SUMMIT MEDICAL CENTER (CA)                                                                                                                                                                                     | no                            |
-| SUTTER HEALTH                           |           2 | MILLS PENINSULA MEDICAL CENTER (CA); SUTTER MATERNITY & SURGERY CENTER (CA)                                                                                                                                                                    | no                            |
-| TRINITY REGIONAL HEALTH SYSTEM          |           2 | TRINITY BETTENDORF (IA); TRINITY ROCK ISLAND (IL)                                                                                                                                                                                              | no                            |
-| WAKE COUNTY HOSPITAL SYSTEM             |           2 | WAKE MED CARY HOSPITAL (NC); WAKEMED RALEIGH CAMPUS (NC)                                                                                                                                                                                       | no                            |
+| system_name                             |   hospitals | names                                                                                                                                                                                                                                          | also_filed_by_excluded_hospital          | system_known_only_from_this   |
+|:----------------------------------------|------------:|:-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|:-----------------------------------------|:------------------------------|
+| ADVOCATE HEALTH CARE                    |           6 | ADVOCATE CHRIST HOSPITAL (IL); ADVOCATE GOOD SAMARITAN HOSPITAL (IL); ADVOCATE LUTHERAN GENERAL HOSPITAL (IL); ADVOCATE NORTH SIDE HEALTH NETWORK (IL); ADVOCATE SOUTHLAND HEALTH NETWORK (IL); CONDELL MEDICAL CENTER (IL)                    |                                          | no                            |
+| ALAMEDA HEALTH SYSTEM                   |           2 | ALAMEDA HEALTH SYSTEM (CA); ALAMEDA HOSPITAL (CA)                                                                                                                                                                                              |                                          | no                            |
+| ARKANSAS HEART HOSPITAL group           |           2 | ARKANSAS HEART HOSPITAL (AR); ENCORE MEDICAL CENTER (AR)                                                                                                                                                                                       |                                          | yes                           |
+| ASCENSION MICHIGAN HOME OFFICE          |           1 | ASCENSION BORGESS HOSPITAL (MI)                                                                                                                                                                                                                | BORGESS-PIPP HEALTH CENTER (LTCH)        | no                            |
+| BAYHEALTH MEDICAL CENTER INC            |           2 | BAYHEALTH HOSPITAL  KENT CAMPUS (DE); BAYHEALTH HOSPITAL  SUSSEX CAMPUS (DE)                                                                                                                                                                   |                                          | no                            |
+| BJC HealthCare                          |           2 | PARKLAND HEALTH CENTER - FARMINGTON (MO); PARKLAND HLTH CTR - BONNE TERRE (MO)                                                                                                                                                                 |                                          | no                            |
+| GENERAL HEALTH SYSTEM                   |           2 | BATON ROUGE GENERAL (LA); THE GENERAL (LA)                                                                                                                                                                                                     |                                          | no                            |
+| GREATER HUDSON VALLEY HEALTH SYSTEM     |           2 | GARNET HEALTH MEDICAL CENTER - CATSK (NY); GARNET HEALTH MEDICAL CENTER - CATSK (NY)                                                                                                                                                           |                                          | no                            |
+| HACKENSACK MERIDIAN HEALTH INC          |           5 | BAYSHORE MEDICAL CENTER (NJ); HMH -OCEAN UNIVERSITY MEDICAL CENTER (NJ); JERSEY SHORE UNIVERSITY MED CTR (NJ); JFK UNIVERSITY MEDICAL CENTER (NJ); RIVERVIEW MEDICAL CENTER (NJ)                                                               |                                          | no                            |
+| HEALTHALLIANCE-CLINTON group            |           2 | HARRINGTON MEMORIAL HOSPITAL (MA); HEALTHALLIANCE-CLINTON (MA)                                                                                                                                                                                 |                                          | yes                           |
+| HENRY FORD HEALTH SYSTEM                |           2 | HENRY FORD HOSPITAL (MI); HENRY FORD WEST BLOOMFIELD HOSPITAL (MI)                                                                                                                                                                             |                                          | no                            |
+| INSPIRA MEDICAL CENTER VINELAND group   |           2 | INSPIRA MEDICAL CENTER MULLICA HILL (NJ); INSPIRA MEDICAL CENTER VINELAND (NJ)                                                                                                                                                                 |                                          | yes                           |
+| MARSHFIELD CLINIC HEALTH SYSTEM         |           6 | MARSHFIELD MEDICAL CENTER (WI); MARSHFIELD MEDICAL CENTER - RIVER RE (WI); MARSHFIELD MEDICAL CENTER WESTON (WI); MARSHFIELD MEDICAL CENTER-EAU CLAIRE (WI); MARSHFIELD MEDICAL CENTER-LADYSMITH (WI); MARSHFIELD MEDICAL CENTER-MINOCQUA (WI) |                                          | no                            |
+| MAUI HEALTH SYSTEM A KAISER FOUNDATI    |           3 | KULA HOSPITAL (HI); LANAI COMMUNITY HOSPITAL (HI); MAUI MEMORIAL MEDICAL CENTER (HI)                                                                                                                                                           |                                          | no                            |
+| MERCY HOME OFFICE                       |           2 | MERCY HEALTH SYSTEM CORPORATION (WI); MERCY WALWORTH HOSPITAL (WI)                                                                                                                                                                             |                                          | no                            |
+| NORTHEAST MONTANA HEALTH SERVICES group |           2 | NORTHEAST MONTANA HEALTH SERVICES (MT); NORTHEAST MONTANA HEALTHCARE-POPLAR (MT)                                                                                                                                                               |                                          | yes                           |
+| SOUTH GEORGIA MEDICAL CENTER group      |           3 | SGMC  LANIER CAMPUS (GA); SGMC BERRIEN CAMPUS (GA); SOUTH GEORGIA MEDICAL CENTER (GA)                                                                                                                                                          |                                          | yes                           |
+| SUTTER HEALTH                           |           3 | CALIFORNIA PACIFIC MEDICAL CENTER (CA); CPMC - MISSION BERNAL CAMPUS (CA); CPMC-R.K. DAVIES MEDICAL CENTER (CA)                                                                                                                                |                                          | no                            |
+| SUTTER HEALTH                           |           2 | ALTA BATES MEDICAL CENTER (CA); SUMMIT MEDICAL CENTER (CA)                                                                                                                                                                                     |                                          | no                            |
+| SUTTER HEALTH                           |           2 | MILLS PENINSULA MEDICAL CENTER (CA); SUTTER MATERNITY & SURGERY CENTER (CA)                                                                                                                                                                    |                                          | no                            |
+| SUTTER HEALTH                           |           1 | SUTTER MEDICAL CENTER - SACRAMENTO (CA)                                                                                                                                                                                                        | SUTTER CENTER FOR PSYCHIATRY (PH)        | no                            |
+| TRINITY REGIONAL HEALTH SYSTEM          |           2 | TRINITY BETTENDORF (IA); TRINITY ROCK ISLAND (IL)                                                                                                                                                                                              |                                          | no                            |
+| UMMS                                    |           1 | UPPER CHESAPEAKE MEDICAL CENTER (MD)                                                                                                                                                                                                           | UPPER CHESAPEAKE BEHAVIORAL HEALTH (PH)  | no                            |
+| UNIVERSITY HOSPITALS HEALTH SYSTEM      |           1 | UH CLEVELAND MEDICAL CENTER (OH)                                                                                                                                                                                                               | RAINBOW BABIES & CHILDRENS HOSPITAL (CH) | no                            |
+| WAKE COUNTY HOSPITAL SYSTEM             |           2 | WAKE MED CARY HOSPITAL (NC); WAKEMED RALEIGH CAMPUS (NC)                                                                                                                                                                                       |                                          | no                            |
 
 ## By state
 
@@ -252,7 +256,7 @@ Several large balance sheet figures agree, apart from rounding (see `metrics.sha
 | KY      |          88 |               62 |                      37 |                24 |                   13 |                 14 |
 | LA      |         110 |               43 |                      16 |                69 |                   16 |                  9 |
 | MA      |          60 |               42 |                       4 |                44 |                    6 |                  6 |
-| MD      |          43 |               32 |                       0 |                13 |                   23 |                  7 |
+| MD      |          43 |               32 |                       0 |                13 |                   22 |                  8 |
 | ME      |          33 |               18 |                       1 |                24 |                    5 |                  3 |
 | MI      |         127 |               98 |                      25 |                66 |                   16 |                 20 |
 | MN      |         123 |               80 |                      18 |                70 |                   22 |                 13 |
@@ -291,18 +295,18 @@ Several large balance sheet figures agree, apart from rounding (see `metrics.sha
 | non-operating income capped at its 3-year average in headroom                                 |        1830 |
 | values taken from newer HCRIS version                                                         |        1529 |
 | interest not reported                                                                         |        1368 |
-| interest estimated from long-term debt (median reported rate)                                 |         842 |
+| interest estimated from long-term debt (median reported rate)                                 |         841 |
 | interest assumed zero (none reported, no debt on balance sheet)                               |         834 |
 | loan principal estimated from long-term debt (none reported)                                  |         661 |
-| interest missing (headroom cannot be calculated)                                              |         571 |
-| negative net assets                                                                           |         534 |
+| interest missing (headroom cannot be calculated)                                              |         572 |
+| negative net assets                                                                           |         533 |
 | loan principal estimated from booked interest (no usable debt figure)                         |         469 |
-| negative cash                                                                                 |         380 |
+| negative cash                                                                                 |         379 |
 | long-term debt unusable (negative component)                                                  |         212 |
 | no balance sheet                                                                              |         113 |
 | partial year scaled to 12 months                                                              |         110 |
 | non-operating income not capped (fewer than 3 years)                                          |          61 |
-| balance sheet is shared with other hospitals, treated as missing                              |          56 |
+| balance sheet is shared with other hospitals, treated as missing                              |          60 |
 | no patient days reported                                                                      |          51 |
 | interest negative, unusable                                                                   |          45 |
 | short-term notes negative, unusable                                                           |          32 |
@@ -315,17 +319,17 @@ Each earlier CMS file is cleaned by the same rules as the latest. A year is usab
 
 Estimated interest rate, by file year:
 
-- 2022: 4.00%, the median of booked interest / long-term debt across 1,575 hospitals
-- 2023: 4.24%, the median of booked interest / long-term debt across 1,545 hospitals
-- 2024: 4.29%, the median of booked interest / long-term debt across 1,485 hospitals
+- 2022: 4.00%, the median of booked interest / long-term debt across 1,574 hospitals
+- 2023: 4.24%, the median of booked interest / long-term debt across 1,544 hospitals
+- 2024: 4.29%, the median of booked interest / long-term debt across 1,484 hospitals
 
 ### By file year
 
 |   file_year |   hospitals |   usable |   median_operating_margin |   median_coverage_with_debt |
 |------------:|------------:|---------:|--------------------------:|----------------------------:|
-|        2022 |        4343 |     3717 |                    0.0001 |                        2.91 |
-|        2023 |        4379 |     3768 |                    0.0198 |                        4.2  |
-|        2024 |        4444 |     3784 |                    0.0302 |                        4.9  |
+|        2022 |        4343 |     3716 |                    0.0001 |                        2.91 |
+|        2023 |        4379 |     3767 |                    0.0198 |                        4.2  |
+|        2024 |        4444 |     3782 |                    0.0302 |                        4.9  |
 
 ### Usable years per hospital
 
@@ -333,16 +337,16 @@ Fewer than 3: the HUD/bank rung applies HUD's floors to the latest year alone.
 
 |   usable years |   hospitals |
 |---------------:|------------:|
-|              3 |        3466 |
-|              2 |         342 |
+|              3 |        3464 |
+|              2 |         343 |
 |              1 |         187 |
-|              0 |         449 |
+|              0 |         450 |
 
 ### Operating margin, 2022 vs. 2024
 
 | operating margin   |   hospitals |
 |:-------------------|------------:|
-| improved           |        2318 |
+| improved           |        2316 |
 | worsened           |        1206 |
 
 ## Non-operating income in headroom
