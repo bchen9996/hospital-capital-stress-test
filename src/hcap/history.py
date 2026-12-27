@@ -39,17 +39,23 @@ def usable(years: pd.DataFrame) -> pd.Series:
     return years["operating_margin"].notna() & years["debt_service_coverage"].notna()
 
 
-def average_coverage(coverage: pd.Series) -> float:
-    """Mean of the yearly coverage ratios, over the years that have debt payments.
+def average_coverage(complete: pd.DataFrame) -> pd.DataFrame:
+    """Debt service coverage over several years, per hospital (index: ccn), from years in window().
 
-    A year with no debt payments is +inf (cash flow positive) or -inf (not) and is left out of
-    the mean, so one debt-free year cannot swamp it. If no year has debt payments, the result
-    is +inf when cash flow was positive every year and -inf otherwise.
+    Cash flow (EBIDA) positive every year: the mean of the yearly ratios, over the years that have
+    debt payments; +inf if none has.
+    ASSUMPTION: cash flow zero or negative in any year: total cash flow / total debt payments
+    instead (+inf or -inf if there were no debt payments). A negative ratio cannot be averaged:
+    larger debt payments bring it closer to zero, which would raise the mean.
+    `coverage_from_totals` says which hospitals got the second method.
     """
-    finite = coverage[np.isfinite(coverage)]
-    if len(finite):
-        return float(finite.mean())
-    return float("inf") if (coverage == np.inf).all() else float("-inf")
+    grouped = complete.groupby("ccn", sort=False)
+    from_totals = ~(grouped["ebida"].min() > 0)
+    totals = metrics.debt_service_coverage(grouped["ebida"].sum(), grouped["existing_debt_service"].sum())
+    ratios = complete["debt_service_coverage"]
+    mean = ratios.where(np.isfinite(ratios)).groupby(complete["ccn"], sort=False).mean().fillna(np.inf)
+    return pd.DataFrame({"average_debt_service_coverage": mean.where(~from_totals, totals),
+                         "coverage_from_totals": from_totals})
 
 
 def positive_streak(margins_latest_first: pd.Series) -> int:
@@ -148,8 +154,8 @@ def multi_year_summary(years: pd.DataFrame, latest_year: int, years_needed: int)
     """Per hospital: usable years in the window, and HUD's figures where every year is usable.
 
     Columns: usable_years; aggregate_operating_margin (total operating income / total operating
-    revenue, HUD's "aggregate"); average_debt_service_coverage (see average_coverage); and
-    recent_positive_margin_years (for HUD's turnaround exception). The two margin figures are
+    revenue, HUD's "aggregate"); average_debt_service_coverage and coverage_from_totals (see
+    average_coverage); and recent_positive_margin_years (for HUD's turnaround exception). The two margin figures are
     repeated with the suffix `_with_government`, as they would be if government appropriations
     counted. All but usable_years are missing unless all `years_needed` years are usable.
     """
@@ -160,8 +166,7 @@ def multi_year_summary(years: pd.DataFrame, latest_year: int, years_needed: int)
     return pd.concat([
         counts,
         margins["aggregate_operating_margin"],
-        complete.groupby("ccn", sort=False)["debt_service_coverage"].agg(average_coverage)
-        .rename("average_debt_service_coverage"),
+        average_coverage(complete),
         margins["recent_positive_margin_years"],
         margin_figures(with_government_income(complete), "_with_government"),
     ], axis=1).rename_axis("ccn").reset_index()

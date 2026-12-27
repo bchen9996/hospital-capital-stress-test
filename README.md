@@ -324,10 +324,15 @@ and 439 have none (that includes the latest year, so they cannot be assessed at 
 
 - **Aggregate operating margin** = total operating income over the three years ÷ total
   operating revenue. HUD does not define "aggregate"; pooling the years is the plain reading.
-- **Average debt service coverage** = the mean of the three yearly coverage ratios, over the
-  years that have debt payments. A year with no debt payments is left out of the mean, so it
-  cannot swamp it; if no year has debt payments, the test counts as met only when cash flow was
-  positive in every year.
+- **Average debt service coverage** is worked out in one of two ways. HUD gives no formula: the first is the
+  plain reading of "average", and the second is this tool's assumption:
+  - **Cash flow positive every year (2,271 hospitals):** the mean of the three yearly coverage ratios, over the
+    years that have debt payments. A year with no debt payments is left out of the mean, so it cannot swamp it.
+    If no year has debt payments, the test counts as met.
+  - **Cash flow zero or negative in any year (1,200 hospitals):** total cash flow over the three years ÷ total debt
+    payments. If no year has debt payments, total cash flow must be positive. A negative ratio cannot be averaged,
+    because larger debt payments bring it closer to zero, so more debt would raise the mean. The `coverage_from_totals`
+    column marks these hospitals.
 
 Margins have been recovering: the median operating margin was 0.0% in 2022, 2.0% in 2023 and
 3.0% in 2024, and among hospitals with both years usable, 2,320 improved between 2022 and 2024 while 1,209 got worse. Because
@@ -482,9 +487,14 @@ gives quotes the source of the threshold it used.
   - HUD's coverage denominator uses the current portion of long-term debt from the *previous*
     year's statement; this tool uses the same year's short-term notes, or its estimate where there are none,
     as it does everywhere.
-  - In a year with negative cash flow, larger debt payments make the coverage ratio *less* negative. That can lift the
-    three-year average, so estimating principal put 7 more hospitals over the coverage bar. None of them gained this rung:
-    four fail HUD's margin test, and the other three do not stay positive under stress.
+  - HUD does not say how to average three years of coverage when one of them has negative cash flow. This tool then
+    divides the totals (see [Multi-year figures](#multi-year-figures-for-huds-three-year-test)). It used to average the
+    yearly ratios, which let 25 hospitals reach 1.25x although they lost cash over the three years. Changing it moved
+    1,089 averages but no matches: 29 hospitals stopped meeting the coverage test and 26 started to, and none of those
+    55 changed on this rung.
+  - The two methods sit side by side, so a hospital whose worst year is just above zero is averaged and one just below
+    is totalled. And in a mean, one very strong year can hide weak ones: 38 hospitals with positive cash flow every
+    year average 1.25x or more but would fall short on totals.
 - **Debt service coverage** is EBIDA ÷ (interest + loan principal), the same shape as HUD's definition. On the HUD/bank rung, a hospital with no debt payments at all meets
   the coverage test when its cash flow is positive.
 - **The bond rung tests room for a new bond, not just existing debt.** Coverage is measured
@@ -606,6 +616,7 @@ relying on them.
 | USDA town population limit | 20,000 | [7 U.S.C. 1991(a)(13)(C)](https://www.law.cornell.edu/uscode/text/7/1991); [7 CFR 3570.53](https://www.law.cornell.edu/cfr/text/7/3570.53) | law | sourced |
 | USDA Community Facilities rate, term | 4.75%, 40 years | [USDA Rural Development](https://www.rd.usda.gov/programs-services/community-facilities/community-facilities-direct-loan-grant-program): market tier (intermediate 4.625%, poverty 4.50%); up to 40 years or the facility's useful life | Oct–Dec 2026 | sourced |
 | HUD / bank floors | aggregate operating margin ≥ 0%, average coverage ≥ 1.25x, over 3 years | [24 CFR 242.16(a)(2)(i)–(ii)](https://www.law.cornell.edu/cfr/text/24/242.16), three most recent audited years | regulation | sourced (one-year stand-in for hospitals with fewer than three usable years) |
+| HUD coverage when a year has no positive cash flow | total cash flow ÷ total debt payments over the 3 years | None. HUD does not say how to average such years | n/a | assumption |
 | What counts as operating revenue | operating other income in; gifts, investments, related-company income, COVID relief and government appropriations out | [24 CFR 242.1](https://www.law.cornell.edu/cfr/text/24/242.1), definitions of "operating margin" and "non-operating revenues and expenses". The label lists that apply it are this tool's. | regulation | sourced rule, assumed sorting |
 | HUD turnaround exceptions | positive margin in each of the last 2 years; coverage ≥ 1.4x in the latest year | [24 CFR 242.16(a)(2)(i)–(ii)](https://www.law.cornell.edu/cfr/text/24/242.16); HUD decides each case | regulation | sourced |
 | Target coverage for headroom | 1.25x | [24 CFR 242.16(a)(2)(ii) and (a)(4)(ii)](https://www.law.cornell.edu/cfr/text/24/242.16) | regulation | sourced |

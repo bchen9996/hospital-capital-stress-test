@@ -248,6 +248,7 @@ def main() -> None:
     years = years[years["ccn"].isin(result["ccn"])].reset_index(drop=True)
     result = result.merge(hist.multi_year_summary(years, latest_year, needed), on="ccn", how="left")
     result["usable_years"] = result["usable_years"].fillna(0).astype(int)
+    result["coverage_from_totals"] = result["coverage_from_totals"].eq(True)  # False where there is no average
     cap_years = cfg["stress"]["non_operating_income_average_years"]
     average = hist.average_non_operating_income(years, latest_year, cap_years) if cap_years else None
     result = prepare.cap_non_operating_income(result, average, cap_years)

@@ -25,9 +25,9 @@ Hospitals with headroom figures, system members included (their standalone resul
 | tested on 3 years                                    | margin test met outright                                         |    1912 |
 | tested on 3 years                                    | margin test met only through the turnaround exception            |      63 |
 | tested on 3 years                                    | margin test failed, but met if government appropriations counted |     134 |
-| tested on 3 years                                    | coverage test met outright                                       |    2543 |
-| tested on 3 years                                    | coverage test met only through the turnaround exception          |     276 |
-| tested on 3 years                                    | both tests met                                                   |    1938 |
+| tested on 3 years                                    | coverage test met outright                                       |    2611 |
+| tested on 3 years                                    | coverage test met only through the turnaround exception          |     205 |
+| tested on 3 years                                    | both tests met                                                   |    1943 |
 | tested on 3 years                                    | both met and positive under stress (rung met)                    |    1260 |
 | tested on the latest year alone (fewer usable years) | hospitals                                                        |     291 |
 | tested on the latest year alone (fewer usable years) | margin test met outright                                         |     164 |

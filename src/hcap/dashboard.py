@@ -188,13 +188,15 @@ def principal_table(row: pd.Series, capital_types: dict[str, dict]) -> pd.DataFr
 
 
 def fmt_coverage(value: float | None) -> str:
-    """Debt service coverage as text: 2.40x, 'no debt payments' (positive or negative cash flow), or 'n/a'."""
+    """Debt service coverage as text: 2.40x, 'negative cash flow', 'no debt payments' (cash flow positive or not), or 'n/a'."""
     if value is None or pd.isna(value):
         return "n/a"
     if value == float("inf"):
         return "no debt payments"
     if value == float("-inf"):
         return "no debt payments, cash flow not positive"
+    if value < 0:
+        return "negative cash flow"
     return f"{value:.2f}x"
 
 
@@ -217,8 +219,10 @@ def hud_summary(row: pd.Series, ladder_cfg: dict) -> str:
     if test.years_used == 1:
         return (f"HUD Section 242 looks at {ladder_cfg['hud_bank']['years']} years; this hospital has "
                 f"{test.years_available} usable, so the HUD/bank rung uses the latest year alone.")
-    return (f"HUD Section 242 looks at {test.years_used} years: aggregate operating margin {test.margin:.1%}, "
-            f"average debt coverage {fmt_coverage(test.coverage)}.")
+    coverage = matcher.average_coverage_text(
+        test.coverage, ladder_cfg["hud_bank"]["min_debt_service_coverage"], test.coverage_from_totals)
+    return (f"HUD Section 242 looks at {test.years_used} years: the aggregate operating margin is {test.margin:.1%} "
+            f"and {coverage}.")
 
 
 TABLE_COLUMNS = {

@@ -340,14 +340,19 @@ capital_ladder:
     #        the three years / total operating revenue (HUD does not define it; pooling is the
     #        plain reading). Turnaround exception: positive operating margin in each of the two
     #        most recent years.
-    #   (ii) average debt service coverage of at least 1.25 (the mean of the yearly ratios, over
-    #        the years that have debt payments; with none in any year, cash flow must be positive
-    #        every year). Turnaround exception: at least 1.4 in the most recent year.
+    #   (ii) average debt service coverage of at least 1.25: the mean of the yearly ratios, over
+    #        the years that have debt payments. Turnaround exception: at least 1.4 in the most
+    #        recent year.
+    #        ASSUMPTION (HUD gives no formula): if cash flow was zero or negative in any year, total
+    #        cash flow / total debt payments is used instead. A negative ratio cannot be averaged,
+    #        because larger debt payments bring it closer to zero. With no debt payments in any
+    #        year, total cash flow must be positive.
     # HUD decides each turnaround case; the reasons say when a hospital passes only that way.
     # HUD's coverage ratio is (net income + interest + depreciation + amortization) / (current
     # portion of long-term debt + interest), which is how this tool computes EBIDA / debt service,
     # except that HUD takes the current portion from the previous year's statement and this tool
-    # uses the same year's short-term notes, or its estimate where there are none. Cost reports are not the audited statements HUD requires.
+    # uses the same year's short-term notes, or its estimate where there are none. Cost reports are
+    # not the audited statements HUD requires.
     # ONE-YEAR STAND-IN: a hospital with fewer than `years` usable cost reports is tested on the
     # latest year alone, and its reason says so. Banks publish no standard, so HUD's tests stand
     # in for both.

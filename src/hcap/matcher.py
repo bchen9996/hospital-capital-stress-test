@@ -82,22 +82,31 @@ def times(value: float, bar: float) -> str:
     return "no debt payments" if value == float("inf") else f"{ratio(value, bar)}x"
 
 
-def coverage_text(value: float, bar: float, average: bool = False) -> str:
-    """A coverage ratio as a clause: 'cash flow covers debt payments 2.40x' (or 'on average')."""
+def coverage_text(value: float, bar: float) -> str:
+    """One year's coverage as a clause: 'cash flow covers debt payments 2.40x'. A negative ratio is
+    put in words, because its size means nothing."""
     if value == float("inf"):
         return "it has no debt payments and cash flow is positive"
     if value == float("-inf"):
         return "it has no debt payments and cash flow is not positive"
-    return f"cash flow covers debt payments {ratio(value, bar)}x" + (" on average" if average else "")
+    if value < 0:
+        return "cash flow is negative, so it does not cover debt payments"
+    return f"cash flow covers debt payments {ratio(value, bar)}x"
 
 
-def average_coverage_text(value: float, bar: float) -> str:
-    """A multi-year average coverage as a clause (see history.average_coverage for the infinite cases)."""
-    if value == float("inf"):
-        return "it had no debt payments in any year, with positive cash flow every year"
+def average_coverage_text(value: float, bar: float, from_totals: bool) -> str:
+    """Coverage over several years as a clause. `from_totals`: which method (see history.average_coverage)."""
+    if not from_totals:
+        if value == float("inf"):
+            return "it had no debt payments in any year, with positive cash flow every year"
+        return coverage_text(value, bar) + " on average"
     if value == float("-inf"):
-        return "it had no debt payments in any year, and cash flow was not positive every year"
-    return coverage_text(value, bar, average=True)
+        return "it had no debt payments in any year, and total cash flow was not positive"
+    if value < 0:
+        return "total cash flow was negative, so it did not cover debt payments"
+    figure = ("it had no debt payments in any year, with positive total cash flow" if value == float("inf")
+              else f"total cash flow covers total debt payments {ratio(value, bar)}x")
+    return f"{figure} (cash flow was not positive in every year, so the years are added up, not averaged)"
 
 
 def grants_affiliation(row: Row) -> Verdict:
@@ -151,7 +160,8 @@ class HudTest:
     `years_used` is the number of years tested: cfg["years"], or 1 for the one-year stand-in
     used when fewer years are usable (`years_available`). `margin` and `coverage` are the
     figures tested (aggregate and average over the years, or the latest year's). A test met
-    only through HUD's turnaround exception has its `*_turnaround` flag set.
+    only through HUD's turnaround exception has its `*_turnaround` flag set. `coverage_from_totals`:
+    the coverage is a ratio of totals, not a mean of yearly ratios (see history.average_coverage).
     """
 
     years_used: int
@@ -163,6 +173,7 @@ class HudTest:
     coverage_ok: bool
     margin_turnaround: bool = False
     coverage_turnaround: bool = False
+    coverage_from_totals: bool = False
 
 
 def usable_years(row: Row) -> int:
@@ -171,12 +182,19 @@ def usable_years(row: Row) -> int:
     return 0 if value is None or pd.isna(value) else int(value)
 
 
+def coverage_from_totals(row: Row) -> bool:
+    """Whether the multi-year coverage is a ratio of totals (False when not recorded)."""
+    value = row.get("coverage_from_totals")
+    return False if value is None or pd.isna(value) else bool(value)
+
+
 def hud_test(row: Row, cfg: dict) -> HudTest | None:
     """Apply HUD's operating margin and coverage tests. None if the latest operating margin is missing.
 
     With cfg["years"] usable years: the aggregate margin must reach its floor, or the margin must
     have been positive in each of the last `turnaround_positive_margin_years`; average coverage
-    must reach its floor, or the latest year must reach `turnaround_min_debt_service_coverage`.
+    (or coverage from totals, see history.average_coverage) must reach its floor, or the latest
+    year must reach `turnaround_min_debt_service_coverage`.
     With fewer usable years: both floors are applied to the latest year alone.
     """
     if pd.isna(row["operating_margin"]):
@@ -192,7 +210,7 @@ def hud_test(row: Row, cfg: dict) -> HudTest | None:
     coverage_turn = bool(coverage < coverage_floor and latest >= cfg["turnaround_min_debt_service_coverage"])
     return HudTest(cfg["years"], available, margin, coverage, latest,
                    bool(margin >= floor) or margin_turn, bool(coverage >= coverage_floor) or coverage_turn,
-                   margin_turn, coverage_turn)
+                   margin_turn, coverage_turn, coverage_from_totals(row))
 
 
 def hud_figures(test: HudTest, cfg: dict) -> str:
@@ -204,7 +222,7 @@ def hud_figures(test: HudTest, cfg: dict) -> str:
         return (f"{have}, so HUD's {cfg['years']}-year tests are applied to the latest year alone "
                 f"(a one-year stand-in). Operating margin is {test.margin:.1%} and {coverage_text(test.coverage, floor)}")
     return (f"Over {test.years_used} years the aggregate operating margin is {test.margin:.1%} and "
-            f"{average_coverage_text(test.coverage, floor)}")
+            f"{average_coverage_text(test.coverage, floor, test.coverage_from_totals)}")
 
 
 def hud_floors(cfg: dict) -> str:
@@ -239,7 +257,10 @@ def hud_failure(test: HudTest, cfg: dict) -> str:
         return reason + "."
     turnaround = cfg["turnaround_min_debt_service_coverage"]
     reason = f"Coverage is under HUD's {cfg['min_debt_service_coverage']:.2f}x floor ({cfg['source']})"
-    if test.years_used > 1:
+    if test.years_used > 1 and test.latest_coverage < 0:
+        reason += (", and cash flow was not positive in the latest year, so HUD's "
+                   f"{turnaround:.1f}x turnaround exception does not apply")
+    elif test.years_used > 1:
         reason += (f", and the latest year's {times(test.latest_coverage, turnaround)} is under HUD's "
                    f"{turnaround:.1f}x turnaround exception")
     return reason + "."
@@ -314,7 +335,9 @@ def bond_coverage_text(row: Row, cfg: dict) -> str:
         return coverage_text(coverage, floor)
     own = row["existing_debt_service"]
     has = f"its own debt payments are smaller, {money(own)} a year" if own > 0 else "it has no debt payments of its own"
-    return (f"cash flow is {ratio(coverage, floor)}x a typical bond issuer's debt payments "
+    covers = (f"cash flow is negative ({money(row['ebida_stressed'])} a year), so it covers none of" if coverage < 0
+              else f"cash flow is {ratio(coverage, floor)}x")
+    return (f"{covers} a typical bond issuer's debt payments "
             f"({cfg['typical_debt_service_share_of_revenue']:.1%} of revenue, {cfg['typical_debt_source']}; here "
             f"{money(typical_bond_debt_service(row, cfg))} a year, used because {has})")
 
@@ -324,6 +347,8 @@ def bonds(row: Row, cfg: dict) -> Verdict:
     revenue, coverage, clause = row["net_patient_revenue"], bond_coverage(row, cfg), bond_coverage_text(row, cfg)
     floor, scale = cfg["min_stressed_debt_service_coverage"], cfg["min_net_patient_revenue"]
     bar = f"the {floor:.1f}x bar ({cfg['source']})"
+    if coverage < 0:
+        return Verdict("bonds", False, f"In the worst stress scenario {clause}. That is under {bar}.")
     if coverage < floor:
         return Verdict("bonds", False, f"In the worst stress scenario {clause}, under {bar}.")
     if revenue < scale:
@@ -375,6 +400,11 @@ def sale_leaseback(row: Row, cfg: dict) -> Verdict:
     if coverage is None:
         return Verdict("sale_leaseback", None, 
                        "There is no usable fixed-asset figure for this hospital, so a rent figure cannot be estimated.")
+    if coverage < 0:
+        return Verdict("sale_leaseback", False,
+                       "Under the combined stress scenario, cash flow would be negative, so it would not cover existing "
+                       f"payments plus an estimated rent ({rent_text(row, cfg)}). That is below the {floor:.1f}x bar "
+                       f"({cfg['source']}).")
     detail = (f"Under the combined stress scenario, cash flow would cover existing payments plus an estimated "
               f"rent ({rent_text(row, cfg)}) {ratio(coverage, floor)} times")
     bar = f"the {floor:.1f}x bar ({cfg['source']})"

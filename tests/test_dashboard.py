@@ -157,6 +157,7 @@ def test_fmt_coverage_handles_no_debt_and_missing() -> None:
     assert dash.fmt_coverage(float("inf")) == "no debt payments"
     assert dash.fmt_coverage(float("-inf")) == "no debt payments, cash flow not positive"
     assert dash.fmt_coverage(None) == "n/a"
+    assert dash.fmt_coverage(-2.89) == "negative cash flow"
 
 
 def test_history_table_lists_years_latest_first() -> None:
@@ -177,8 +178,17 @@ def test_hud_summary_names_the_years_tested() -> None:
     row = pd.Series({"operating_margin": 0.05, "ebida": 2e6, "existing_debt_service": 1e6, "usable_years": 3,
                      "aggregate_operating_margin": 0.021, "average_debt_service_coverage": 1.8,
                      "recent_positive_margin_years": 3})
-    assert dash.hud_summary(row, ladder) == ("HUD Section 242 looks at 3 years: aggregate operating margin 2.1%, "
-                                             "average debt coverage 1.80x.")
+    start = "HUD Section 242 looks at 3 years: the aggregate operating margin is 2.1% and "
+    assert dash.hud_summary(row, ladder) == start + "cash flow covers debt payments 1.80x on average."
+    for coverage, from_totals, text in (
+        (float("inf"), False, "it had no debt payments in any year, with positive cash flow every year."),
+        (float("inf"), True, "it had no debt payments in any year, with positive total cash flow (cash flow was not "
+                             "positive in every year, so the years are added up, not averaged)."),
+        (float("-inf"), True, "it had no debt payments in any year, and total cash flow was not positive."),
+        (-0.4, True, "total cash flow was negative, so it did not cover debt payments."),
+    ):
+        row["average_debt_service_coverage"], row["coverage_from_totals"] = coverage, from_totals
+        assert dash.hud_summary(row, ladder) == start + text
     two_years = row.copy()
     two_years["usable_years"] = 2
     assert dash.hud_summary(two_years, ladder) == ("HUD Section 242 looks at 3 years; this hospital has 2 usable, "

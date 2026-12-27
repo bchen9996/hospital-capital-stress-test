@@ -1,5 +1,7 @@
 """Capital ladder rules, tested rung by rung on hand-built hospitals."""
 
+import re
+
 import pandas as pd
 import pytest
 
@@ -109,6 +111,39 @@ def test_hud_bank_coverage_turnaround_exception_needs_1_4x_in_the_latest_year() 
     assert passed.qualifies is True and "coverage test only through HUD's turnaround exception (1.40x" in passed.reason
     failed = matcher.hud_bank(three_years(average_debt_service_coverage=1.0, ebida=1.39e6), cfg)
     assert failed.qualifies is False and "1.39x is under HUD's 1.4x turnaround exception" in failed.reason
+
+
+@pytest.mark.parametrize("coverage, from_totals, qualifies, wording", [
+    (1.5, False, True, "cash flow covers debt payments 1.50x on average"),
+    (float("inf"), False, True, "no debt payments in any year, with positive cash flow every year"),
+    (1.5, True, True, "total cash flow covers total debt payments 1.50x (cash flow was not positive in every year"),
+    (float("inf"), True, True, "no debt payments in any year, with positive total cash flow (cash flow was not"),
+    (-0.4, True, False, "total cash flow was negative, so it did not cover debt payments"),
+    (float("-inf"), True, False, "no debt payments in any year, and total cash flow was not positive"),
+])
+def test_hud_bank_says_how_the_years_were_combined(
+    coverage: float, from_totals: bool, qualifies: bool, wording: str
+) -> None:
+    row = three_years(average_debt_service_coverage=coverage, coverage_from_totals=from_totals, ebida=1e6)
+    verdict = matcher.hud_bank(row, CFG["hud_bank"])  # latest year 1.0x, so no turnaround exception
+    assert verdict.qualifies is qualifies and wording in verdict.reason
+
+
+@pytest.mark.parametrize("flag, expected", [(True, True), (False, False), (None, False), (float("nan"), False), (pd.NA, False)])
+def test_missing_coverage_flag_means_averaged(flag: object, expected: bool) -> None:
+    test = matcher.hud_test(three_years(coverage_from_totals=flag), CFG["hud_bank"])
+    assert test is not None and test.coverage_from_totals is expected
+
+
+@pytest.mark.parametrize("own_debt", [0.0, 1e6, 5e6])
+@pytest.mark.parametrize("years", [1, 3])
+def test_no_reason_prints_a_negative_or_infinite_ratio(own_debt: float, years: int) -> None:
+    average = -1e6 / own_debt if own_debt else float("-inf")
+    row = three_years(usable_years=years, existing_debt_service=own_debt, ebida=-1e6, ebida_stressed=-2e6,
+                      ebida_combined=-2e6, average_debt_service_coverage=average, coverage_from_totals=True)
+    reasons = {v.rung: v.reason for v in matcher.all_verdicts(row, CFG)}
+    assert not any(re.search(r"-[\d.]+x|inf|-[\d.]+ times", reason) for reason in reasons.values())
+    assert all("not positive" in reasons[r] or "negative" in reasons[r] for r in ("hud_bank", "bonds", "sale_leaseback"))
 
 
 def test_hud_bank_three_years_still_needs_positive_stress() -> None:

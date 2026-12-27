@@ -5,15 +5,16 @@ import math
 import pandas as pd
 import pytest
 
-from hcap import history
+from hcap import history, metrics
 
 INF = math.inf
 
 
 def years(rows: list[tuple]) -> pd.DataFrame:
-    """Yearly figures: (ccn, file_year, revenue, expense, margin, coverage)."""
+    """Yearly figures: (ccn, file_year, revenue, expense, margin, coverage). Debt payments are 1 a year."""
     frame = pd.DataFrame(rows, columns=["ccn", "file_year", "operating_revenue", "operating_expense",
                                         "operating_margin", "debt_service_coverage"])
+    frame = frame.assign(ebida=frame["debt_service_coverage"], existing_debt_service=1.0)
     return frame.assign(fy_end=pd.to_datetime(frame["file_year"].astype(str) + "-06-30"),
                         uncounted_government_income=0.0)
 
@@ -26,14 +27,52 @@ def test_aggregate_margin_is_pooled_not_averaged() -> None:
     assert out["aggregate_operating_margin"] == pytest.approx(130 / 1900)
 
 
-def test_average_coverage_skips_years_without_debt_payments() -> None:
-    assert history.average_coverage(pd.Series([2.0, INF, 1.0])) == pytest.approx(1.5)
-    assert history.average_coverage(pd.Series([2.0, -INF, 1.0])) == pytest.approx(1.5)
+def coverage(ebida: list[float], debt_service: list[float]) -> tuple[float, bool]:
+    """average_coverage for one hospital: (the figure, whether it came from totals)."""
+    frame = pd.DataFrame({"ccn": "A", "ebida": ebida, "existing_debt_service": debt_service}).astype(
+        {"ebida": float, "existing_debt_service": float})
+    frame["debt_service_coverage"] = metrics.debt_service_coverage(frame["ebida"], frame["existing_debt_service"])
+    out = history.average_coverage(frame).loc["A"]
+    return out["average_debt_service_coverage"], bool(out["coverage_from_totals"])
 
 
-def test_no_debt_in_any_year_needs_positive_cash_flow_every_year() -> None:
-    assert history.average_coverage(pd.Series([INF, INF, INF])) == INF
-    assert history.average_coverage(pd.Series([INF, -INF, INF])) == -INF
+@pytest.mark.parametrize("ebida, debt_service, expected, from_totals", [
+    ([20, 10, 30], [10, 10, 10], 2.0, False),     # mean of 2, 1, 3
+    ([20, 10, 30], [10, 0, 30], 1.5, False),      # mean of 2 and 1: the debt-free year is left out
+    ([20, 10, 30], [0, 0, 0], INF, False),
+    ([60, -10, 30], [10, 20, 10], 2.0, True),     # 80 / 40, where the mean of 6, -0.5, 3 would be 2.83
+    ([60, 0, 30], [10, 20, 15], 2.0, True),       # zero is not positive either
+    ([60, -10, 30], [10, 0, 10], 4.0, True),      # a loss in a debt-free year counts: 80 / 20
+    ([10, -40, 10], [1, 100, 1], -20 / 102, True),  # the mean of 10, -0.4, 10 would read 6.5x
+    ([10, -5, 10], [0, 0, 0], INF, True),
+    ([10, -50, 10], [0, 0, 0], -INF, True),
+])
+def test_average_coverage_adds_the_years_up_when_one_has_no_positive_cash_flow(
+    ebida: list[float], debt_service: list[float], expected: float, from_totals: bool
+) -> None:
+    assert coverage(ebida, debt_service) == (pytest.approx(expected), from_totals)
+
+
+@pytest.mark.parametrize("ebida", [[20, 10, 30], [60, -10, 30], [5, -1, 2]])
+def test_more_debt_never_raises_coverage_when_total_cash_flow_is_positive(ebida: list[float]) -> None:
+    for year in range(3):
+        figures = []
+        for payment in (0, 1, 10, 100, 1000):
+            debt_service = [10.0, 10.0, 10.0]
+            debt_service[year] = payment
+            figures.append(coverage(ebida, debt_service))
+        if figures[0][1]:  # from totals
+            assert [f for f, _ in figures] == sorted((f for f, _ in figures), reverse=True)
+        else:  # the mean leaves out a debt-free year, so start from the first year with payments
+            assert [f for f, _ in figures[1:]] == sorted((f for f, _ in figures[1:]), reverse=True)
+
+
+def test_multi_year_summary_says_which_coverage_came_from_totals() -> None:
+    frame = years([("A", y, 100, 95, 0.05, 2.0) for y in (2022, 2023, 2024)]
+                  + [("B", 2022, 100, 95, 0.05, -1.0), ("B", 2023, 100, 95, 0.05, 4.0), ("B", 2024, 100, 95, 0.05, 6.0)])
+    out = history.multi_year_summary(frame, 2024, 3).set_index("ccn")
+    assert out["coverage_from_totals"].tolist() == [False, True]
+    assert out["average_debt_service_coverage"].tolist() == pytest.approx([2.0, 3.0])
 
 
 def test_usable_years_count_only_years_with_margin_and_coverage() -> None:
