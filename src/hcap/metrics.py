@@ -47,13 +47,13 @@ def debt_to_capitalization(long_term_debt: pd.Series, net_assets: pd.Series) -> 
     return _ratio(long_term_debt, long_term_debt + net_assets)
 
 
-def existing_debt_service(interest_expense: pd.Series, current_portion_ltd: pd.Series) -> pd.Series:
-    """APPROXIMATION: interest expense + current portion of long-term debt.
+def existing_debt_service(interest_expense: pd.Series, principal_due: pd.Series) -> pd.Series:
+    """APPROXIMATION: interest expense + principal due in a year.
 
-    True debt service is interest plus scheduled principal. The cost report has no
-    principal-payment line, so the current-portion proxy stands in for it.
+    The cost report has no principal-payment line, so `principal_due` is a stand-in or an
+    estimate (see prepare.estimate_principal).
     """
-    return interest_expense + current_portion_ltd
+    return interest_expense + principal_due
 
 
 def debt_service_coverage(ebida: pd.Series, debt_service: pd.Series) -> pd.Series:

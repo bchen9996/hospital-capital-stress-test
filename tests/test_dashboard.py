@@ -246,3 +246,33 @@ def test_capped_hospital_explains_its_cash_flow() -> None:
     assert not app.exception
     assert any(caption.value.startswith("The stress test starts from") for caption in app.caption)
     assert any("at its average over recent years" in box.value for box in app.info)
+
+
+def test_principal_note_appears_only_when_principal_is_estimated() -> None:
+    row = pd.Series({"principal_source": "estimated from debt", "principal_due": 2e6, "existing_debt_service": 5e6})
+    assert dash.principal_note(row) == (
+        "Debt service includes an estimated $2.0M a year of loan principal. The hospital reports no short-term debt, "
+        "so this is estimated from a typical share of its long-term debt.")
+    row["principal_source"] = "estimated from interest"
+    assert "from the interest it books" in dash.principal_note(row)
+    assert "an estimated less than $1K a year" in dash.principal_note(row.replace(2e6, 0.73))
+    row["existing_debt_service"] = float("nan")
+    assert dash.principal_note(row) == ""  # no debt service figure is shown, so there is nothing to explain
+    for source in ("reported", "none", "missing"):
+        assert dash.principal_note(pd.Series({"principal_source": source, "principal_due": 2e6,
+                                              "existing_debt_service": 5e6})) == ""
+
+
+@needs_db
+def test_hospital_panel_explains_estimated_principal() -> None:
+    from streamlit.testing.v1 import AppTest
+
+    matches = pd.read_csv(ROOT / "reports" / "phase4_matches.csv", dtype={"ccn": str}, low_memory=False)
+    missouri = matches[(matches["state"] == "MO") & matches["existing_debt_service"].notna()]
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
+    for source, expected in (("estimated from debt", True), ("estimated from interest", True), ("reported", False)):
+        ccn = missouri.loc[missouri["principal_source"] == source, "ccn"].iloc[0]
+        pick = next(o for o in picker(app, HOSPITAL_PICKER).options if o.endswith(f"({ccn})"))
+        picker(app, HOSPITAL_PICKER).set_value(pick).run()
+        assert not app.exception
+        assert any("Debt service includes an estimated" in c.value for c in app.caption) is expected

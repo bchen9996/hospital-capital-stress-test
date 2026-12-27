@@ -7,12 +7,12 @@
 | rung                                                       |   primary match |   if it stood alone (all hospitals) |   if it stood alone (system members only) |   listed as alternate |
 |:-----------------------------------------------------------|----------------:|------------------------------------:|------------------------------------------:|----------------------:|
 | System-level financing                                     |            2747 |                                   0 |                                         0 |                     0 |
-| Grants / affiliation / Rural Emergency Hospital conversion |             555 |                                1200 |                                       645 |                     0 |
-| USDA Community Facilities loan                             |             217 |                                 371 |                                       154 |                  1123 |
-| CDFI / New Markets Tax Credits                             |             381 |                                 759 |                                       378 |                   633 |
-| HUD Section 242 / bank loan                                |             267 |                                 899 |                                       632 |                   489 |
-| Tax-exempt municipal bonds                                 |             105 |                                 507 |                                       402 |                     0 |
-| Sale-leaseback / REIT capital                              |               0 |                                   0 |                                         0 |                   431 |
+| Grants / affiliation / Rural Emergency Hospital conversion |             570 |                                1232 |                                       662 |                     0 |
+| USDA Community Facilities loan                             |             218 |                                 371 |                                       153 |                  1106 |
+| CDFI / New Markets Tax Credits                             |             380 |                                 753 |                                       373 |                   621 |
+| HUD Section 242 / bank loan                                |             257 |                                 882 |                                       625 |                   481 |
+| Tax-exempt municipal bonds                                 |             100 |                                 498 |                                       398 |                     0 |
+| Sale-leaseback / REIT capital                              |               0 |                                   0 |                                         0 |                   414 |
 | Cannot assess                                              |             172 |                                 708 |                                       536 |                     0 |
 
 ## HUD Section 242 / bank rung: HUD's tests
@@ -25,15 +25,15 @@ Hospitals with headroom figures, system members included (their standalone resul
 | tested on 3 years                                    | margin test met outright                                         |    1912 |
 | tested on 3 years                                    | margin test met only through the turnaround exception            |      63 |
 | tested on 3 years                                    | margin test failed, but met if government appropriations counted |     134 |
-| tested on 3 years                                    | coverage test met outright                                       |    2575 |
-| tested on 3 years                                    | coverage test met only through the turnaround exception          |     264 |
-| tested on 3 years                                    | both tests met                                                   |    1939 |
-| tested on 3 years                                    | both met and positive under stress (rung met)                    |    1285 |
+| tested on 3 years                                    | coverage test met outright                                       |    2543 |
+| tested on 3 years                                    | coverage test met only through the turnaround exception          |     276 |
+| tested on 3 years                                    | both tests met                                                   |    1938 |
+| tested on 3 years                                    | both met and positive under stress (rung met)                    |    1260 |
 | tested on the latest year alone (fewer usable years) | hospitals                                                        |     291 |
 | tested on the latest year alone (fewer usable years) | margin test met outright                                         |     164 |
 | tested on the latest year alone (fewer usable years) | margin test met only through the turnaround exception            |       0 |
 | tested on the latest year alone (fewer usable years) | margin test failed, but met if government appropriations counted |      13 |
-| tested on the latest year alone (fewer usable years) | coverage test met outright                                       |     207 |
+| tested on the latest year alone (fewer usable years) | coverage test met outright                                       |     205 |
 | tested on the latest year alone (fewer usable years) | coverage test met only through the turnaround exception          |       0 |
 | tested on the latest year alone (fewer usable years) | both tests met                                                   |     161 |
 | tested on the latest year alone (fewer usable years) | both met and positive under stress (rung met)                    |     103 |
@@ -44,21 +44,21 @@ Hospitals with headroom figures, system members included. Coverage in the worst 
 
 | tested against        |   hospitals |   coverage met |   rung met (coverage and scale) |
 |:----------------------|------------:|---------------:|--------------------------------:|
-| its own debt payments |        1004 |            105 |                              57 |
-| typical debt load     |        2732 |            731 |                             450 |
+| its own debt payments |        1170 |            131 |                              74 |
+| typical debt load     |        2566 |            689 |                             424 |
 
 ## Non-operating income cap
 
-Headroom counts gifts, investments and similar income only up to the hospital's multi-year average. That changed 95 primary matches. "No cap" counts every dollar of the latest year.
+Headroom counts gifts, investments and similar income only up to the hospital's multi-year average. That changed 94 primary matches. "No cap" counts every dollar of the latest year.
 
 | rung                                                       |   meet the rung, no cap |   meet the rung, with cap |   primary match, no cap |   primary match, with cap |
 |:-----------------------------------------------------------|------------------------:|--------------------------:|------------------------:|--------------------------:|
-| Grants / affiliation / Rural Emergency Hospital conversion |                     854 |                       902 |                     520 |                       555 |
-| USDA Community Facilities loan                             |                    1521 |                      1494 |                     208 |                       217 |
-| CDFI / New Markets Tax Credits                             |                    1423 |                      1392 |                     373 |                       381 |
-| HUD Section 242 / bank loan                                |                    1460 |                      1388 |                     289 |                       267 |
-| Tax-exempt municipal bonds                                 |                     588 |                       507 |                     135 |                       105 |
-| Sale-leaseback / REIT capital                              |                     479 |                       431 |                       0 |                         0 |
+| Grants / affiliation / Rural Emergency Hospital conversion |                     884 |                       934 |                     534 |                       570 |
+| USDA Community Facilities loan                             |                    1505 |                      1477 |                     211 |                       218 |
+| CDFI / New Markets Tax Credits                             |                    1407 |                      1374 |                     375 |                       380 |
+| HUD Section 242 / bank loan                                |                    1431 |                      1363 |                     276 |                       257 |
+| Tax-exempt municipal bonds                                 |                     579 |                       498 |                     129 |                       100 |
+| Sale-leaseback / REIT capital                              |                     461 |                       414 |                       0 |                         0 |
 
 ## Location data coverage
 
@@ -132,34 +132,34 @@ Headroom counts gifts, investments and similar income only up to the hospital's 
 | state   |   System-level financing |   Grants / affiliation / Rural Emergency Hospital conversion |   USDA Community Facilities loan |   CDFI / New Markets Tax Credits |   HUD Section 242 / bank loan |   Tax-exempt municipal bonds |   Cannot assess |
 |:--------|-------------------------:|-------------------------------------------------------------:|---------------------------------:|---------------------------------:|------------------------------:|-----------------------------:|----------------:|
 | AK      |                       14 |                                                            2 |                                2 |                                1 |                             1 |                            0 |               1 |
-| AL      |                       41 |                                                           28 |                                1 |                                7 |                             3 |                            0 |               5 |
-| AR      |                       41 |                                                           13 |                                3 |                               10 |                             6 |                            0 |               2 |
-| AZ      |                       59 |                                                            2 |                                3 |                                4 |                             7 |                            2 |               2 |
-| CA      |                      216 |                                                           43 |                                5 |                               24 |                            10 |                            6 |              12 |
+| AL      |                       41 |                                                           29 |                                1 |                                7 |                             2 |                            0 |               5 |
+| AR      |                       41 |                                                           14 |                                3 |                                9 |                             6 |                            0 |               2 |
+| AZ      |                       59 |                                                            2 |                                3 |                                5 |                             6 |                            2 |               2 |
+| CA      |                      216 |                                                           44 |                                5 |                               24 |                            10 |                            5 |              12 |
 | CO      |                       47 |                                                           11 |                                8 |                               12 |                             5 |                            0 |               0 |
 | CT      |                       19 |                                                            1 |                                0 |                                3 |                             0 |                            2 |               2 |
 | DC      |                        4 |                                                            1 |                                0 |                                1 |                             0 |                            0 |               0 |
 | DE      |                        3 |                                                            0 |                                1 |                                1 |                             1 |                            0 |               0 |
-| FL      |                      145 |                                                           11 |                                5 |                                9 |                             3 |                            4 |               4 |
-| GA      |                       63 |                                                           18 |                                2 |                               19 |                            12 |                            4 |               9 |
+| FL      |                      145 |                                                           11 |                                5 |                                9 |                             4 |                            3 |               4 |
+| GA      |                       63 |                                                           19 |                                2 |                               19 |                            11 |                            4 |               9 |
 | HI      |                       18 |                                                            2 |                                0 |                                0 |                             0 |                            0 |               0 |
 | IA      |                       76 |                                                            1 |                                8 |                               10 |                            15 |                            1 |               1 |
-| ID      |                       21 |                                                            9 |                                4 |                                7 |                             1 |                            0 |               1 |
-| IL      |                      100 |                                                           23 |                                3 |                               14 |                            19 |                            4 |               7 |
+| ID      |                       21 |                                                            9 |                                5 |                                7 |                             0 |                            0 |               1 |
+| IL      |                      100 |                                                           23 |                                3 |                               15 |                            19 |                            3 |               7 |
 | IN      |                       81 |                                                           17 |                                4 |                                7 |                             2 |                            3 |               0 |
 | KS      |                       41 |                                                           37 |                               16 |                               21 |                             5 |                            2 |               8 |
 | KY      |                       62 |                                                            2 |                                5 |                                9 |                             7 |                            2 |               1 |
-| LA      |                       43 |                                                           17 |                                3 |                               13 |                            20 |                            3 |              11 |
-| MA      |                       40 |                                                            9 |                                0 |                                6 |                             2 |                            1 |               2 |
+| LA      |                       43 |                                                           18 |                                4 |                               12 |                            19 |                            3 |              11 |
+| MA      |                       40 |                                                           10 |                                0 |                                5 |                             2 |                            1 |               2 |
 | MD      |                       32 |                                                            4 |                                0 |                                3 |                             2 |                            1 |               1 |
 | ME      |                       18 |                                                            4 |                                5 |                                3 |                             2 |                            0 |               1 |
 | MI      |                       98 |                                                            6 |                                6 |                                6 |                             4 |                            0 |               7 |
 | MN      |                       80 |                                                           11 |                                7 |                               16 |                             6 |                            1 |               2 |
 | MO      |                       59 |                                                           19 |                                7 |                                7 |                             5 |                            1 |               1 |
-| MS      |                       41 |                                                           17 |                                4 |                               12 |                             7 |                            4 |               8 |
-| MT      |                       25 |                                                           10 |                               13 |                                7 |                             5 |                            1 |               0 |
+| MS      |                       41 |                                                           18 |                                3 |                               12 |                             7 |                            4 |               8 |
+| MT      |                       25 |                                                           10 |                               13 |                                8 |                             4 |                            1 |               0 |
 | NC      |                       78 |                                                            5 |                                0 |                                4 |                             7 |                            5 |               1 |
-| ND      |                       22 |                                                            8 |                                5 |                                5 |                             3 |                            0 |               1 |
+| ND      |                       22 |                                                            9 |                                4 |                                6 |                             2 |                            0 |               1 |
 | NE      |                       32 |                                                            9 |                               18 |                               10 |                            13 |                            2 |               4 |
 | NH      |                       21 |                                                            1 |                                0 |                                2 |                             1 |                            1 |               0 |
 | NJ      |                       38 |                                                            9 |                                0 |                                6 |                             3 |                            5 |               0 |
@@ -167,18 +167,18 @@ Headroom counts gifts, investments and similar income only up to the hospital's 
 | NV      |                       24 |                                                            1 |                                1 |                                5 |                             3 |                            0 |               1 |
 | NY      |                       71 |                                                           46 |                                4 |                               15 |                             8 |                            2 |               7 |
 | OH      |                       98 |                                                           14 |                                5 |                                8 |                             8 |                            7 |               9 |
-| OK      |                       73 |                                                           16 |                                5 |                                9 |                             6 |                            2 |               6 |
+| OK      |                       73 |                                                           18 |                                6 |                                8 |                             4 |                            2 |               6 |
 | OR      |                       40 |                                                            8 |                                3 |                                4 |                             1 |                            0 |               1 |
-| PA      |                      103 |                                                           20 |                                3 |                                2 |                             9 |                            9 |               3 |
+| PA      |                      103 |                                                           21 |                                3 |                                2 |                             9 |                            8 |               3 |
 | RI      |                        9 |                                                            1 |                                0 |                                0 |                             0 |                            0 |               0 |
-| SC      |                       42 |                                                            1 |                                3 |                                3 |                             3 |                            0 |               1 |
+| SC      |                       42 |                                                            2 |                                3 |                                3 |                             2 |                            0 |               1 |
 | SD      |                       31 |                                                            4 |                                5 |                                6 |                             8 |                            3 |               1 |
 | TN      |                       79 |                                                            4 |                                2 |                                3 |                             1 |                            0 |               4 |
-| TX      |                      209 |                                                           41 |                               24 |                               20 |                            25 |                           13 |              34 |
+| TX      |                      209 |                                                           43 |                               24 |                               19 |                            24 |                           13 |              34 |
 | UT      |                       33 |                                                            2 |                                3 |                                2 |                             4 |                            0 |               1 |
 | VA      |                       56 |                                                            7 |                                0 |                                2 |                             2 |                            4 |               1 |
 | VT      |                        5 |                                                            3 |                                0 |                                5 |                             0 |                            1 |               0 |
-| WA      |                       39 |                                                           14 |                                8 |                               19 |                             3 |                            0 |               3 |
-| WI      |                       91 |                                                            7 |                                6 |                                2 |                             7 |                            7 |               3 |
+| WA      |                       39 |                                                           15 |                                8 |                               19 |                             2 |                            0 |               3 |
+| WI      |                       91 |                                                            7 |                                6 |                                2 |                             8 |                            6 |               3 |
 | WV      |                       33 |                                                            6 |                                1 |                                5 |                             1 |                            0 |               0 |
 | WY      |                        8 |                                                            9 |                                4 |                                3 |                             1 |                            0 |               2 |

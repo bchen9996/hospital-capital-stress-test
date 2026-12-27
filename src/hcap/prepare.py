@@ -167,6 +167,37 @@ def current_portion_proxy(notes_loans_short_term: pd.Series) -> pd.Series:
     return notes_loans_short_term.where(notes_loans_short_term >= 0)
 
 
+def estimate_principal(
+    reported: pd.Series, long_term_debt: pd.Series, booked_interest: pd.Series,
+    share: float | None, interest_rate: float | None, max_interest_rate: float | None = None,
+) -> tuple[pd.Series, pd.Series]:
+    """Principal due in a year, and where each figure came from.
+
+    `reported` is current_portion_proxy. ASSUMPTION: a hospital that reports none of it but has
+    long-term debt still repays `share` of that debt a year. One that books interest but shows no
+    usable long-term debt is taken to owe interest / `interest_rate`, and to repay the same share of that.
+    Debt is not usable when booked interest is more than `max_interest_rate` of it: that interest must
+    come from borrowing the balance sheet does not show. None accepts any debt figure.
+    Reported amounts are never changed, and missing stays missing. A `share` of None turns the
+    estimate off; an `interest_rate` of None (or zero) turns off the second kind, so any debt is used.
+    """
+    has_debt = long_term_debt > 0
+    if interest_rate and max_interest_rate is not None:
+        has_debt &= ~(booked_interest > long_term_debt * max_interest_rate)
+    pays_interest = ~has_debt & (booked_interest > 0)
+    due = reported.copy()
+    source = pd.Series("none", index=reported.index).mask(reported > 0, "reported").mask(reported.isna(), "missing")
+    if share is not None:
+        from_debt = (reported == 0) & has_debt
+        due = due.mask(from_debt, long_term_debt * share)
+        source = source.mask(from_debt, "estimated from debt")
+        if interest_rate:
+            from_interest = (reported == 0) & pays_interest
+            due = due.mask(from_interest, booked_interest / interest_rate * share)
+            source = source.mask(from_interest, "estimated from interest")
+    return due, source
+
+
 def operating_revenue(df: pd.DataFrame, counted: list[str]) -> pd.Series:
     """Net patient revenue plus the kinds of other income that config counts as operating.
 
@@ -236,6 +267,9 @@ def build_flags(df: pd.DataFrame) -> pd.Series:
         "interest negative, unusable": ~no_interest & df["interest_booked"].isna(),
         "interest estimated from long-term debt (median reported rate)": df["interest_source"] == "estimated",
         "interest missing (headroom cannot be calculated)": df["interest_expense"].isna(),
+        "loan principal estimated from long-term debt (none reported)": df["principal_source"] == "estimated from debt",
+        "loan principal estimated from booked interest (no usable debt figure)":
+            df["principal_source"] == "estimated from interest",
         "long-term debt unusable (negative component)":
             df["total_assets"].notna() & df["long_term_debt"].isna() & ~df["shared_balance_sheet"],
         "short-term notes negative, unusable": df["notes_loans_short_term"] < 0,
@@ -262,6 +296,8 @@ def compute_metrics(
     days_in_year: int,
     zero_interest_when_no_debt: bool,
     estimated_interest_rate: float | None = None,
+    estimated_principal_share: float | None = None,
+    max_interest_rate: float | None = None,
 ) -> pd.DataFrame:
     """Add derived inputs, the Phase 2 metrics, and the flags column.
 
@@ -269,6 +305,9 @@ def compute_metrics(
     `counted_other_income`: which kinds of other income join operating revenue (see other_income.py).
     `estimated_interest_rate`: None leaves missing interest blank; a rate fills it from
     long-term debt (see estimate_interest_from_debt).
+    `estimated_principal_share`: None counts no principal where none is reported; a share
+    estimates it, and `max_interest_rate` decides when a debt figure is too small to use for that
+    (see estimate_principal).
     """
     out = df.copy()
     out["interest_reported"] = out["interest_ws_a"].notna() | out["interest_a7_booked"].notna()
@@ -294,7 +333,10 @@ def compute_metrics(
         out["cash"], out["temp_investments"], out["total_expenses"], out["depreciation"], days_in_year)
     out["avg_age_of_plant"] = metrics.average_age_of_plant(out["accumulated_depreciation"], out["depreciation"])
     out["debt_to_capitalization"] = metrics.debt_to_capitalization(out["long_term_debt"], out["total_fund_balances"])
-    out["existing_debt_service"] = metrics.existing_debt_service(out["interest_expense"], out["current_portion_ltd"])
+    out["principal_due"], out["principal_source"] = estimate_principal(
+        out["current_portion_ltd"], out["long_term_debt"], out["interest_booked"],
+        estimated_principal_share, estimated_interest_rate, max_interest_rate)
+    out["existing_debt_service"] = metrics.existing_debt_service(out["interest_expense"], out["principal_due"])
     out["debt_service_coverage"] = metrics.debt_service_coverage(out["ebida"], out["existing_debt_service"])
     out["medicaid_share_days"] = metrics.payer_share(out["days_medicaid"], out["days_total"])
     out["medicare_share_days"] = metrics.payer_share(out["days_medicare"], out["days_total"])

@@ -1,9 +1,10 @@
-"""Several years of cost reports, for HUD Section 242's three-year test (24 CFR 242.16(a)(2))
-and the average that caps non-operating income.
+"""Several years of cost reports, for HUD Section 242's three-year test (24 CFR 242.16(a)(2)),
+the average that caps non-operating income, and the share of debt repaid in a year.
 
 The latest year drives every other part of the tool. The earlier years feed only the
-HUD/bank rung, the cap on non-operating income (average_non_operating_income) and the
-multi-year figures shown in the Phase 2 report and the dashboard.
+HUD/bank rung, the cap on non-operating income (average_non_operating_income), the share that
+estimates missing loan principal (median_principal_share) and the multi-year figures shown in the
+Phase 2 report and the dashboard.
 
 A "year" is a hospital's report in one CMS file, chosen and cleaned by the same rules as
 the latest year (prepare.py). A year is *usable* when both its operating margin and its
@@ -13,7 +14,7 @@ debt service coverage can be calculated.
 import numpy as np
 import pandas as pd
 
-from hcap import metrics, other_income
+from hcap import metrics, other_income, prepare
 
 YEAR_COLUMNS = [
     "ccn", "file_year", "fy_end", "operating_revenue", "operating_expense", "operating_margin",
@@ -76,6 +77,53 @@ def average_non_operating_income(years: pd.DataFrame, latest_year: int, years_ne
     recent = years[years["file_year"].between(latest_year - years_needed + 1, latest_year)]
     grouped = recent.groupby("ccn")["other_income_non_operating"].agg(["count", "mean"])
     return grouped.loc[grouped["count"] == years_needed, "mean"].rename("average_non_operating_income")
+
+
+def yearly_debt_falls(reports: dict[int, pd.DataFrame]) -> pd.Series:
+    """Fall in long-term debt from one file year to the next, as a share of the first year's debt.
+
+    `reports` maps each file year to its cleaned reports, one per hospital. One value per hospital
+    and pair of consecutive years, where it has debt in both and reported no short-term notes in
+    the first. Negative where debt rose.
+    """
+    falls = [pd.Series(dtype="float64")]
+    for year in sorted(reports):
+        if year + 1 not in reports:
+            continue
+        first, second = (
+            df.assign(debt=prepare.long_term_debt(df["mortgage_payable"], df["notes_payable"], df["unsecured_loans"]))
+            for df in (reports[year], reports[year + 1]))
+        pair = first[["ccn", "debt", "notes_loans_short_term"]].merge(
+            second[["ccn", "debt"]], on="ccn", suffixes=("", "_next"))
+        pair = pair[(pair["debt"] > 0) & (pair["debt_next"] > 0) & (pair["notes_loans_short_term"] == 0)]
+        falls.append(1 - pair["debt_next"] / pair["debt"])
+    return pd.concat(falls, ignore_index=True)
+
+
+def median_principal_share(reports: dict[int, pd.DataFrame]) -> tuple[float, int]:
+    """Median of yearly_debt_falls and the number of comparisons behind it.
+
+    Net of new borrowing, so it is more likely below scheduled principal than above it.
+    """
+    falls = yearly_debt_falls(reports)
+    share = float(falls.median()) if len(falls) else 0.0
+    if share <= 0:
+        raise ValueError("The loaded years show no typical yearly fall in long-term debt. "
+                         "Set metrics.estimated_principal_share to a number.")
+    return share, len(falls)
+
+
+def resolve_principal_share(setting: float | str, reports: dict[int, pd.DataFrame]) -> tuple[float, str]:
+    """Turn the config setting into a share and a phrase saying where it came from.
+
+    "median_observed" measures the share from `reports`; a number is used as given.
+    """
+    if setting == "median_observed":
+        share, used = median_principal_share(reports)
+        return share, f"{share:.2%}, the median yearly fall in long-term debt across {used:,} comparisons"
+    if isinstance(setting, (int, float)) and not isinstance(setting, bool):
+        return float(setting), f"{setting:.2%}, set in config.yaml"
+    raise ValueError(f"metrics.estimated_principal_share must be 'median_observed' or a number, not {setting!r}")
 
 
 def with_government_income(years: pd.DataFrame) -> pd.DataFrame:

@@ -4,16 +4,16 @@
 
 ## Coverage and spread
 
-|                        |   hospitals with a value |             min |             25% |              50% |          75% |            max |
-|:-----------------------|-------------------------:|----------------:|----------------:|-----------------:|-------------:|---------------:|
-| operating_margin       |                     4371 |   -37.993       |    -0.046       |      0.03        |  0.113       |    0.856       |
-| ebida                  |                     3842 |    -3.86625e+09 |     1.41727e+06 |      9.01073e+06 |  3.64168e+07 |    2.20268e+09 |
-| days_cash_on_hand      |                     4245 | -3801.83        |     0.067       |     13.546       | 71.768       | 3438.61        |
-| avg_age_of_plant       |                     4115 |   -47.352       |     7.539       |     12.455       | 18.621       |    9.3267e+06  |
-| debt_to_capitalization |                     3702 |     0           |     0           |      0.022       |  0.288       |   87.684       |
-| existing_debt_service  |                     3833 |     0           | 11566           | 802468           |  4.15814e+06 |    1.31073e+09 |
-| medicaid_share_days    |                     3947 |     0           |     0.019       |      0.045       |  0.092       |    0.999       |
-| medicare_share_days    |                     4372 |     0.001       |     0.206       |      0.282       |  0.406       |    1           |
+|                        |   hospitals with a value |             min |             25% |          50% |          75% |            max |
+|:-----------------------|-------------------------:|----------------:|----------------:|-------------:|-------------:|---------------:|
+| operating_margin       |                     4371 |   -37.993       |    -0.046       |  0.03        |  0.113       |    0.856       |
+| ebida                  |                     3842 |    -3.86625e+09 |     1.41727e+06 |  9.01073e+06 |  3.64168e+07 |    2.20268e+09 |
+| days_cash_on_hand      |                     4245 | -3801.83        |     0.067       | 13.546       | 71.768       | 3438.61        |
+| avg_age_of_plant       |                     4115 |   -47.352       |     7.539       | 12.455       | 18.621       |    9.3267e+06  |
+| debt_to_capitalization |                     3702 |     0           |     0           |  0.022       |  0.288       |   87.684       |
+| existing_debt_service  |                     3833 |     0           | 20605           |  1.01241e+06 |  5.0042e+06  |    1.31073e+09 |
+| medicaid_share_days    |                     3947 |     0           |     0.019       |  0.045       |  0.092       |    0.999       |
+| medicare_share_days    |                     4372 |     0.001       |     0.206       |  0.282       |  0.406       |    1           |
 
 ## What counts as operating revenue
 
@@ -36,6 +36,18 @@ Other income is sorted line by line from Worksheet G-3 (see `metrics.other_incom
 | missing           |         566 |
 
 Estimated interest = long-term debt x 4.29%, the median of booked interest / long-term debt across 1,485 hospitals.
+
+## Where loan principal came from
+
+| principal source        |   hospitals |   $ billions a year |
+|:------------------------|------------:|--------------------:|
+| reported                |        2222 |               16.03 |
+| none                    |         915 |                0    |
+| estimated from debt     |         664 |                1.74 |
+| estimated from interest |         469 |                1.13 |
+| missing                 |         174 |                0    |
+
+Reported = short-term notes and loans. Where they are zero, principal is estimated as a share of long-term debt (or of booked interest / the estimated interest rate, if there is no usable debt figure): 3.13%, the median yearly fall in long-term debt across 1,255 comparisons.
 
 ## Health systems (home office on Worksheet S-2)
 
@@ -279,8 +291,10 @@ Same total assets, to the dollar, so the figures cover all of them. Every non-ze
 | interest not reported                                                                         |        1367 |
 | interest estimated from long-term debt (median reported rate)                                 |         846 |
 | interest assumed zero (none reported, no debt on balance sheet)                               |         835 |
+| loan principal estimated from long-term debt (none reported)                                  |         664 |
 | interest missing (headroom cannot be calculated)                                              |         566 |
 | negative net assets                                                                           |         534 |
+| loan principal estimated from booked interest (no usable debt figure)                         |         469 |
 | negative cash                                                                                 |         381 |
 | long-term debt unusable (negative component)                                                  |         212 |
 | no balance sheet                                                                              |         113 |
@@ -295,7 +309,7 @@ Same total assets, to the dollar, so the figures cover all of them. Every non-ze
 
 ## Multi-year figures (for HUD Section 242's 3-year test)
 
-Each earlier CMS file is cleaned by the same rules as the latest. A year is usable when both its operating margin and its debt service coverage can be calculated. These figures feed only the HUD/bank rung and the cap on non-operating income (last section); everything else uses the latest year.
+Each earlier CMS file is cleaned by the same rules as the latest. A year is usable when both its operating margin and its debt service coverage can be calculated. These figures feed only the HUD/bank rung, the cap on non-operating income (last section) and the share that estimates loan principal; everything else uses the latest year.
 
 Estimated interest rate, by file year:
 
@@ -307,9 +321,9 @@ Estimated interest rate, by file year:
 
 |   file_year |   hospitals |   usable |   median_operating_margin |   median_coverage_with_debt |
 |------------:|------------:|---------:|--------------------------:|----------------------------:|
-|        2022 |        4343 |     3726 |                    0.0001 |                        3.31 |
-|        2023 |        4379 |     3776 |                    0.0198 |                        4.8  |
-|        2024 |        4444 |     3789 |                    0.0302 |                        5.81 |
+|        2022 |        4343 |     3726 |                    0.0001 |                        2.9  |
+|        2023 |        4379 |     3776 |                    0.0198 |                        4.19 |
+|        2024 |        4444 |     3789 |                    0.0302 |                        4.9  |
 
 ### Usable years per hospital
 

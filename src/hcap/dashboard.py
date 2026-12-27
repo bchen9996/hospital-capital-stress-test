@@ -145,6 +145,22 @@ def system_books_note(row: pd.Series) -> str:
             "parent, so its debt service may be understated and its headroom overstated.")
 
 
+PRINCIPAL_NOTES: dict[str, str] = {
+    "estimated from debt": "a typical share of its long-term debt",
+    "estimated from interest": "the interest it books, because its balance sheet shows no long-term debt that would explain it",
+}
+
+
+def principal_note(row: pd.Series) -> str:
+    """How much of the debt service figure is estimated loan principal, or '' when none of it is."""
+    basis = PRINCIPAL_NOTES.get(row.get("principal_source"))
+    if basis is None or pd.isna(row["existing_debt_service"]):
+        return ""
+    amount = "less than $1K" if row["principal_due"] < 1000 else fmt_money(row["principal_due"])
+    return (f"Debt service includes an estimated {amount} a year of loan principal. "
+            f"The hospital reports no short-term debt, so this is estimated from {basis}.")
+
+
 def missing_inputs_note(row: pd.Series) -> str:
     """Why a hospital has no stress test: the inputs with no usable figure in its cost report.
 

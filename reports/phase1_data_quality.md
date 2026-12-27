@@ -5346,7 +5346,7 @@ These have no hospital type, star rating, or Care Compare address.
 
 ## Every year loaded (3)
 
-The earlier files are read and matched to raw HCRIS the same way as the latest. They feed only HUD Section 242's three-year test, the cap on non-operating income and the three-year figures in the reports.
+The earlier files are read and matched to raw HCRIS the same way as the latest. They feed only HUD Section 242's three-year test, the cap on non-operating income, the share that estimates loan principal and the three-year figures in the reports.
 
 |   file_year |   reports |   hospitals |   matched_hcris |   same_version |
 |------------:|----------:|------------:|----------------:|---------------:|

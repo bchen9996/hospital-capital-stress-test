@@ -277,3 +277,98 @@ def test_phase2_joins_shared_balance_sheets_into_systems_and_reports_it() -> Non
     assert out["system_member"].tolist() == [True, True, False] == out["system_from_balance_sheet"].tolist()
     # the matcher's reason and the dashboard's notes read these two columns
     assert {"system_from_balance_sheet", "shared_balance_sheet"} <= set(phase2["OUTPUT"])
+
+
+def test_principal_is_estimated_only_where_none_is_reported() -> None:
+    # share 4%, interest rate 5%
+    reported = s(7, 0, 0, 0, None, 0, 0)
+    debt = s(1000, 1000, 0, None, 1000, 0, 0)
+    interest = s(50, 50, 50, 50, 50, 0, None)
+    due, source = prepare.estimate_principal(reported, debt, interest, 0.04, 0.05)
+    assert source.tolist() == ["reported", "estimated from debt", "estimated from interest", "estimated from interest",
+                               "missing", "none", "none"]
+    # 1000 x 4% = 40; interest 50 / 5% = 1000 of debt, so also 40
+    assert due.iloc[:4].tolist() == pytest.approx([7, 40, 40, 40])
+    assert pd.isna(due.iloc[4]) and due.iloc[5:].tolist() == [0, 0]
+
+
+def test_principal_estimate_can_be_turned_off_in_whole_or_in_part() -> None:
+    reported, debt, interest = s(0, 0), s(1000, 0), s(50, 50)
+    due, source = prepare.estimate_principal(reported, debt, interest, None, 0.05)
+    assert due.tolist() == [0, 0] and source.tolist() == ["none", "none"]
+    due, source = prepare.estimate_principal(reported, debt, interest, 0.04, None)
+    assert due.tolist() == [40, 0] and source.tolist() == ["estimated from debt", "none"]
+
+
+def test_debt_too_small_to_explain_the_interest_is_not_used_for_principal() -> None:
+    # share 4%, interest rate 5%, cutoff 25%: interest of 26 on 100 of debt is too much, 25 is not
+    reported, debt, interest = s(0, 0, 7, 0), s(100, 100, 100, 100), s(26, 25, 26, None)
+    due, source = prepare.estimate_principal(reported, debt, interest, 0.04, 0.05, 0.25)
+    assert source.tolist() == ["estimated from interest", "estimated from debt", "reported", "estimated from debt"]
+    assert due.tolist() == pytest.approx([20.8, 4, 7, 4])  # 26 / 5% x 4% = 20.8
+    # With the interest route off, the debt figure is all there is.
+    due, source = prepare.estimate_principal(reported, debt, interest, 0.04, None, 0.25)
+    assert due.iloc[0] == 4 and source.iloc[0] == "estimated from debt"
+
+
+@pytest.mark.parametrize("lines, principal, flag", [
+    ({"notes_payable": 1000.0}, 40.0, "estimated from long-term debt (none reported)"),
+    ({"notes_payable": 700.0}, 160.0, "estimated from booked interest (no usable debt figure)"),  # interest is 29% of it
+    ({}, 160.0, "estimated from booked interest (no usable debt figure)"),       # interest 200 / 5% x 4%
+    ({"notes_payable": -5.0}, 160.0, "estimated from booked interest (no usable debt figure)"),
+    ({"notes_payable": 1000.0, "notes_loans_short_term": 9.0}, 9.0, None),
+    ({"interest_ws_a": None, "interest_a7_booked": None}, 0.0, None),
+])
+def test_estimated_principal_reaches_debt_service_and_is_flagged(
+    lines: dict[str, float | None], principal: float, flag: str | None
+) -> None:
+    df = _report(200.0).assign(patient_revenue_unusable=False, **lines)
+    df = df.astype({"interest_ws_a": "float64", "interest_a7_booked": "float64"})
+    out = prepare.compute_metrics(df, ["operating"], 365, True, 0.05, 0.04, 0.25).iloc[0]
+    assert out["principal_due"] == pytest.approx(principal)
+    assert out["existing_debt_service"] == pytest.approx(out["interest_expense"] + principal)
+    assert out["flags"].count("loan principal estimated") == (flag is not None)
+    assert flag is None or f"loan principal {flag}" in out["flags"]
+
+
+def test_negative_or_shared_short_term_notes_leave_principal_missing() -> None:
+    negative = _report(200.0).assign(patient_revenue_unusable=False, notes_payable=1000.0, notes_loans_short_term=-1.0)
+    out = prepare.compute_metrics(negative, ["operating"], 365, True, 0.05, 0.04).iloc[0]
+    assert out["principal_source"] == "missing" and pd.isna(out["existing_debt_service"])
+    shared = prepare.drop_shared_balance_sheet(_campuses(notes_loans_short_term=9.0))
+    out = prepare.compute_metrics(shared, ["operating"], 365, True, 0.05, 0.04)
+    assert out["principal_source"].tolist() == ["missing", "missing", "reported"]
+
+
+def test_phase2_applies_one_principal_share_to_every_year() -> None:
+    phase2 = runpy.run_path(str(Path(__file__).parents[1] / "scripts" / "phase2.py"))
+    m = {"estimate_missing_principal": True, "estimated_principal_share": 0.04, "counted_other_income": ["operating"],
+         "days_in_year": 365, "assume_zero_interest_when_no_debt": True, "estimate_missing_interest_from_debt": True,
+         "estimated_interest_rate": 0.05, "max_believable_interest_rate": 0.25,
+         "blank_lines_are_zero_when_statement_filed": True}
+    report = _report(200.0).assign(ccn="1", fy_end=pd.Timestamp("2023-06-30"), notes_payable=1000.0,
+                                   patient_revenue_unusable=False)
+    share, note = phase2["principal_share"]({2022: report, 2023: report}, m)
+    assert share == 0.04 and "config.yaml" in note
+    frames, _ = phase2["earlier_years"]({2022: report, 2023: report}, m, share)
+    assert [frame["existing_debt_service"].iloc[0] for frame in frames] == [240.0, 240.0]  # interest 200 + principal 40
+    assert {"principal_due", "principal_source"} <= set(phase2["OUTPUT"])
+
+
+@pytest.mark.parametrize("changed, share, says, never_says", [
+    ({}, 0.04, "or of booked interest", "not estimated"),
+    ({"estimate_missing_interest_from_debt": False}, 0.04, "estimated as a share of long-term debt: 4.00%", "interest"),
+    ({"estimate_missing_principal": False}, None, "not estimated", "share of long-term debt"),
+    ({"estimated_principal_share": "median_observed", "blank_lines_are_zero_when_statement_filed": False},
+     None, "not estimated (blank lines", "share of long-term debt"),
+])
+def test_phase2_report_says_how_principal_was_estimated_under_each_switch(
+    changed: dict, share: float | None, says: str, never_says: str
+) -> None:
+    phase2 = runpy.run_path(str(Path(__file__).parents[1] / "scripts" / "phase2.py"))
+    m = {"estimate_missing_principal": True, "estimated_principal_share": 0.04,
+         "estimate_missing_interest_from_debt": True, "blank_lines_are_zero_when_statement_filed": True, **changed}
+    result = pd.DataFrame({"principal_source": ["reported", "none"], "principal_due": [2e9, 0.0]})
+    found, note = phase2["principal_share"]({}, m)
+    text = phase2["principal_section"](result, note)
+    assert found == share and says in text and never_says not in note

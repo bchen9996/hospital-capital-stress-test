@@ -113,8 +113,8 @@ def show_history(row: pd.Series, history: pd.DataFrame, cfg: dict) -> None:
         st.write("No cost reports from earlier years.")
     else:
         st.dataframe(dash.history_table(years), hide_index=True, use_container_width=True)
-    st.caption(dash.hud_summary(row, cfg["capital_ladder"]) + " Earlier years feed only the HUD/bank rung "
-               "and the average that caps non-operating income.")
+    st.caption(dash.hud_summary(row, cfg["capital_ladder"]) + " Earlier years feed only the HUD/bank rung, "
+               "the average that caps non-operating income and the national share that estimates loan principal.")
 
 
 def show_hospital(row: pd.Series, details: pd.DataFrame, history: pd.DataFrame, cfg: dict) -> None:
@@ -141,6 +141,8 @@ def show_hospital(row: pd.Series, details: pd.DataFrame, history: pd.DataFrame, 
     for start in (0, 4):
         for column, (name, value) in zip(st.columns(4), tiles[start:start + 4]):
             column.metric(name, value)
+    if dash.principal_note(row):
+        st.caption(dash.plain_dollars(dash.principal_note(row)))
     show_history(row, history, cfg)
     in_system = row["primary_match"] == matcher.SYSTEM_LEVEL
     if in_system:

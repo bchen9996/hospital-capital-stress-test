@@ -25,7 +25,8 @@ OUTPUT = [
     "ccn", "hospital_name", "state", "city", "county", "ccn_facility_type", "hospital_type", "ownership",
     "star_rating", "rural_urban", "beds", "fy_begin", "fy_end", "period_days",
     "operating_revenue", "operating_expense", "net_income", "depreciation", "interest_expense",
-    "cash", "temp_investments", "long_term_debt", "current_portion_ltd", "total_fund_balances",
+    "cash", "temp_investments", "long_term_debt", "current_portion_ltd", "principal_due", "principal_source",
+    "total_fund_balances",
     "accumulated_depreciation", "total_fixed_assets", "salaries", "medicaid_net_revenue", "total_patient_revenue",
     "net_patient_revenue", "other_income", "other_expenses", "total_expenses", "interest_source",
     *other_income.COLUMNS.values(), "uncounted_government_income",
@@ -63,12 +64,22 @@ def revenue_table(result: pd.DataFrame, counted: list[str]) -> pd.DataFrame:
                          for name, col in kinds.items()])
 
 
+def principal_section(result: pd.DataFrame, note: str) -> str:
+    """Markdown: where each hospital's loan principal came from. `note` is from principal_share."""
+    by_source = result.groupby("principal_source")["principal_due"].agg(hospitals="size", dollars="sum")
+    table = by_source.assign(dollars=(by_source["dollars"] / 1e9).round(2)).sort_values("hospitals", ascending=False)
+    table = table.rename_axis("principal source").rename(columns={"dollars": "$ billions a year"}).reset_index()
+    return ("## Where loan principal came from\n\n" + table.to_markdown(index=False)
+            + f"\n\nReported = short-term notes and loans. Where they are zero, principal is {note}.")
+
+
 def summary(result: pd.DataFrame, review: pd.DataFrame, shared: pd.DataFrame, interest_note: str,
-            counted: list[str]) -> str:
+            principal_note: str, counted: list[str]) -> str:
     """Markdown summary: coverage and spread of each metric, systems, states, and flag counts.
 
     `shared` lists the groups of hospitals that filed one balance sheet.
-    `interest_note` says which rate estimated missing interest, and where it came from.
+    `interest_note` says which rate estimated missing interest, and where it came from; `principal_note`
+    says how missing loan principal was estimated (from principal_share).
     `counted` lists the kinds of other income that count as operating revenue.
     """
     stats = result[METRICS].describe(percentiles=[0.25, 0.5, 0.75]).T
@@ -90,6 +101,7 @@ def summary(result: pd.DataFrame, review: pd.DataFrame, shared: pd.DataFrame, in
         + revenue_table(result, counted).to_markdown(index=False),
         "## Where interest expense came from\n\n" + sources.to_markdown(index=False)
         + f"\n\nEstimated interest = long-term debt x {interest_note}.",
+        principal_section(result, principal_note),
         "## Health systems (home office on Worksheet S-2)\n\n"
         "Membership is counted over every in-scope hospital nationwide. Independents include hospitals "
         "whose home office is only their own holding company. "
@@ -140,22 +152,39 @@ def interest_rate(selected: pd.DataFrame, m: dict) -> tuple[float | None, str]:
     return prepare.resolve_interest_rate(m["estimated_interest_rate"], selected)
 
 
-def year_metrics(selected: pd.DataFrame, m: dict, rate: float | None) -> pd.DataFrame:
+def principal_share(cleaned: dict[int, pd.DataFrame], m: dict) -> tuple[float | None, str]:
+    """The share of debt repaid a year that estimates missing principal, and a phrase describing the estimate.
+
+    `cleaned` maps every file year to its national frame. One share serves all years.
+    """
+    if not m["estimate_missing_principal"]:
+        return None, "not estimated (metrics.estimate_missing_principal is off)"
+    if not m["blank_lines_are_zero_when_statement_filed"] and m["estimated_principal_share"] == "median_observed":
+        # Hospitals leave the line blank instead of typing zero, so there is nothing to measure or to estimate.
+        return None, "not estimated (blank lines are not read as zero, so no hospital reports zero notes)"
+    share, source = hist.resolve_principal_share(m["estimated_principal_share"], cleaned)
+    interest_route = (" (or of booked interest / the estimated interest rate, if there is no usable debt figure)"
+                      if m["estimate_missing_interest_from_debt"] else "")
+    return share, f"estimated as a share of long-term debt{interest_route}: {source}"
+
+
+def year_metrics(selected: pd.DataFrame, m: dict, rate: float | None, share: float | None) -> pd.DataFrame:
     """The Phase 2 metrics for one year's cleaned reports."""
     return prepare.compute_metrics(selected, m["counted_other_income"], m["days_in_year"],
-                                   m["assume_zero_interest_when_no_debt"], rate)
+                                   m["assume_zero_interest_when_no_debt"], rate, share,
+                                   m["max_believable_interest_rate"])
 
 
-def earlier_years(history: pd.DataFrame, scope: dict, m: dict) -> tuple[list[pd.DataFrame], dict[int, str]]:
-    """Each earlier year, cleaned and measured by the same rules as the latest, with its own interest rate.
+def earlier_years(cleaned: dict[int, pd.DataFrame], m: dict, share: float | None
+                  ) -> tuple[list[pd.DataFrame], dict[int, str]]:
+    """Each earlier year's cleaned reports, measured by the same rules as the latest, with its own interest rate.
 
     Returns (one yearly_figures frame per year, the interest-rate note for each year).
     """
     frames, notes = [], {}
-    for year, reports in history.groupby("file_year"):
-        selected = clean_year(reports, scope, m)
-        rate, notes[int(year)] = interest_rate(selected, m)
-        frames.append(hist.yearly_figures(year_metrics(selected, m, rate), int(year)))
+    for year, selected in cleaned.items():
+        rate, notes[year] = interest_rate(selected, m)
+        frames.append(hist.yearly_figures(year_metrics(selected, m, rate, share), year))
     return frames, notes
 
 
@@ -169,7 +198,8 @@ def history_section(result: pd.DataFrame, years: pd.DataFrame, notes: dict[int, 
         f"## Multi-year figures (for HUD Section 242's {needed}-year test)\n\n"
         "Each earlier CMS file is cleaned by the same rules as the latest. A year is usable when both its "
         "operating margin and its debt service coverage can be calculated. These figures feed only the "
-        "HUD/bank rung and the cap on non-operating income (last section); everything else uses the latest year.\n\nEstimated interest rate, by file year:\n\n" + rates,
+        "HUD/bank rung, the cap on non-operating income (last section) and the share that estimates loan "
+        "principal; everything else uses the latest year.\n\nEstimated interest rate, by file year:\n\n" + rates,
         "### By file year\n\n" + hist.year_table(years).to_markdown(index=False),
         "### Usable years per hospital\n\nFewer than "
         f"{needed}: the HUD/bank rung applies HUD's floors to the latest year alone.\n\n" + usable.to_markdown(index=False),
@@ -208,10 +238,12 @@ def main() -> None:
     selected = with_systems(selected, cfg["systems"])
     # Also nationwide, so a one-state run estimates interest with the same rate.
     rate, interest_note = interest_rate(selected, m)
+    cleaned = {int(year): clean_year(reports, scope, m) for year, reports in history.groupby("file_year")}
+    share, principal_note = principal_share({**cleaned, latest_year: selected}, m)
     selected = selected[selected["state"].isin(states.resolve_states(cfg["states"]))].reset_index(drop=True)
-    result = year_metrics(selected, m, rate)[OUTPUT]
+    result = year_metrics(selected, m, rate, share)[OUTPUT]
 
-    earlier, notes = earlier_years(history, scope, m)
+    earlier, notes = earlier_years(cleaned, m, share)
     years = pd.concat([hist.yearly_figures(result, latest_year), *earlier], ignore_index=True)
     years = years[years["ccn"].isin(result["ccn"])].reset_index(drop=True)
     result = result.merge(hist.multi_year_summary(years, latest_year, needed), on="ccn", how="left")
@@ -225,10 +257,11 @@ def main() -> None:
     result.merge(hist.wide_columns(years), on="ccn", how="left").to_csv(report_dir / "phase2_metrics.csv", index=False)
     (report_dir / "phase2_summary.md").write_text(
         summary(result, systems.review_table(result), systems.shared_balance_sheet_table(selected), interest_note,
-                m["counted_other_income"]) + "\n\n"
+                principal_note, m["counted_other_income"]) + "\n\n"
         + history_section(result, years, {**notes, latest_year: interest_note}, needed) + "\n\n"
         + cap_section(result, years, cap_years), encoding="utf-8")
     print(f"Estimated interest uses {interest_note}.")
+    print(f"Missing loan principal is {principal_note}.")
     print(f"{len(hospitals)} reports -> {len(result)} hospitals in scope; "
           f"{int((result['usable_years'] >= needed).sum())} have {needed} usable years. Wrote tables 'metrics' and "
           "'metrics_history', reports/phase2_metrics.csv and reports/phase2_summary.md")

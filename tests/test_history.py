@@ -102,3 +102,37 @@ def test_yearly_figures_blank_out_income_that_was_not_itemised() -> None:
         other_income_operating=[30.0, 0.0], other_income_government=0.0, other_income_non_operating=[20.0, 0.0])
     out = history.yearly_figures(frame, 2024)["other_income_non_operating"]
     assert out.iloc[0] == 20.0 and pd.isna(out.iloc[1])  # B's lines do not explain its total, so zero is not a fact
+
+
+def debt_reports(rows: list[tuple]) -> pd.DataFrame:
+    """One year's cleaned reports: (ccn, long-term debt, short-term notes)."""
+    frame = pd.DataFrame(rows, columns=["ccn", "mortgage_payable", "notes_loans_short_term"])
+    return frame.assign(notes_payable=0.0, unsecured_loans=0.0)
+
+
+def test_principal_share_is_the_median_yearly_fall_in_debt() -> None:
+    reports = {
+        2022: debt_reports([("A", 100.0, 0.0), ("B", 100.0, 0.0), ("C", 100.0, 5.0), ("D", 100.0, 0.0), ("E", 0.0, 0.0)]),
+        2023: debt_reports([("A", 96.0, 0.0), ("B", 120.0, 0.0), ("C", 50.0, 0.0), ("D", 0.0, 0.0), ("E", 100.0, 0.0)]),
+        2024: debt_reports([("A", 72.0, 0.0), ("B", 114.0, 0.0), ("F", 10.0, 0.0)]),
+    }
+    # 2022-23: A falls 4%, B rises 20%; C reported notes, D paid its debt off and E had none, so they are left out.
+    # 2023-24: A falls 25%, B 5%. Median of -20%, 4%, 5%, 25% = 4.5%.
+    share, used = history.median_principal_share(reports)
+    assert share == pytest.approx(0.045) and used == 4
+
+
+def test_principal_share_only_compares_consecutive_years() -> None:
+    reports = {2021: debt_reports([("A", 100.0, 0.0)]), 2024: debt_reports([("A", 50.0, 0.0)])}
+    with pytest.raises(ValueError, match="Set metrics.estimated_principal_share to a number"):
+        history.median_principal_share(reports)
+
+
+def test_principal_share_needs_two_years_unless_config_gives_a_number() -> None:
+    one_year = {2024: debt_reports([("A", 100.0, 0.0)])}
+    with pytest.raises(ValueError, match="Set metrics.estimated_principal_share to a number"):
+        history.resolve_principal_share("median_observed", one_year)
+    share, note = history.resolve_principal_share(0.05, one_year)
+    assert share == 0.05 and note == "5.00%, set in config.yaml"
+    with pytest.raises(ValueError, match="must be"):
+        history.resolve_principal_share("typical", one_year)

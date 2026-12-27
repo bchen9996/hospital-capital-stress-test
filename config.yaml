@@ -22,8 +22,9 @@ data:
   cost_report_url: "https://data.cms.gov/sites/default/files/2026-10/46b1f5a0-a9dd-4431-beee-2ee7194b4135/CostReport_2024_Final.csv"
   # Earlier years, read the same way and cleaned by the same rules. They feed only HUD
   # Section 242's three-year test (24 CFR 242.16(a)(2)) on the capital ladder, the average that
-  # caps non-operating income in the stress test, and the three-year figures shown in the Phase 2
-  # report and the dashboard. The latest year above drives everything else.
+  # caps non-operating income in the stress test, the share that estimates missing loan principal,
+  # and the three-year figures shown in the Phase 2 report and the dashboard. The latest year above
+  # drives everything else.
   earlier_years:
     2023:
       cost_report_url: "https://data.cms.gov/sites/default/files/2026-10/e48e1326-aeeb-4ad4-acf6-a506871b6d20/CostReport_2023_Final.csv"
@@ -99,6 +100,24 @@ metrics:
   # above zero: 4.29% over 1,485 hospitals in the FY2024 file. Computed before the state filter,
   # so a one-state run uses the same rate. A number here (e.g. 0.05) overrides it.
   estimated_interest_rate: median_reported
+  # ASSUMPTION: the cost report has no loan-principal line, so short-term notes and loans stand in
+  # for it. Where a hospital reports none of those (a blank line, read as zero) but has long-term
+  # debt, principal = that debt x the share below. Where it books interest but shows no usable
+  # long-term debt, its debt is taken to be interest / the interest rate above, then the same share
+  # applies; estimate_missing_interest_from_debt: false turns this second kind off too. Reported notes
+  # are never changed, and every estimate is flagged. false: such hospitals count as repaying nothing.
+  estimate_missing_principal: true
+  # ASSUMPTION: long-term debt is too small to be the debt behind a hospital's interest when booked
+  # interest is more than this share of it. Principal is then estimated from the interest instead.
+  # Texas Health Harris Methodist books $18.7M of interest against $39K of debt. No ordinary loan
+  # costs 25% a year. The cutoff matters little: it catches 45 hospitals at 25%, 48 at 20%, 40 at 30%.
+  max_believable_interest_rate: 0.25
+  # SOURCED (from the data): "median_observed" = the median yearly fall in long-term debt across
+  # the loaded years, for in-scope hospitals nationwide with debt in both years and no short-term
+  # notes in the first: 3.13% over 1,255 comparisons in the FY2022-24 files. It is net of new
+  # borrowing, so scheduled principal is probably higher. The same share is used for every year.
+  # A number here (e.g. 0.04) overrides it.
+  estimated_principal_share: median_observed
 
 # Health-system membership (Phase 2), from the home office on Worksheet S-2: its CMS
 # chain number (line 140, column 2) and its name (line 141). Hospitals are grouped by
@@ -328,7 +347,7 @@ capital_ladder:
     # HUD's coverage ratio is (net income + interest + depreciation + amortization) / (current
     # portion of long-term debt + interest), which is how this tool computes EBIDA / debt service,
     # except that HUD takes the current portion from the previous year's statement and this tool
-    # uses the same year's. Cost reports are not the audited statements HUD requires.
+    # uses the same year's short-term notes, or its estimate where there are none. Cost reports are not the audited statements HUD requires.
     # ONE-YEAR STAND-IN: a hospital with fewer than `years` usable cost reports is tested on the
     # latest year alone, and its reason says so. Banks publish no standard, so HUD's tests stand
     # in for both.

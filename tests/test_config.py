@@ -88,3 +88,11 @@ def test_non_operating_income_cap_uses_years_that_are_loaded() -> None:
 
 def test_shared_balance_sheet_setting_is_a_switch() -> None:
     assert isinstance(CFG["metrics"]["shared_balance_sheet_is_missing"], bool)
+
+
+def test_missing_principal_setting_is_measured_or_a_small_share() -> None:
+    m = CFG["metrics"]
+    assert isinstance(m["estimate_missing_principal"], bool)
+    share = m["estimated_principal_share"]
+    assert share == "median_observed" or 0 < share < 0.5
+    assert 0.1 <= m["max_believable_interest_rate"] <= 1
