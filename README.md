@@ -196,27 +196,27 @@ which would understate both shares, Medicaid especially. Not yet confirmed.
   treated like booked interest: it is assumed to sit inside the hospital's reported expenses, so
   EBIDA adds it back and debt service includes it. Turn off with `estimate_missing_interest_from_debt`
   (this also turns off principal estimated from interest, below).
-  This covers 846 hospitals; 566 still have no usable interest figure.
+  This covers 842 hospitals; 571 still have no usable interest figure.
 - **Loan principal:** many hospitals owe money but report no short-term notes. The tool used to read that as
-  repaying nothing, which overstated what they could afford. Now it estimates the principal for 1,133 hospitals
-  (503 of them independent):
-  - **Long-term debt on the balance sheet (664 hospitals):** principal = long-term debt × 3.13%.
+  repaying nothing, which overstated what they could afford. Now it estimates the principal for 1,130 hospitals
+  (502 of them independent):
+  - **Long-term debt on the balance sheet (661 hospitals):** principal = long-term debt × 3.15%.
   - **Interest booked, but no usable long-term debt figure (469 hospitals):** the debt is taken to be interest ÷ the
-    4.29% rate above, and then the same 3.13% applies.
-    - 424 of them show no long-term debt, or a figure that cannot be used. Most of these (339) report "other long-term
+    4.29% rate above, and then the same 3.15% applies.
+    - 424 of them show no long-term debt, or a figure that cannot be used. Most of these (337) report "other long-term
       liabilities", which the tool does not count as debt because that line also holds things like pensions and leases.
     - The other 45 show debt far too small to explain their interest. Texas Health Harris Methodist books $18.7M of
       interest against $39K of debt. The test is interest above 25% of the debt (`max_believable_interest_rate`, this
       tool's assumption). The exact cutoff matters little: 20% would catch 48 hospitals and 30% would catch 40.
-  - **Where 3.13% comes from:** it is the median yearly fall in long-term debt in the 2022–2024 cost reports themselves, over
-    1,255 comparisons of one year with the next. They cover hospitals nationwide that had debt in both years and no
+  - **Where 3.15% comes from:** it is the median yearly fall in long-term debt in the 2022–2024 cost reports themselves, over
+    1,249 comparisons of one year with the next. They cover hospitals nationwide that had debt in both years and no
     short-term notes in the first. A level-payment loan at 4.29% with about 20 years left repays the same share.
     One share is used for all three years.
   - **Why reported notes are kept as they are:** among hospitals with notes whose long-term debt fell by less than 30%,
     the notes were about equal to the fall (median ratio 1.02 to 1.03). Missing or negative notes still leave debt
     service blank.
-  - **Effect:** $2.9B a year of principal is added. 31 primary matches moved to a lower rung, and 59 stand-alone matches did.
-    Hospitals with negative baseline headroom went from 933 to 967. No match changed for a hospital without
+  - **Effect:** $2.9B a year of principal is added. 31 primary matches moved to a lower rung, and 61 stand-alone matches did.
+    Hospitals with negative baseline headroom went from 932 to 965. No match changed for a hospital without
     an estimate. In Missouri no primary match changed, and one stand-alone match did (St. Luke's East, a system member).
   - **It is probably still too low.** The share is net of new borrowing: debt rose in about a third of the comparisons.
     So headroom may still be somewhat overstated.
@@ -228,33 +228,44 @@ which would understate both shares, Medicaid especially. Not yet confirmed.
   has about $10M of patient revenue but reports $285M of long-term debt, because it, South Georgia Medical Center and
   SGMC Lanier each filed the same one. The tool used to estimate $12.2M of yearly interest for Berrien from that debt, more
   than its total operating expenses.
-  - **Test:** another in-scope hospital reports the same total assets, to the dollar. That finds 49 hospitals in 19
-    groups in the 2024 file; `reports/phase2_summary.md` lists them. Totals of $1 are ignored: three
-    Oklahoma hospitals typed that as a placeholder.
-  - **What happens:** every balance sheet figure other than zero (cash, investments, debt, fixed assets,
-    accumulated depreciation, net assets) is treated as missing. Interest the hospital booked itself is kept.
+  - **Test:** another in-scope hospital's balance sheet agrees on at least two figures of $1M or more, each to within
+    $2. The figures compared are total assets, cash, investments, each debt line, other long-term liabilities, fixed
+    assets, accumulated depreciation and net assets. That finds 56 hospitals in 21 groups in the 2024 file;
+    `reports/phase2_summary.md` lists them.
+  - **Why not just the same total assets:** the first version of this rule needed the totals to match to the dollar, which
+    found 49. It missed copies that differ by rounding, such as Harrington Memorial and HealthAlliance-Clinton in
+    Massachusetts ($2 apart), and copies with a few lines changed, such as Sutter's Mills-Peninsula and Maternity & Surgery
+    Center (about $16,000 apart). Allowing a wider gap in the total would not work, because unrelated hospitals can land
+    close together: a UCLA hospital and one in Florida are $30 apart.
+  - **The settings are this tool's assumptions, but matter little.** Any allowance from $2 to $100 finds the same hospitals in
+    each of the three files. At $1,000 unrelated pairs appear in two of them. The $1M floor keeps out petty cash, round
+    sums and the $1 that three Oklahoma hospitals typed as a placeholder.
+  - **What happens:** every balance sheet line (cash, investments, debt, fixed assets, accumulated depreciation,
+    net assets) where any hospital in the group reports an amount is treated as missing for all of them. Interest the hospital booked itself is kept.
     The rule applies to each year's file.
-  - **Zeros are kept, blanks included.** A shared debt line that is zero, or blank and so read as zero (see above), still
-    means no debt. Where such a hospital books interest of its own, its principal is estimated from that interest: three
-    Hackensack Meridian campuses show no long-term debt but each book $3M to $6.5M of interest.
-  - **They count as one health system**, so their primary match is system-level financing. 40 of the 49 already
-    were members. The other 9 name no home office and had been treated as independent: the three SGMC
-    hospitals, Inspira Vineland and Mullica Hill, the two Northeast Montana hospitals, and Arkansas Heart and Encore.
+  - **A zero is kept only where the whole group agrees.** A debt line that is zero for every hospital, or blank and so read
+    as zero (see above), still means no debt. If one copy shows an amount, a zero on another proves nothing:
+    Harrington shows $2.1M of notes, and HealthAlliance-Clinton none. Where such a hospital books interest of its own, its principal is estimated from that interest: five
+    Hackensack Meridian campuses show no long-term debt but each book $3M to $19M of interest.
+  - **They count as one health system**, so their primary match is system-level financing. 45 of the 56 already
+    were members. The other 11 name no home office and had been treated as independent: the three SGMC
+    hospitals, Inspira Vineland and Mullica Hill, the two Northeast Montana hospitals, Arkansas Heart and Encore,
+    and Harrington and HealthAlliance-Clinton. Such a group is named after its largest hospital, not its real parent.
     Membership is judged on the latest file only.
-  - **Cost:** 30 of the 49 lose their stressed headroom and stand-alone match, and all 49 lose days cash on hand, age of
+  - **Cost:** 35 of the 56 lose their stressed headroom and stand-alone match, and all 56 lose days cash on hand, age of
     plant and debt-to-capitalization where they had them. That is stricter than it needs to be for a main
     campus such as South Georgia Medical Center, which earns most of its group's revenue. Splitting the debt by revenue
     was tried and dropped, because the split would be this tool's invention.
-  - **What it misses:** filings that differ even slightly. Two more Hackensack Meridian hospitals (Ocean and Jersey
-    Shore) are $1 away from the three that match. Sutter's Mills-Peninsula and Maternity & Surgery Center are about
-    $16,000 apart, and both still have interest estimated from the same $285M of debt. All four are system members already, so
-    their primary match is not affected. A group whose other member is a psychiatric, long-term or children's hospital
-    is missed too, because only in-scope hospitals are compared.
+  - **It cannot tell whose balance sheet it is.** Harrington and HealthAlliance-Clinton filed separate ones for 2022 and
+    2023. If one of them filed its own again for 2024 and the other's copy is a mistake, both still lose it.
+  - **What it misses:** small hospitals whose balance sheet has fewer than two figures of $1M or more, and groups whose other
+    member is a psychiatric, long-term or children's hospital, because only in-scope hospitals are compared.
   - **Income is left as filed.** The two Northeast Montana hospitals also filed one income statement for both, so their
     EBIDA is the group's and their operating margins mean little. Neither gets a stand-alone match.
   - **Large debt on its own is not treated as an error.** Holy Cross Hospital in Salt Lake City reports long-term debt of 3.2
     times its patient revenue. No other hospital reports the same balance sheet, so there is no proof it is wrong.
-  - **Switch:** `metrics.shared_balance_sheet_is_missing`.
+  - **Switch:** `metrics.shared_balance_sheet_is_missing`. The test itself is set by `shared_balance_sheet_min_figures`,
+    `shared_balance_sheet_smallest_figure` and `shared_balance_sheet_rounding`.
 
 Each hospital carries a `flags` column listing which of these caveats apply to it, and an
 `interest_source` column: `booked`, `assumed zero`, `estimated` or `missing`. `principal_source` does the same
@@ -285,7 +296,7 @@ the home office's CMS **chain number** and its **name**. `src/hcap/systems.py` u
    WPS, First Coast, National Government Services) as the home office. Those names are treated
    as blank (`systems.ignore_names`).
 
-2,747 of the 4,444 hospitals are system members. `reports/phase2_summary.md` lists the largest
+2,749 of the 4,444 hospitals are system members. `reports/phase2_summary.md` lists the largest
 40 systems and a **"systems to check"** table: every system whose hospitals file under more than
 one chain number, which is where a wrong grouping would show up.
 
@@ -306,7 +317,7 @@ Known limits:
 Mosaic 3, Community Health Systems 3, two each for Citizens Memorial, Freeman, Prime and
 University Health). At the time of that change every Missouri financial figure also matched.
 
-**Why it matters:** system hospitals' debt and interest often sit at the parent. Of the 2,211
+**Why it matters:** system hospitals' debt and interest often sit at the parent. Of the 2,208
 system hospitals with a stressed headroom figure, 634 show zero debt service of their own.
 
 ### Multi-year figures (for HUD's three-year test)
@@ -315,27 +326,27 @@ HUD Section 242 judges a hospital on its three most recent years, so Phase 2 als
 2023 and 2022 cost reports. Each earlier file goes through exactly the same rules as the latest:
 one report per hospital, partial years scaled to 12 months, the same blank and interest rules.
 Missing interest is estimated with **that year's** median reported rate, worked out nationally
-from that year's file: 4.00% in 2022 (1,578 hospitals), 4.24% in 2023 (1,548) and 4.29% in 2024.
-Missing loan principal is estimated with the same 3.13% share in every year.
+from that year's file: 4.00% in 2022 (1,575 hospitals), 4.24% in 2023 (1,545) and 4.29% in 2024.
+Missing loan principal is estimated with the same 3.15% share in every year.
 
 A year is **usable** when both its operating margin and its debt service coverage can be
-calculated. Of the 4,444 hospitals, 3,471 have three usable years, 344 have two, 190 have one
-and 439 have none (that includes the latest year, so they cannot be assessed at all).
+calculated. Of the 4,444 hospitals, 3,466 have three usable years, 342 have two, 187 have one
+and 449 have none (that includes the latest year, so they cannot be assessed at all).
 
 - **Aggregate operating margin** = total operating income over the three years ÷ total
   operating revenue. HUD does not define "aggregate"; pooling the years is the plain reading.
 - **Average debt service coverage** is worked out in one of two ways. HUD gives no formula: the first is the
   plain reading of "average", and the second is this tool's assumption:
-  - **Cash flow positive every year (2,271 hospitals):** the mean of the three yearly coverage ratios, over the
+  - **Cash flow positive every year (2,268 hospitals):** the mean of the three yearly coverage ratios, over the
     years that have debt payments. A year with no debt payments is left out of the mean, so it cannot swamp it.
     If no year has debt payments, the test counts as met.
-  - **Cash flow zero or negative in any year (1,200 hospitals):** total cash flow over the three years ÷ total debt
+  - **Cash flow zero or negative in any year (1,198 hospitals):** total cash flow over the three years ÷ total debt
     payments. If no year has debt payments, total cash flow must be positive. A negative ratio cannot be averaged,
     because larger debt payments bring it closer to zero, so more debt would raise the mean. The `coverage_from_totals`
     column marks these hospitals.
 
 Margins have been recovering: the median operating margin was 0.0% in 2022, 2.0% in 2023 and
-3.0% in 2024, and among hospitals with both years usable, 2,320 improved between 2022 and 2024 while 1,209 got worse. Because
+3.0% in 2024, and among hospitals with both years usable, 2,318 improved between 2022 and 2024 while 1,206 got worse. Because
 earlier years were worse, three-year figures are usually tougher than the latest year alone.
 
 `phase2_summary.md` shows these counts; `phase2_metrics.csv` has each year's operating margin and
@@ -463,8 +474,9 @@ gives quotes the source of the threshold it used.
   - The cap on non-operating income later took 72 off, leaving 1,393. Those hospitals still pass HUD's own
     two tests, but their headroom no longer stays positive under stress. One more, Mercy Health System in
     Wisconsin, dropped out when negative patient revenue was treated as missing, leaving 1,392. Four more dropped out when
-    shared balance sheets were, leaving 1,388. Estimating missing loan principal took 25 more, leaving 1,363.
-  - Primary matches on this rung went from 152 to 289 (now 257), "if it stood alone" from 624 to 909 (now 882). The new
+    shared balance sheets were, leaving 1,388. Estimating missing loan principal took 25 more, leaving
+    1,363, and catching shared balance sheets that differ slightly took 2 more, leaving 1,361.
+  - Primary matches on this rung went from 152 to 289 (now 257), "if it stood alone" from 624 to 909 (now 881). The new
     primary matches came from CDFI/NMTC (76), USDA (40) and grants/affiliation (22), and 1 left.
   - **Government appropriations** are left out, because HUD counts them only at its discretion, when
     they have been received reliably. 147 hospitals fail the margin test but would meet it with them
@@ -501,9 +513,9 @@ gives quotes the source of the threshold it used.
   against the hospital's own debt payments or a typical bond issuer's (2.5% of net patient
   revenue), whichever is larger. Without this, a hospital with little or no debt passed almost
   automatically. In practice stressed EBIDA must be at least 7.5% of net patient revenue.
-  - Of the 3,736 hospitals with headroom figures, 2,566 carry less than the typical load, so they
+  - Of the 3,731 hospitals with headroom figures, 2,562 carry less than the typical load, so they
     are tested on it. The median hospital's own payments are about 1.3% of revenue.
-  - When this rule was added, 589 hospitals met the rung (507 after the cap on non-operating income, and 498 now that missing
+  - When this rule was added, 589 hospitals met the rung (507 after the cap on non-operating income, and 497 now that missing
     loan principal is estimated), against 885 when only existing debt counted. No hospital gained it.
     Of the 296 that lost it, 96 have no debt payments and 200 have payments below the typical load.
   - Primary matches on this rung went from 201 to 136 when this rule was added (now 100, after the later changes). Of those 65 hospitals, 28 moved to HUD/bank,
@@ -522,7 +534,7 @@ gives quotes the source of the threshold it used.
 - **Alternates** are the other rungs it qualifies for. Each rung, met or not, gets a
   plain-English reason in `match_details`.
 - **Cannot assess:** hospitals with no baseline or no stressed headroom figure get no
-  standalone match: 708 of 4,444 hospitals. 536 of them are system members, whose primary
+  standalone match: 713 of 4,444 hospitals. 541 of them are system members, whose primary
   match is still system-level, which leaves 172 independent hospitals with no match at all.
 - **Estimated rent** for rung 6 is the larger of two figures:
   1. 7.05% (an average healthcare property yield) × the net book value of fixed assets;
@@ -532,14 +544,14 @@ gives quotes the source of the threshold it used.
   Book value alone made old buildings look too cheap to rent, because they are written down on the books. Across
   hospitals with fixed assets, the median rent came to 2.6% of patient revenue, and 140 of the 784 hospitals that
   passed had rent below 1%. (The same 7.05% on original cost, before depreciation, would give a median of 6.4%.)
-  - The 5% sets the rent for 3,209 of the 3,691 hospitals tested on this rung.
+  - The 5% sets the rent for 3,206 of the 3,684 hospitals tested on this rung.
   - Adding the 5% took the rung from 784 hospitals to 434: 350 lost it and none gained it. No primary match
     changed, because this rung is never the primary match. Three more dropped out because their fixed assets
     turned out to be on a shared balance sheet, and 17 when missing loan principal was estimated, leaving 414.
   - Using the 5% as a floor is this tool's assumption. The range is one landlord's description of its own leases in
     2022, and it does not separate general hospitals from other types. It says "net revenue"; this tool applies it to
     net patient revenue.
-  - A real lease would be priced on an appraisal. Where a hospital reports no usable fixed-asset figure (45 of those
+  - A real lease would be priced on an appraisal. Where a hospital reports no usable fixed-asset figure (47 of those
     with headroom figures), there is nothing to estimate from, so this rung reads as unknown.
 - **The sale-leaseback bar is converted to match this tool's cash flow.** Medical Properties Trust's
   hospital tenants cover their rent 2.8 times, but that counts cash flow *before* management fees. EBIDA
@@ -634,8 +646,8 @@ relying on them.
 | Sale-leaseback rent floor | 5% of net patient revenue | "our rent typically represents approximately 5% to 7% of a hospital's net revenue": Medical Properties Trust's CEO, [Q2 2022 earnings call transcript](https://allmind.ai/earnings/event/bt_MPW_2022_Q2) | Aug 3, 2022 | sourced figure, use as a floor is an assumption |
 | Sale-leaseback lease term | 20 years | Medical Properties Trust's recent hospital leases (15 and 20 years) | 2026 | sourced |
 | Sale-leaseback coverage bar | 2.3x = 2.8 × (2.57 ÷ 3.09) | 2.8x: general acute care tenants' rent coverage before management fees (EBITDARM ÷ rent, 12 months to Q1 2026), [Medical Properties Trust 2Q 2026 supplemental](https://s206.q4cdn.com/146646187/files/doc_financials/2026/q2/2Q-2026-Supplemental-FINAL.pdf), p. 13. 2.57x and 3.09x: hospital landlords' median coverage after and before management fees, Stifel data in [The Appraisal Journal](https://appraisalinstitute.org/getmedia/b18daf18-9821-4783-9e7f-c072f75e4fff/taj_issue_4-23_feat1_leased_fee_ch_18.pdf), Issue 4 2023, p. 223. Typical coverage of current tenants, not an underwriting minimum. | Q1 2026; Mar 2019 | sourced figures, conversion is an assumption |
-| Estimated interest rate | 4.29% (2023 file: 4.24%; 2022 file: 4.00%) | Median of booked interest ÷ long-term debt in the cost reports themselves (1,485 hospitals in 2024; 1,548 and 1,578 in the earlier files), each year from its own file | each file | sourced (data) |
-| Estimated loan principal | 3.13% of long-term debt a year | Median yearly fall in long-term debt in the cost reports themselves (1,255 comparisons between consecutive years), for hospitals that report no short-term notes. Using it as the principal a hospital owes is this tool's assumption. | 2022–2024 files | sourced figure (data), use is an assumption |
+| Estimated interest rate | 4.29% (2023 file: 4.24%; 2022 file: 4.00%) | Median of booked interest ÷ long-term debt in the cost reports themselves (1,485 hospitals in 2024; 1,545 and 1,575 in the earlier files), each year from its own file | each file | sourced (data) |
+| Estimated loan principal | 3.15% of long-term debt a year | Median yearly fall in long-term debt in the cost reports themselves (1,249 comparisons between consecutive years), for hospitals that report no short-term notes. Using it as the principal a hospital owes is this tool's assumption. | 2022–2024 files | sourced figure (data), use is an assumption |
 | Largest believable interest rate | 25% of long-term debt | None. Booked interest above this means the debt figure is too small to use, so principal is estimated from the interest | n/a | assumption |
 | Medicaid cut | 14% | CBO via [KFF](https://www.kff.org/medicaid/allocating-cbos-estimates-of-federal-medicaid-spending-reductions-across-the-states-enacted-reconciliation-package/): $911B, 14% of federal Medicaid spending, 2025–2034 | 2025 law | anchored scenario |
 | Volume drop | 11% | [Kaufman Hall National Hospital Flash Report, December 2020](https://www.kaufmanhall.com/sites/default/files/documents/2020-12/Dec.%202020%20National%20Hospital%20Flash%20Report_KaufmanHall.pdf): adjusted discharges −11.1%, January–November 2020 | 2020 | anchored scenario |
@@ -677,11 +689,11 @@ streamlit run app.py
   the parent borrows. Their debt service reads as zero and their headroom is overstated. They
   are identified and routed to system-level financing, but the system's own debt is not
   measured: that needs the system's audited financial statements, which are not CMS data.
-- 846 hospitals' interest is an estimate (long-term debt × the 4.29% median reported rate).
-- 1,133 hospitals' loan principal is an estimate, and probably a low one (see "Loan principal" in the
-  [rules](#rules-applied-before-the-formulas)). Another 2,222 use short-term notes in its place.
-- 708 of the 4,444 hospitals get no stressed headroom:
-  - 647 have no baseline headroom. 566 of them have no usable interest figure and no usable
+- 842 hospitals' interest is an estimate (long-term debt × the 4.29% median reported rate).
+- 1,130 hospitals' loan principal is an estimate, and probably a low one (see "Loan principal" in the
+  [rules](#rules-applied-before-the-formulas)). Another 2,221 use short-term notes in its place.
+- 713 of the 4,444 hospitals get no stressed headroom:
+  - 652 have no baseline headroom. 571 of them have no usable interest figure and no usable
     long-term debt to estimate it from. The other 81 have no balance sheet of their own, unusable debt
     fields, or an income statement too incomplete to give EBIDA.
   - 61 have a baseline but cannot be stressed, almost all because their Medicaid revenue

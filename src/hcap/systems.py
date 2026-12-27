@@ -130,7 +130,7 @@ def add_shared_balance_sheets(df: pd.DataFrame) -> pd.DataFrame:
     """
     out = df.copy()
     out["system_from_balance_sheet"] = out["shared_balance_sheet"] & ~out["system_member"]
-    for _, group in df[df["shared_balance_sheet"]].groupby("total_assets"):
+    for _, group in df[df["shared_balance_sheet"]].groupby("balance_sheet_group"):
         new = group.index[~group["system_member"]]
         out.loc[new, "system_name"] = largest_hospital_group(group)
         out.loc[new, "system_member"] = True
@@ -139,12 +139,12 @@ def add_shared_balance_sheets(df: pd.DataFrame) -> pd.DataFrame:
 
 def shared_balance_sheet_table(df: pd.DataFrame) -> pd.DataFrame:
     """One row per shared balance sheet: the system, its hospitals, and whether this rule made them members."""
-    shared = df[df["shared_balance_sheet"]].sort_values(["system_name", "total_assets", "hospital_name"])
+    shared = df[df["shared_balance_sheet"]].sort_values(["system_name", "balance_sheet_group", "hospital_name"])
     label = shared["hospital_name"] + " (" + shared["state"] + ")"
-    table = shared.assign(label=label).groupby(["system_name", "total_assets"]).agg(
+    table = shared.assign(label=label).groupby(["system_name", "balance_sheet_group"]).agg(
         hospitals=("ccn", "size"), names=("label", "; ".join),
         system_known_only_from_this=("system_from_balance_sheet", lambda x: "yes" if x.any() else "no"))
-    return table.reset_index().drop(columns="total_assets")
+    return table.reset_index().drop(columns="balance_sheet_group")
 
 
 def review_table(df: pd.DataFrame) -> pd.DataFrame:

@@ -4,6 +4,10 @@ Every judgement call (scope, blanks, partial years, what counts as debt and inte
 lives here, so metrics.py stays pure arithmetic.
 """
 
+from collections import Counter
+from itertools import chain
+
+import numpy as np
 import pandas as pd
 
 from hcap import metrics, other_income
@@ -14,6 +18,8 @@ BALANCE_SHEET_LINES = [
 ]
 # Everything read from the balance sheet, which is the group's when several hospitals file the same one.
 SHARED_LINES = [*BALANCE_SHEET_LINES, "total_fixed_assets", "accumulated_depreciation", "total_fund_balances"]
+# Compared between hospitals to find a shared balance sheet.
+COMPARED_FIGURES = ["total_assets", *SHARED_LINES]
 INCOME_LINES = ["other_income", "other_expenses", *other_income.COLUMNS.values()]
 
 # Amounts that accumulate over the reporting period, so a short period needs scaling up.
@@ -47,27 +53,54 @@ def drop_unusable_revenue(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def shared_balance_sheet(total_assets: pd.Series) -> pd.Series:
-    """True where another hospital reports the same total assets, to the dollar.
+def agreeing_pairs(amounts: pd.Series, smallest: float, rounding: float) -> list[tuple[int, int]]:
+    """Pairs of rows whose amounts are within `rounding` dollars of each other.
 
-    Two hospitals do not own exactly the same amount by chance: the campuses of one organization
-    each filed the whole organization's balance sheet. Blank, zero and negative totals never match,
-    nor does $1, which three hospitals typed as a placeholder in the FY2024 file.
+    Amounts smaller than `smallest` (ignoring the sign) are skipped, as are blanks. `amounts` needs a
+    unique, sortable index. Sorting first means only neighbours have to be compared.
     """
-    return (total_assets > 1) & total_assets.duplicated(keep=False)
+    usable = amounts[amounts.abs() >= smallest].sort_values()
+    rows, values = usable.index.tolist(), usable.to_numpy(dtype=float)
+    pairs: list[tuple[int, int]] = []
+    for step in range(1, len(values)):
+        close = np.flatnonzero(values[step:] - values[:-step] <= rounding)
+        if not len(close):  # no two amounts this far apart in the order are close, so none further apart are
+            break
+        pairs += [(min(rows[i], rows[i + step]), max(rows[i], rows[i + step])) for i in close]
+    return pairs
 
 
-def drop_shared_balance_sheet(df: pd.DataFrame) -> pd.DataFrame:
-    """Blank balance sheet lines that belong to a whole group, and record where in `shared_balance_sheet`.
+def balance_sheet_groups(df: pd.DataFrame, min_figures: int, smallest: float, rounding: float) -> pd.Series:
+    """A number shared by the hospitals that filed one balance sheet, missing for all other hospitals.
 
-    `df` has one row per hospital, for one file year. A line of zero (or blank and already read as
-    zero) is kept as zero for each hospital. Total assets are kept, because they identify the group.
-    The income statement is left alone: it is nearly always each hospital's own.
+    Two hospitals filed the same one when at least `min_figures` of COMPARED_FIGURES agree (see
+    agreeing_pairs). One figure can agree by chance; two large ones do not. Hospitals linked through
+    a third are in one group.
+    """
+    counts = Counter(chain.from_iterable(agreeing_pairs(df[col], smallest, rounding) for col in COMPARED_FIGURES))
+    group: dict[int, int] = {}
+    for (a, b), figures in counts.items():
+        if figures >= min_figures:
+            joined = {group.setdefault(a, a), group.setdefault(b, b)}
+            group.update({row: min(joined) for row, g in group.items() if g in joined})
+    return pd.Series(df.index.map(group), index=df.index, dtype="Int64")
+
+
+def drop_shared_balance_sheet(df: pd.DataFrame, min_figures: int, smallest: float, rounding: float) -> pd.DataFrame:
+    """Blank balance sheet lines that belong to a whole group, and record where.
+
+    `df` has one row per hospital, for one file year. Adds `balance_sheet_group` (see
+    balance_sheet_groups, which explains the settings) and `shared_balance_sheet` (true or false).
+    A line stays zero only where no hospital in the group reports an amount on it: one copy showing
+    zero debt proves nothing when another copy shows some. Total assets are kept as filed. The income
+    statement is left alone: it is nearly always each hospital's own.
     """
     out = df.copy()
-    out["shared_balance_sheet"] = shared_balance_sheet(df["total_assets"])
+    out["balance_sheet_group"] = balance_sheet_groups(df, min_figures, smallest, rounding)
+    out["shared_balance_sheet"] = out["balance_sheet_group"].notna()
     for col in SHARED_LINES:
-        out[col] = out[col].mask(out["shared_balance_sheet"] & (out[col] != 0))
+        has_amount = out[col].fillna(0) != 0
+        out[col] = out[col].mask(has_amount.groupby(out["balance_sheet_group"]).transform("any").eq(True))
     return out
 
 

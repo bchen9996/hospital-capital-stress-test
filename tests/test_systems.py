@@ -94,29 +94,29 @@ def test_review_table_lists_systems_spanning_chain_numbers() -> None:
     assert review.loc[0, "chain_numbers"] == "HB1812, HB1815"
 
 
-def shared(names: list[str | None], shared_flags: list[bool], totals: list[float]) -> pd.DataFrame:
+def shared(names: list[str | None], shared_flags: list[bool], groups: list[int | None]) -> pd.DataFrame:
     """Hospitals after assign_systems, with who shares a balance sheet; the second one has the most revenue."""
     df = pd.DataFrame({
         "ccn": [str(i) for i in range(len(names))], "hospital_name": [f"HOSPITAL {i}" for i in range(len(names))],
-        "state": "GA", "system_name": pd.Series(names, dtype=object), "total_assets": totals,
+        "state": "GA", "system_name": pd.Series(names, dtype=object), "balance_sheet_group": groups,
         "shared_balance_sheet": shared_flags, "net_patient_revenue": [None, 90.0, 20.0, 500.0][:len(names)]})
     return systems.add_shared_balance_sheets(df.assign(system_member=df["system_name"].notna()))
 
 
 def test_hospitals_sharing_a_balance_sheet_become_one_system_named_after_the_largest() -> None:
-    out = shared([None] * 4, [True, True, True, False], [5.0, 5.0, 5.0, 6.0])
+    out = shared([None] * 4, [True, True, True, False], [0, 0, 0, None])
     assert out["system_name"].tolist()[:3] == ["HOSPITAL 1 group"] * 3 and pd.isna(out["system_name"].iloc[3])
     assert out["system_member"].tolist() == [True, True, True, False] == out["system_from_balance_sheet"].tolist()
 
 
 def test_shared_balance_sheet_keeps_a_known_system_and_extends_it() -> None:
-    out = shared(["Acme", None, "Bond", "Bond"], [True] * 4, [5.0, 5.0, 6.0, 6.0])
+    out = shared(["Acme", None, "Bond", "Bond"], [True] * 4, [0, 0, 2, 2])
     assert out["system_name"].tolist() == ["Acme", "Acme", "Bond", "Bond"]
     assert out["system_from_balance_sheet"].tolist() == [False, True, False, False]
 
 
 def test_shared_balance_sheet_table_lists_each_group_once() -> None:
-    table = systems.shared_balance_sheet_table(shared([None, None, "Bond", "Bond"], [True] * 4, [5.0, 5.0, 6.0, 6.0]))
+    table = systems.shared_balance_sheet_table(shared([None, None, "Bond", "Bond"], [True] * 4, [0, 0, 2, 2]))
     assert table["hospitals"].tolist() == [2, 2]
     assert table["names"].iloc[0] == "HOSPITAL 2 (GA); HOSPITAL 3 (GA)"  # no pipes: they would break the Markdown table
     assert table["system_known_only_from_this"].tolist() == ["no", "yes"]

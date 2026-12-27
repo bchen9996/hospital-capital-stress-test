@@ -1,19 +1,19 @@
 # Phase 4 capital match summary
 
-4444 hospitals in 51 states (incl. DC), 2747 of them in a multi-hospital system (primary match: system-level financing). Each rung is a screen, not an eligibility decision. Thresholds come from config.yaml, where each is labelled SOURCED or PLACEHOLDER (see the README's 'Where the numbers come from').
+4444 hospitals in 51 states (incl. DC), 2749 of them in a multi-hospital system (primary match: system-level financing). Each rung is a screen, not an eligibility decision. Thresholds come from config.yaml, where each is labelled SOURCED or PLACEHOLDER (see the README's 'Where the numbers come from').
 
 ## Matches by rung
 
 | rung                                                       |   primary match |   if it stood alone (all hospitals) |   if it stood alone (system members only) |   listed as alternate |
 |:-----------------------------------------------------------|----------------:|------------------------------------:|------------------------------------------:|----------------------:|
-| System-level financing                                     |            2747 |                                   0 |                                         0 |                     0 |
-| Grants / affiliation / Rural Emergency Hospital conversion |             570 |                                1232 |                                       662 |                     0 |
-| USDA Community Facilities loan                             |             218 |                                 371 |                                       153 |                  1106 |
-| CDFI / New Markets Tax Credits                             |             380 |                                 753 |                                       373 |                   621 |
-| HUD Section 242 / bank loan                                |             257 |                                 882 |                                       625 |                   481 |
-| Tax-exempt municipal bonds                                 |             100 |                                 498 |                                       398 |                     0 |
+| System-level financing                                     |            2749 |                                   0 |                                         0 |                     0 |
+| Grants / affiliation / Rural Emergency Hospital conversion |             570 |                                1230 |                                       660 |                     0 |
+| USDA Community Facilities loan                             |             218 |                                 371 |                                       153 |                  1105 |
+| CDFI / New Markets Tax Credits                             |             378 |                                 752 |                                       374 |                   620 |
+| HUD Section 242 / bank loan                                |             257 |                                 881 |                                       624 |                   480 |
+| Tax-exempt municipal bonds                                 |             100 |                                 497 |                                       397 |                     0 |
 | Sale-leaseback / REIT capital                              |               0 |                                   0 |                                         0 |                   414 |
-| Cannot assess                                              |             172 |                                 708 |                                       536 |                     0 |
+| Cannot assess                                              |             172 |                                 713 |                                       541 |                     0 |
 
 ## HUD Section 242 / bank rung: HUD's tests
 
@@ -21,14 +21,14 @@ Hospitals with headroom figures, system members included (their standalone resul
 
 | group                                                | result                                                           |   count |
 |:-----------------------------------------------------|:-----------------------------------------------------------------|--------:|
-| tested on 3 years                                    | hospitals                                                        |    3444 |
-| tested on 3 years                                    | margin test met outright                                         |    1912 |
+| tested on 3 years                                    | hospitals                                                        |    3439 |
+| tested on 3 years                                    | margin test met outright                                         |    1909 |
 | tested on 3 years                                    | margin test met only through the turnaround exception            |      63 |
 | tested on 3 years                                    | margin test failed, but met if government appropriations counted |     134 |
-| tested on 3 years                                    | coverage test met outright                                       |    2611 |
+| tested on 3 years                                    | coverage test met outright                                       |    2608 |
 | tested on 3 years                                    | coverage test met only through the turnaround exception          |     205 |
-| tested on 3 years                                    | both tests met                                                   |    1943 |
-| tested on 3 years                                    | both met and positive under stress (rung met)                    |    1260 |
+| tested on 3 years                                    | both tests met                                                   |    1941 |
+| tested on 3 years                                    | both met and positive under stress (rung met)                    |    1258 |
 | tested on the latest year alone (fewer usable years) | hospitals                                                        |     291 |
 | tested on the latest year alone (fewer usable years) | margin test met outright                                         |     164 |
 | tested on the latest year alone (fewer usable years) | margin test met only through the turnaround exception            |       0 |
@@ -44,8 +44,8 @@ Hospitals with headroom figures, system members included. Coverage in the worst 
 
 | tested against        |   hospitals |   coverage met |   rung met (coverage and scale) |
 |:----------------------|------------:|---------------:|--------------------------------:|
-| its own debt payments |        1170 |            131 |                              74 |
-| typical debt load     |        2566 |            689 |                             424 |
+| its own debt payments |        1169 |            131 |                              74 |
+| typical debt load     |        2562 |            688 |                             423 |
 
 ## Non-operating income cap
 
@@ -53,11 +53,11 @@ Headroom counts gifts, investments and similar income only up to the hospital's 
 
 | rung                                                       |   meet the rung, no cap |   meet the rung, with cap |   primary match, no cap |   primary match, with cap |
 |:-----------------------------------------------------------|------------------------:|--------------------------:|------------------------:|--------------------------:|
-| Grants / affiliation / Rural Emergency Hospital conversion |                     884 |                       934 |                     534 |                       570 |
-| USDA Community Facilities loan                             |                    1505 |                      1477 |                     211 |                       218 |
-| CDFI / New Markets Tax Credits                             |                    1407 |                      1374 |                     375 |                       380 |
-| HUD Section 242 / bank loan                                |                    1431 |                      1363 |                     276 |                       257 |
-| Tax-exempt municipal bonds                                 |                     579 |                       498 |                     129 |                       100 |
+| Grants / affiliation / Rural Emergency Hospital conversion |                     882 |                       932 |                     534 |                       570 |
+| USDA Community Facilities loan                             |                    1504 |                      1476 |                     211 |                       218 |
+| CDFI / New Markets Tax Credits                             |                    1405 |                      1372 |                     373 |                       378 |
+| HUD Section 242 / bank loan                                |                    1429 |                      1361 |                     276 |                       257 |
+| Tax-exempt municipal bonds                                 |                     578 |                       497 |                     129 |                       100 |
 | Sale-leaseback / REIT capital                              |                     461 |                       414 |                       0 |                         0 |
 
 ## Location data coverage
@@ -150,7 +150,7 @@ Headroom counts gifts, investments and similar income only up to the hospital's 
 | KS      |                       41 |                                                           37 |                               16 |                               21 |                             5 |                            2 |               8 |
 | KY      |                       62 |                                                            2 |                                5 |                                9 |                             7 |                            2 |               1 |
 | LA      |                       43 |                                                           18 |                                4 |                               12 |                            19 |                            3 |              11 |
-| MA      |                       40 |                                                           10 |                                0 |                                5 |                             2 |                            1 |               2 |
+| MA      |                       42 |                                                           10 |                                0 |                                3 |                             2 |                            1 |               2 |
 | MD      |                       32 |                                                            4 |                                0 |                                3 |                             2 |                            1 |               1 |
 | ME      |                       18 |                                                            4 |                                5 |                                3 |                             2 |                            0 |               1 |
 | MI      |                       98 |                                                            6 |                                6 |                                6 |                             4 |                            0 |               7 |

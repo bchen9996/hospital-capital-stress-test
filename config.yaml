@@ -83,11 +83,21 @@ metrics:
   # A blank line is read as zero when the hospital filed that statement
   # (balance sheet lines need total assets; income lines need net income).
   blank_lines_are_zero_when_statement_filed: true
-  # ASSUMPTION: hospitals reporting the same total assets, to the dollar, each filed one
+  # ASSUMPTION: hospitals whose balance sheets agree on the figures below each filed one
   # balance sheet for all of them (SGMC Berrien, with $10M of patient revenue, reports its group's $285M of
-  # debt). true: every non-zero balance sheet line is treated as missing for them, and they count
-  # as one health system. A line of zero stays zero. false: use the figures as filed.
+  # debt). true: every balance sheet line where any of them reports an amount is treated as missing for all
+  # of them, and they count as one health system. A line that is zero for all stays zero. false: use the
+  # figures as filed.
   shared_balance_sheet_is_missing: true
+  # ASSUMPTION: two hospitals share a balance sheet when at least this many figures agree (total assets,
+  # cash, investments, each debt line, other liabilities, fixed assets, depreciation, net assets).
+  shared_balance_sheet_min_figures: 2
+  # Figures smaller than this (in dollars) are not compared. Petty cash and round sums can agree by
+  # chance: two Baptist Health hospitals in Florida both show $1,000 of cash and $204,000 of other liabilities.
+  shared_balance_sheet_smallest_figure: 1000000
+  # Figures this many dollars apart still agree, because copies of one balance sheet are rounded
+  # differently. Anything from 2 to 100 finds the same hospitals in all three files; at 1,000, unrelated ones pair up.
+  shared_balance_sheet_rounding: 2
   # ASSUMPTION: a hospital that reports no interest and shows no debt on its balance
   # sheet pays zero interest. Others with no reported interest stay blank.
   assume_zero_interest_when_no_debt: true
@@ -114,7 +124,7 @@ metrics:
   max_believable_interest_rate: 0.25
   # SOURCED (from the data): "median_observed" = the median yearly fall in long-term debt across
   # the loaded years, for in-scope hospitals nationwide with debt in both years and no short-term
-  # notes in the first: 3.13% over 1,255 comparisons in the FY2022-24 files. It is net of new
+  # notes in the first: 3.15% over 1,249 comparisons in the FY2022-24 files. It is net of new
   # borrowing, so scheduled principal is probably higher. The same share is used for every year.
   # A number here (e.g. 0.04) overrides it.
   estimated_principal_share: median_observed

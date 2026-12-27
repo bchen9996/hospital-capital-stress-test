@@ -140,7 +140,7 @@ def system_books_note(row: pd.Series) -> str:
     """What a system hospital's own figures leave out."""
     if row.get("shared_balance_sheet"):
         return ("This hospital filed one balance sheet together with other hospitals in its system, so cash, debt and "
-                "other balance sheet figures are treated as missing unless they are zero.")
+                "other balance sheet figures are treated as missing unless they are zero for all of them.")
     return ("These are this hospital's own books. Health systems often carry debt and interest at the "
             "parent, so its debt service may be understated and its headroom overstated.")
 

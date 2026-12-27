@@ -90,6 +90,14 @@ def test_shared_balance_sheet_setting_is_a_switch() -> None:
     assert isinstance(CFG["metrics"]["shared_balance_sheet_is_missing"], bool)
 
 
+def test_shared_balance_sheet_rule_needs_several_large_figures_to_agree_closely() -> None:
+    m = CFG["metrics"]
+    assert isinstance(m["shared_balance_sheet_min_figures"], int) and m["shared_balance_sheet_min_figures"] >= 2
+    assert m["shared_balance_sheet_smallest_figure"] > 0  # or every pair of zeros would agree
+    # wide enough for rounding, and far too narrow to pair unrelated hospitals
+    assert 0 <= m["shared_balance_sheet_rounding"] <= m["shared_balance_sheet_smallest_figure"] / 10_000
+
+
 def test_missing_principal_setting_is_measured_or_a_small_share() -> None:
     m = CFG["metrics"]
     assert isinstance(m["estimate_missing_principal"], bool)

@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from hcap import prepare
+from hcap import prepare, systems
 
 
 def s(*values: float | None) -> pd.Series:
@@ -205,28 +205,92 @@ def test_cap_can_be_turned_off() -> None:
     assert out["recurring_ebida"] == 100.0 and out["flags"] == ""
 
 
-def test_shared_balance_sheet_needs_the_same_real_total() -> None:
-    totals = s(500, 500, 501, None, None, 0, 0, 1, 1)
-    assert prepare.shared_balance_sheet(totals).tolist() == [True, True] + [False] * 7
+def test_agreeing_pairs_allow_for_rounding_and_skip_small_blank_and_zero_amounts() -> None:
+    assert prepare.agreeing_pairs(s(5000, 7000, 5002), 1000, 2) == [(0, 2)]
+    assert prepare.agreeing_pairs(s(5000, 5003), 1000, 2) == []
+    assert prepare.agreeing_pairs(s(-5000, -5001, 5000), 1000, 2) == [(0, 1)]  # the sign has to agree too
+    assert prepare.agreeing_pairs(s(1, 1, 0, 0, None, None, 999, 999), 1000, 2) == []
+    assert prepare.agreeing_pairs(s(1000, 1000), 1000, 0) == [(0, 1)]
+    assert sorted(prepare.agreeing_pairs(s(5000, 5001, 5002), 1000, 2)) == [(0, 1), (0, 2), (1, 2)]
+
+
+def _sheets(**lines: list[float]) -> pd.DataFrame:
+    """Balance sheets with the given lines; every other line is zero."""
+    count = len(next(iter(lines.values())))
+    return pd.DataFrame({**{c: [0.0] * count for c in prepare.COMPARED_FIGURES}, **lines}).astype("float64")
+
+
+def _groups(df: pd.DataFrame) -> list[int | None]:
+    """balance_sheet_groups with two figures of at least 1,000 needed and 2 of rounding allowed."""
+    return [None if pd.isna(g) else int(g) for g in prepare.balance_sheet_groups(df, 2, 1000, 2)]
+
+
+def test_one_agreeing_figure_is_not_a_shared_balance_sheet_but_two_are() -> None:
+    assert _groups(_sheets(total_assets=[9000, 9000], cash=[2000, 3000])) == [None, None]
+    assert _groups(_sheets(total_assets=[9000, 9001], cash=[2000, 2000])) == [0, 0]
+    # the totals can differ widely, as they do for one Sutter campus
+    assert _groups(_sheets(total_assets=[9000, 5000], cash=[2000, 2000], total_fund_balances=[4000, 4002])) == [0, 0]
+    # agreeing amounts have to be on the same line
+    assert _groups(_sheets(total_assets=[9000, 8000], cash=[2000, 3000], notes_payable=[3000, 2000])) == [None, None]
+
+
+@pytest.mark.parametrize("line", [c for c in prepare.COMPARED_FIGURES if c != "cash"])
+def test_every_compared_figure_counts(line: str) -> None:
+    assert _groups(_sheets(cash=[2000, 2000], **{line: [7000, 7001]})) == [0, 0]
+
+
+def test_the_figures_compared_are_total_assets_and_every_shared_line() -> None:
+    assert len(prepare.COMPARED_FIGURES) == 11 == len({"total_assets", *prepare.SHARED_LINES})
+
+
+def test_placeholder_balance_sheets_are_not_shared() -> None:
+    # three Oklahoma hospitals typed $1 for total assets, cash and net assets
+    assert _groups(_sheets(total_assets=[1, 1, 1], cash=[1, 1, 1], total_fund_balances=[1, 1, 1])) == [None] * 3
+
+
+@pytest.mark.parametrize("order", [[0, 1, 2, 3, 4, 5], [2, 0, 5, 4, 1, 3], [5, 4, 3, 2, 1, 0]])
+def test_hospitals_linked_through_a_third_are_one_group_in_any_order(order: list[int]) -> None:
+    # 0 and 2 agree on nothing themselves, but both agree with 1. Hospitals 3 and 4 are a second group.
+    df = _sheets(total_assets=[9000, 9000, 8000, 6000, 6000, 7000], cash=[2000, 2000, 3000, 5000, 5000, 5000],
+                 notes_payable=[0, 4000, 4000, 0, 0, 0], total_fixed_assets=[0, 5000, 5000, 0, 0, 0])
+    groups = dict(zip(order, _groups(df.iloc[order].reset_index(drop=True))))
+    assert groups[0] == groups[1] == groups[2] and groups[0] is not None
+    assert groups[3] == groups[4] and groups[3] is not None and groups[3] != groups[0]
+    assert groups[5] is None
 
 
 def _campuses(**overrides: object) -> pd.DataFrame:
     """Two campuses that filed one balance sheet, then an unrelated hospital with the same debt."""
     df = pd.concat([_report(200.0)] * 3, ignore_index=True).assign(
-        total_assets=[900.0, 900.0, 901.0], notes_payable=1000.0, patient_revenue_unusable=False)
+        total_assets=[9000.0, 9001.0, 9500.0], total_fixed_assets=[3000.0, 3000.0, 4000.0], notes_payable=1000.0,
+        patient_revenue_unusable=False)
     return df.assign(**overrides)
 
 
+def _drop_shared(df: pd.DataFrame) -> pd.DataFrame:
+    """drop_shared_balance_sheet with settings that suit the small amounts used here."""
+    return prepare.drop_shared_balance_sheet(df, min_figures=2, smallest=1000, rounding=2)
+
+
 def test_shared_lines_become_missing_but_a_shared_zero_stays_zero() -> None:
-    out = prepare.drop_shared_balance_sheet(_campuses())
+    out = _drop_shared(_campuses())
     assert out["shared_balance_sheet"].tolist() == [True, True, False]
     assert out["mortgage_payable"].tolist() == [0, 0, 0]
     assert out["net_income"].tolist() == [100, 100, 100]  # the income statement is left alone
 
 
-@pytest.mark.parametrize("amount", [5.0, -5.0])
+def test_a_zero_is_not_trusted_when_another_copy_shows_an_amount() -> None:
+    # Harrington Memorial shows $2.1M of notes and HealthAlliance-Clinton none, on one balance sheet
+    out = _drop_shared(_campuses(notes_payable=[700.0, 0.0, 0.0], unsecured_loans=[None, 0.0, 0.0]))
+    assert out["notes_payable"].isna().tolist() == [True, True, False]
+    # a blank is not an amount, so the zero beside it stays
+    assert out["unsecured_loans"].isna().tolist() == [True, False, False]
+
+
+@pytest.mark.parametrize("amount", [5000.0, -5000.0])
 def test_every_shared_balance_sheet_line_is_dropped(amount: float) -> None:
-    out = prepare.drop_shared_balance_sheet(_campuses(**{col: amount for col in prepare.SHARED_LINES}))
+    lines = {col: [amount, amount, 3 * amount] for col in prepare.SHARED_LINES}
+    out = _drop_shared(_campuses(**lines))
     for col in prepare.SHARED_LINES:
         assert out[col].isna().tolist() == [True, True, False], col
     for col in ("cash", "temp_investments", "notes_loans_short_term", "mortgage_payable", "notes_payable",
@@ -236,19 +300,19 @@ def test_every_shared_balance_sheet_line_is_dropped(amount: float) -> None:
 
 def test_interest_is_not_estimated_from_shared_debt_but_booked_interest_is_kept() -> None:
     df = _campuses(interest_ws_a=[None, 7.0, None], interest_a7_booked=float("nan")).astype({"interest_ws_a": "float64"})
-    out = prepare.compute_metrics(prepare.drop_shared_balance_sheet(df), ["operating"], 365, True, 0.05)
+    out = prepare.compute_metrics(_drop_shared(df), ["operating"], 365, True, 0.05)
     assert out["interest_source"].tolist() == ["missing", "booked", "estimated"]
     assert out["interest_expense"].tolist()[1:] == [7, 50]
 
 
 def test_shared_balance_sheet_with_no_debt_still_means_no_interest() -> None:
     df = _campuses(notes_payable=0.0, interest_ws_a=float("nan"), interest_a7_booked=float("nan"))
-    out = prepare.compute_metrics(prepare.drop_shared_balance_sheet(df), ["operating"], 365, True, 0.05)
+    out = prepare.compute_metrics(_drop_shared(df), ["operating"], 365, True, 0.05)
     assert (out["interest_source"] == "assumed zero").all() and (out["existing_debt_service"] == 0).all()
 
 
 def test_shared_balance_sheet_has_one_flag_of_its_own() -> None:
-    out = prepare.compute_metrics(prepare.drop_shared_balance_sheet(_campuses()), ["operating"], 365, True)
+    out = prepare.compute_metrics(_drop_shared(_campuses()), ["operating"], 365, True)
     flag = "balance sheet is shared with other hospitals, treated as missing"
     assert [flags.count(flag) for flags in out["flags"]] == [1, 1, 0]
     assert not out["flags"].str.contains("negative component").any()
@@ -264,19 +328,37 @@ def test_every_year_drops_shared_balance_sheets_only_when_told_to() -> None:
     for on, expected in ((True, [True, True, False]), (False, [False] * 3)):
         out = clean_year(reports, {"facility_types": ["STH"], "min_period_days": 180},
                          {"blank_lines_are_zero_when_statement_filed": True, "days_in_year": 365,
-                          "shared_balance_sheet_is_missing": on})
+                          "shared_balance_sheet_is_missing": on, "shared_balance_sheet_min_figures": 2,
+                          "shared_balance_sheet_smallest_figure": 1000, "shared_balance_sheet_rounding": 2})
         assert out["notes_payable"].isna().tolist() == expected == out["shared_balance_sheet"].tolist()
 
 
 def test_phase2_joins_shared_balance_sheets_into_systems_and_reports_it() -> None:
     phase2 = runpy.run_path(str(Path(__file__).parents[1] / "scripts" / "phase2.py"))
-    hospitals = prepare.drop_shared_balance_sheet(_campuses()).assign(
+    hospitals = _drop_shared(_campuses()).assign(
         ccn=["1", "2", "3"], hospital_name=["A", "B", "C"], home_office_name=[None, None, "SOLO"], home_office_chain=None)
     sys_cfg = {"chain_aliases": {}, "name_aliases": {}, "ignore_names": [], "min_hospitals": 2}
     out = phase2["with_systems"](hospitals, sys_cfg)
     assert out["system_member"].tolist() == [True, True, False] == out["system_from_balance_sheet"].tolist()
     # the matcher's reason and the dashboard's notes read these two columns
     assert {"system_from_balance_sheet", "shared_balance_sheet"} <= set(phase2["OUTPUT"])
+
+
+def test_phase2_still_runs_with_the_shared_balance_sheet_rule_off() -> None:
+    phase2 = runpy.run_path(str(Path(__file__).parents[1] / "scripts" / "phase2.py"))
+    reports = _campuses().assign(
+        ccn=["1", "2", "3"], hospital_name=["A", "B", "C"], state="GA", home_office_name=[None, None, "SOLO"],
+        home_office_chain=None,
+        ccn_facility_type="STH", is_latest_for_ccn=True, period_days=365, is_full_year=True)
+    for column in prepare.FLOW_FIELDS:
+        reports[column] = reports.get(column, 0.0)
+    cleaned = phase2["clean_year"](reports, {"facility_types": ["STH"], "min_period_days": 180},
+                                   {"blank_lines_are_zero_when_statement_filed": True, "days_in_year": 365,
+                                    "shared_balance_sheet_is_missing": False})
+    out = phase2["with_systems"](cleaned, {"chain_aliases": {}, "name_aliases": {}, "ignore_names": [],
+                                           "min_hospitals": 2})
+    assert not out["system_member"].any() and not out["system_from_balance_sheet"].any()
+    assert systems.shared_balance_sheet_table(out).empty
 
 
 def test_principal_is_estimated_only_where_none_is_reported() -> None:
@@ -335,7 +417,7 @@ def test_negative_or_shared_short_term_notes_leave_principal_missing() -> None:
     negative = _report(200.0).assign(patient_revenue_unusable=False, notes_payable=1000.0, notes_loans_short_term=-1.0)
     out = prepare.compute_metrics(negative, ["operating"], 365, True, 0.05, 0.04).iloc[0]
     assert out["principal_source"] == "missing" and pd.isna(out["existing_debt_service"])
-    shared = prepare.drop_shared_balance_sheet(_campuses(notes_loans_short_term=9.0))
+    shared = _drop_shared(_campuses(notes_loans_short_term=9.0))
     out = prepare.compute_metrics(shared, ["operating"], 365, True, 0.05, 0.04)
     assert out["principal_source"].tolist() == ["missing", "missing", "reported"]
 

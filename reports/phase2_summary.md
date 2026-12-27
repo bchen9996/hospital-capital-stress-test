@@ -1,17 +1,17 @@
 # Phase 2 metrics summary
 
-4444 hospitals in scope in 51 states (incl. DC); 2747 are in a multi-hospital system.
+4444 hospitals in scope in 51 states (incl. DC); 2749 are in a multi-hospital system.
 
 ## Coverage and spread
 
 |                        |   hospitals with a value |             min |             25% |          50% |          75% |            max |
 |:-----------------------|-------------------------:|----------------:|----------------:|-------------:|-------------:|---------------:|
 | operating_margin       |                     4371 |   -37.993       |    -0.046       |  0.03        |  0.113       |    0.856       |
-| ebida                  |                     3842 |    -3.86625e+09 |     1.41727e+06 |  9.01073e+06 |  3.64168e+07 |    2.20268e+09 |
-| days_cash_on_hand      |                     4245 | -3801.83        |     0.067       | 13.546       | 71.768       | 3438.61        |
-| avg_age_of_plant       |                     4115 |   -47.352       |     7.539       | 12.455       | 18.621       |    9.3267e+06  |
-| debt_to_capitalization |                     3702 |     0           |     0           |  0.022       |  0.288       |   87.684       |
-| existing_debt_service  |                     3833 |     0           | 20605           |  1.01241e+06 |  5.0042e+06  |    1.31073e+09 |
+| ebida                  |                     3837 |    -3.86625e+09 |     1.41673e+06 |  8.9953e+06  |  3.63945e+07 |    2.20268e+09 |
+| days_cash_on_hand      |                     4238 | -3801.83        |     0.067       | 13.577       | 71.772       | 3438.61        |
+| avg_age_of_plant       |                     4108 |   -47.352       |     7.538       | 12.45        | 18.604       |    9.3267e+06  |
+| debt_to_capitalization |                     3695 |     0           |     0           |  0.022       |  0.287       |   87.684       |
+| existing_debt_service  |                     3828 |     0           | 20594.2         |  1.00847e+06 |  5.00423e+06 |    1.31073e+09 |
 | medicaid_share_days    |                     3947 |     0           |     0.019       |  0.045       |  0.092       |    0.999       |
 | medicare_share_days    |                     4372 |     0.001       |     0.206       |  0.282       |  0.406       |    1           |
 
@@ -31,9 +31,9 @@ Other income is sorted line by line from Worksheet G-3 (see `metrics.other_incom
 | interest source   |   hospitals |
 |:------------------|------------:|
 | booked            |        2197 |
-| estimated         |         846 |
-| assumed zero      |         835 |
-| missing           |         566 |
+| estimated         |         842 |
+| assumed zero      |         834 |
+| missing           |         571 |
 
 Estimated interest = long-term debt x 4.29%, the median of booked interest / long-term debt across 1,485 hospitals.
 
@@ -41,21 +41,21 @@ Estimated interest = long-term debt x 4.29%, the median of booked interest / lon
 
 | principal source        |   hospitals |   $ billions a year |
 |:------------------------|------------:|--------------------:|
-| reported                |        2222 |               16.03 |
-| none                    |         915 |                0    |
-| estimated from debt     |         664 |                1.74 |
-| estimated from interest |         469 |                1.13 |
-| missing                 |         174 |                0    |
+| reported                |        2221 |               16.01 |
+| none                    |         918 |                0    |
+| estimated from debt     |         661 |                1.74 |
+| estimated from interest |         469 |                1.14 |
+| missing                 |         175 |                0    |
 
-Reported = short-term notes and loans. Where they are zero, principal is estimated as a share of long-term debt (or of booked interest / the estimated interest rate, if there is no usable debt figure): 3.13%, the median yearly fall in long-term debt across 1,255 comparisons.
+Reported = short-term notes and loans. Where they are zero, principal is estimated as a share of long-term debt (or of booked interest / the estimated interest rate, if there is no usable debt figure): 3.15%, the median yearly fall in long-term debt across 1,249 comparisons.
 
 ## Health systems (home office on Worksheet S-2)
 
-Membership is counted over every in-scope hospital nationwide. Independents include hospitals whose home office is only their own holding company. Largest 40 systems; 351 smaller systems with 1581 hospitals are not listed.
+Membership is counted over every in-scope hospital nationwide. Independents include hospitals whose home office is only their own holding company. Largest 40 systems; 352 smaller systems with 1583 hospitals are not listed.
 
 | system                         |   hospitals |   debt_service_zero |   interest_estimated |   interest_missing |
 |:-------------------------------|------------:|--------------------:|---------------------:|-------------------:|
-| (independent)                  |        1697 |                 186 |                  270 |                 97 |
+| (independent)                  |        1695 |                 185 |                  269 |                 97 |
 | HCA Healthcare                 |         152 |                   0 |                   35 |                102 |
 | LIFEPOINT HEALTH               |          63 |                   0 |                   12 |                 40 |
 | Community Health Systems       |          56 |                   0 |                   55 |                  1 |
@@ -74,28 +74,28 @@ Membership is counted over every in-scope hospital nationwide. Independents incl
 | AHS MANAGEMENT COMPANY INC     |          25 |                  25 |                    0 |                  0 |
 | SSM Health                     |          24 |                   3 |                    4 |                  5 |
 | BON SECOURS MERCY HEALTH       |          23 |                  21 |                    2 |                  0 |
-| SUTTER HEALTH                  |          23 |                   1 |                    4 |                  3 |
-| STEWARD HEALTH CARE SYSTEM LLC |          22 |                   6 |                    4 |                  2 |
+| SUTTER HEALTH                  |          23 |                   1 |                    1 |                  6 |
 | SANFORD                        |          22 |                  10 |                    1 |                  3 |
+| STEWARD HEALTH CARE SYSTEM LLC |          22 |                   6 |                    4 |                  2 |
 | ADVENTIST HEALTH               |          21 |                   0 |                    1 |                  0 |
 | ADVOCATE HEALTH CARE           |          20 |                   8 |                    3 |                  9 |
 | UPMC                           |          20 |                   5 |                   12 |                  3 |
+| BJC HealthCare                 |          19 |                   6 |                    0 |                  0 |
 | MERCY HEALTH NETWORK INC       |          19 |                   2 |                    3 |                  0 |
 | BAYLOR SCOTT WHITE HEALTH      |          19 |                   9 |                    5 |                  5 |
-| BJC HealthCare                 |          19 |                   6 |                    0 |                  0 |
-| CHRISTUS HEALTH                |          18 |                   5 |                    5 |                  6 |
 | BAPTIST MEM HEALTH CARE CORP   |          18 |                   7 |                    7 |                  4 |
 | COREWELL HEALTH                |          18 |                   7 |                    0 |                 11 |
+| CHRISTUS HEALTH                |          18 |                   5 |                    5 |                  6 |
 | CATHOLIC HEALTH INITIATIVES    |          17 |                   3 |                    4 |                  4 |
-| WVUHS                          |          17 |                   0 |                   16 |                  0 |
 | CMHA D B A ATRIUM HEALTH       |          17 |                  12 |                    0 |                  2 |
 | BALLAD HEALTH                  |          17 |                   2 |                    2 |                  0 |
 | PIEDMONT HEALTHCARE INC        |          17 |                   4 |                    2 |                  0 |
-| CLEVELAND CLINIC               |          16 |                   4 |                    6 |                  1 |
+| WVUHS                          |          17 |                   0 |                   16 |                  0 |
 | COMMONSPIRIT MOUNTAIN REGION   |          16 |                   1 |                    8 |                  1 |
+| CLEVELAND CLINIC               |          16 |                   4 |                    6 |                  1 |
 | OSF HEALTHCARE SYSTEM          |          15 |                  15 |                    0 |                  0 |
 | ASPIRUS INC                    |          15 |                   2 |                    7 |                  1 |
-| ASCENSION ST VINCENT           |          14 |                   3 |                    4 |                  0 |
+| SURGERY CENTER HOLDINGS INC    |          14 |                   0 |                    4 |                  0 |
 
 ## Systems to check: hospitals filed under more than one chain number
 
@@ -202,7 +202,7 @@ Expected where an alias merges regional home offices (for example Mercy). Elsewh
 
 ## Hospitals that filed the same balance sheet
 
-Same total assets, to the dollar, so the figures cover all of them. Every non-zero balance sheet line is treated as missing, and the hospitals count as one system.
+Several large balance sheet figures agree, apart from rounding (see `metrics.shared_balance_sheet_is_missing` in config.yaml), so the figures cover all of them. Every line where any of them reports an amount is treated as missing, and the hospitals count as one system.
 
 | system_name                             |   hospitals | names                                                                                                                                                                                                                                          | system_known_only_from_this   |
 |:----------------------------------------|------------:|:-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|:------------------------------|
@@ -213,7 +213,8 @@ Same total assets, to the dollar, so the figures cover all of them. Every non-ze
 | BJC HealthCare                          |           2 | PARKLAND HEALTH CENTER - FARMINGTON (MO); PARKLAND HLTH CTR - BONNE TERRE (MO)                                                                                                                                                                 | no                            |
 | GENERAL HEALTH SYSTEM                   |           2 | BATON ROUGE GENERAL (LA); THE GENERAL (LA)                                                                                                                                                                                                     | no                            |
 | GREATER HUDSON VALLEY HEALTH SYSTEM     |           2 | GARNET HEALTH MEDICAL CENTER - CATSK (NY); GARNET HEALTH MEDICAL CENTER - CATSK (NY)                                                                                                                                                           | no                            |
-| HACKENSACK MERIDIAN HEALTH INC          |           3 | BAYSHORE MEDICAL CENTER (NJ); JFK UNIVERSITY MEDICAL CENTER (NJ); RIVERVIEW MEDICAL CENTER (NJ)                                                                                                                                                | no                            |
+| HACKENSACK MERIDIAN HEALTH INC          |           5 | BAYSHORE MEDICAL CENTER (NJ); HMH -OCEAN UNIVERSITY MEDICAL CENTER (NJ); JERSEY SHORE UNIVERSITY MED CTR (NJ); JFK UNIVERSITY MEDICAL CENTER (NJ); RIVERVIEW MEDICAL CENTER (NJ)                                                               | no                            |
+| HEALTHALLIANCE-CLINTON group            |           2 | HARRINGTON MEMORIAL HOSPITAL (MA); HEALTHALLIANCE-CLINTON (MA)                                                                                                                                                                                 | yes                           |
 | HENRY FORD HEALTH SYSTEM                |           2 | HENRY FORD HOSPITAL (MI); HENRY FORD WEST BLOOMFIELD HOSPITAL (MI)                                                                                                                                                                             | no                            |
 | INSPIRA MEDICAL CENTER VINELAND group   |           2 | INSPIRA MEDICAL CENTER MULLICA HILL (NJ); INSPIRA MEDICAL CENTER VINELAND (NJ)                                                                                                                                                                 | yes                           |
 | MARSHFIELD CLINIC HEALTH SYSTEM         |           6 | MARSHFIELD MEDICAL CENTER (WI); MARSHFIELD MEDICAL CENTER - RIVER RE (WI); MARSHFIELD MEDICAL CENTER WESTON (WI); MARSHFIELD MEDICAL CENTER-EAU CLAIRE (WI); MARSHFIELD MEDICAL CENTER-LADYSMITH (WI); MARSHFIELD MEDICAL CENTER-MINOCQUA (WI) | no                            |
@@ -221,8 +222,9 @@ Same total assets, to the dollar, so the figures cover all of them. Every non-ze
 | MERCY HOME OFFICE                       |           2 | MERCY HEALTH SYSTEM CORPORATION (WI); MERCY WALWORTH HOSPITAL (WI)                                                                                                                                                                             | no                            |
 | NORTHEAST MONTANA HEALTH SERVICES group |           2 | NORTHEAST MONTANA HEALTH SERVICES (MT); NORTHEAST MONTANA HEALTHCARE-POPLAR (MT)                                                                                                                                                               | yes                           |
 | SOUTH GEORGIA MEDICAL CENTER group      |           3 | SGMC  LANIER CAMPUS (GA); SGMC BERRIEN CAMPUS (GA); SOUTH GEORGIA MEDICAL CENTER (GA)                                                                                                                                                          | yes                           |
+| SUTTER HEALTH                           |           3 | CALIFORNIA PACIFIC MEDICAL CENTER (CA); CPMC - MISSION BERNAL CAMPUS (CA); CPMC-R.K. DAVIES MEDICAL CENTER (CA)                                                                                                                                | no                            |
 | SUTTER HEALTH                           |           2 | ALTA BATES MEDICAL CENTER (CA); SUMMIT MEDICAL CENTER (CA)                                                                                                                                                                                     | no                            |
-| SUTTER HEALTH                           |           2 | CALIFORNIA PACIFIC MEDICAL CENTER (CA); CPMC-R.K. DAVIES MEDICAL CENTER (CA)                                                                                                                                                                   | no                            |
+| SUTTER HEALTH                           |           2 | MILLS PENINSULA MEDICAL CENTER (CA); SUTTER MATERNITY & SURGERY CENTER (CA)                                                                                                                                                                    | no                            |
 | TRINITY REGIONAL HEALTH SYSTEM          |           2 | TRINITY BETTENDORF (IA); TRINITY ROCK ISLAND (IL)                                                                                                                                                                                              | no                            |
 | WAKE COUNTY HOSPITAL SYSTEM             |           2 | WAKE MED CARY HOSPITAL (NC); WAKEMED RALEIGH CAMPUS (NC)                                                                                                                                                                                       | no                            |
 
@@ -234,7 +236,7 @@ Same total assets, to the dollar, so the figures cover all of them. Every non-ze
 | AL      |          85 |               41 |                      11 |                48 |                   17 |                  9 |
 | AR      |          75 |               41 |                      14 |                46 |                    9 |                  6 |
 | AZ      |          79 |               59 |                      11 |                28 |                   27 |                 13 |
-| CA      |         316 |              216 |                      48 |               149 |                   62 |                 57 |
+| CA      |         316 |              216 |                      48 |               149 |                   59 |                 60 |
 | CO      |          83 |               47 |                       1 |                50 |                   25 |                  7 |
 | CT      |          27 |               19 |                       2 |                13 |                    5 |                  7 |
 | DC      |           6 |                4 |                       4 |                 1 |                    0 |                  1 |
@@ -249,7 +251,7 @@ Same total assets, to the dollar, so the figures cover all of them. Every non-ze
 | KS      |         130 |               41 |                      23 |                69 |                   26 |                 12 |
 | KY      |          88 |               62 |                      37 |                24 |                   13 |                 14 |
 | LA      |         110 |               43 |                      16 |                69 |                   16 |                  9 |
-| MA      |          60 |               40 |                       5 |                44 |                    7 |                  4 |
+| MA      |          60 |               42 |                       4 |                44 |                    6 |                  6 |
 | MD      |          43 |               32 |                       0 |                13 |                   23 |                  7 |
 | ME      |          33 |               18 |                       1 |                24 |                    5 |                  3 |
 | MI      |         127 |               98 |                      25 |                66 |                   16 |                 20 |
@@ -288,20 +290,20 @@ Same total assets, to the dollar, so the figures cover all of them. Every non-ze
 |:----------------------------------------------------------------------------------------------|------------:|
 | non-operating income capped at its 3-year average in headroom                                 |        1830 |
 | values taken from newer HCRIS version                                                         |        1529 |
-| interest not reported                                                                         |        1367 |
-| interest estimated from long-term debt (median reported rate)                                 |         846 |
-| interest assumed zero (none reported, no debt on balance sheet)                               |         835 |
-| loan principal estimated from long-term debt (none reported)                                  |         664 |
-| interest missing (headroom cannot be calculated)                                              |         566 |
+| interest not reported                                                                         |        1368 |
+| interest estimated from long-term debt (median reported rate)                                 |         842 |
+| interest assumed zero (none reported, no debt on balance sheet)                               |         834 |
+| loan principal estimated from long-term debt (none reported)                                  |         661 |
+| interest missing (headroom cannot be calculated)                                              |         571 |
 | negative net assets                                                                           |         534 |
 | loan principal estimated from booked interest (no usable debt figure)                         |         469 |
-| negative cash                                                                                 |         381 |
+| negative cash                                                                                 |         380 |
 | long-term debt unusable (negative component)                                                  |         212 |
 | no balance sheet                                                                              |         113 |
 | partial year scaled to 12 months                                                              |         110 |
 | non-operating income not capped (fewer than 3 years)                                          |          61 |
+| balance sheet is shared with other hospitals, treated as missing                              |          56 |
 | no patient days reported                                                                      |          51 |
-| balance sheet is shared with other hospitals, treated as missing                              |          49 |
 | interest negative, unusable                                                                   |          45 |
 | short-term notes negative, unusable                                                           |          32 |
 | net patient revenue zero or negative as filed, treated as missing (stress test cannot be run) |           6 |
@@ -313,17 +315,17 @@ Each earlier CMS file is cleaned by the same rules as the latest. A year is usab
 
 Estimated interest rate, by file year:
 
-- 2022: 4.00%, the median of booked interest / long-term debt across 1,578 hospitals
-- 2023: 4.24%, the median of booked interest / long-term debt across 1,548 hospitals
+- 2022: 4.00%, the median of booked interest / long-term debt across 1,575 hospitals
+- 2023: 4.24%, the median of booked interest / long-term debt across 1,545 hospitals
 - 2024: 4.29%, the median of booked interest / long-term debt across 1,485 hospitals
 
 ### By file year
 
 |   file_year |   hospitals |   usable |   median_operating_margin |   median_coverage_with_debt |
 |------------:|------------:|---------:|--------------------------:|----------------------------:|
-|        2022 |        4343 |     3726 |                    0.0001 |                        2.9  |
-|        2023 |        4379 |     3776 |                    0.0198 |                        4.19 |
-|        2024 |        4444 |     3789 |                    0.0302 |                        4.9  |
+|        2022 |        4343 |     3717 |                    0.0001 |                        2.91 |
+|        2023 |        4379 |     3768 |                    0.0198 |                        4.2  |
+|        2024 |        4444 |     3784 |                    0.0302 |                        4.9  |
 
 ### Usable years per hospital
 
@@ -331,17 +333,17 @@ Fewer than 3: the HUD/bank rung applies HUD's floors to the latest year alone.
 
 |   usable years |   hospitals |
 |---------------:|------------:|
-|              3 |        3471 |
-|              2 |         344 |
-|              1 |         190 |
-|              0 |         439 |
+|              3 |        3466 |
+|              2 |         342 |
+|              1 |         187 |
+|              0 |         449 |
 
 ### Operating margin, 2022 vs. 2024
 
 | operating margin   |   hospitals |
 |:-------------------|------------:|
-| improved           |        2320 |
-| worsened           |        1209 |
+| improved           |        2318 |
+| worsened           |        1206 |
 
 ## Non-operating income in headroom
 

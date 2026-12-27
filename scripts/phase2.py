@@ -112,8 +112,9 @@ def summary(result: pd.DataFrame, review: pd.DataFrame, shared: pd.DataFrame, in
         "a shared name is grouping unrelated hospitals, or a chain number was mistyped.\n\n"
         + (review.to_markdown(index=False) if len(review) else "_None._"),
         "## Hospitals that filed the same balance sheet\n\n"
-        "Same total assets, to the dollar, so the figures cover all of them. Every non-zero balance sheet line "
-        "is treated as missing, and the hospitals count as one system.\n\n"
+        "Several large balance sheet figures agree, apart from rounding (see "
+        "`metrics.shared_balance_sheet_is_missing` in config.yaml), so the figures cover all of them. Every line "
+        "where any of them reports an amount is treated as missing, and the hospitals count as one system.\n\n"
         + (shared.to_markdown(index=False) if len(shared) else "_None._"),
         "## By state\n\n" + state_counts(result).to_markdown(index=False),
         "## Flags\n\n" + flag_counts.to_markdown(index=False),
@@ -128,9 +129,11 @@ def clean_year(reports: pd.DataFrame, scope: dict, m: dict) -> pd.DataFrame:
     if m["blank_lines_are_zero_when_statement_filed"]:
         selected = prepare.fill_blank_lines(selected)
     if m["shared_balance_sheet_is_missing"]:
-        selected = prepare.drop_shared_balance_sheet(selected)
+        selected = prepare.drop_shared_balance_sheet(
+            selected, m["shared_balance_sheet_min_figures"], m["shared_balance_sheet_smallest_figure"],
+            m["shared_balance_sheet_rounding"])
     else:
-        selected = selected.assign(shared_balance_sheet=False)
+        selected = selected.assign(shared_balance_sheet=False, balance_sheet_group=pd.NA)
     return prepare.annualize(selected, m["days_in_year"])
 
 
