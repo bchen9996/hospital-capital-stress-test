@@ -6,8 +6,8 @@
 
 |                        |   hospitals with a value |             min |             25% |          50% |          75% |            max |
 |:-----------------------|-------------------------:|----------------:|----------------:|-------------:|-------------:|---------------:|
-| operating_margin       |                     4371 |   -37.993       |    -0.046       |  0.03        |  0.113       |    0.856       |
-| ebida                  |                     3836 |    -3.86625e+09 |     1.41647e+06 |  8.98664e+06 |  3.63594e+07 |    2.20268e+09 |
+| operating_margin       |                     4366 |   -37.993       |    -0.049       |  0.026       |  0.107       |    0.855       |
+| ebida                  |                     3831 |    -3.86625e+09 |     1.41405e+06 |  8.96903e+06 |  3.62117e+07 |    2.20268e+09 |
 | days_cash_on_hand      |                     4234 | -3801.83        |     0.067       | 13.592       | 71.826       | 3438.61        |
 | avg_age_of_plant       |                     4105 |   -47.352       |     7.536       | 12.454       | 18.604       |    9.3267e+06  |
 | debt_to_capitalization |                     3692 |     0           |     0           |  0.022       |  0.286       |   87.684       |
@@ -21,10 +21,18 @@ Other income is sorted line by line from Worksheet G-3 (see `metrics.other_incom
 
 | income                      |   $ billions |   hospitals reporting any | in operating revenue   |
 |:----------------------------|-------------:|--------------------------:|:-----------------------|
-| net patient revenue         |       1392   |                      4373 | yes                    |
+| net patient revenue         |       1388.6 |                      4368 | yes                    |
 | other income: operating     |        113.1 |                      4329 | yes                    |
 | other income: government    |         19.4 |                       964 | no                     |
 | other income: non-operating |         41.2 |                      3503 | no                     |
+
+Other expenses (line 27) are sorted by label too (`metrics.other_expense_labels`).
+
+| expense                       |   $ billions |   hospitals reporting any | in the operating margin   |
+|:------------------------------|-------------:|--------------------------:|:--------------------------|
+| operating expenses            |       1444.5 |                      4437 | yes                       |
+| other expenses: operating     |          6.9 |                       861 | yes                       |
+| other expenses: non-operating |          1   |                       650 | no                        |
 
 ## Where interest expense came from
 
@@ -565,32 +573,81 @@ Several large balance sheet figures agree, apart from rounding (see `metrics.sha
 
 ## Flags
 
-| flag                                                                                          |   hospitals |
-|:----------------------------------------------------------------------------------------------|------------:|
-| non-operating income capped at its 3-year average in headroom                                 |        1830 |
-| values taken from newer HCRIS version                                                         |        1529 |
-| interest not reported                                                                         |        1368 |
-| interest estimated from long-term debt (median reported rate)                                 |         841 |
-| interest assumed zero (none reported, no debt on balance sheet)                               |         834 |
-| loan principal estimated from long-term debt (none reported)                                  |         661 |
-| interest missing (headroom cannot be calculated)                                              |         572 |
-| negative net assets                                                                           |         533 |
-| loan principal estimated from booked interest (no usable debt figure)                         |         469 |
-| negative cash                                                                                 |         379 |
-| long-term debt unusable (negative component)                                                  |         212 |
-| no balance sheet                                                                              |         113 |
-| partial year scaled to 12 months                                                              |         110 |
-| non-operating income not capped (fewer than 3 years)                                          |          61 |
-| balance sheet is shared with other hospitals, treated as missing                              |          60 |
-| no patient days reported                                                                      |          51 |
-| interest negative, unusable                                                                   |          45 |
-| short-term notes negative, unusable                                                           |          32 |
-| net patient revenue zero or negative as filed, treated as missing (stress test cannot be run) |           6 |
-| other income not itemised (left out of operating revenue)                                     |           1 |
+| flag                                                                                            |   hospitals |
+|:------------------------------------------------------------------------------------------------|------------:|
+| non-operating income capped at its 3-year average in headroom                                   |        1830 |
+| values taken from newer HCRIS version                                                           |        1529 |
+| interest not reported                                                                           |        1368 |
+| interest estimated from long-term debt (median reported rate)                                   |         841 |
+| interest assumed zero (none reported, no debt on balance sheet)                                 |         834 |
+| loan principal estimated from long-term debt (none reported)                                    |         661 |
+| interest missing (headroom cannot be calculated)                                                |         572 |
+| negative net assets                                                                             |         533 |
+| loan principal estimated from booked interest (no usable debt figure)                           |         469 |
+| negative cash                                                                                   |         379 |
+| long-term debt unusable (negative component)                                                    |         212 |
+| no balance sheet                                                                                |         113 |
+| partial year scaled to 12 months                                                                |         110 |
+| non-operating income not capped (fewer than 3 years)                                            |          61 |
+| balance sheet is shared with other hospitals, treated as missing                                |          60 |
+| no patient days reported                                                                        |          51 |
+| interest negative, unusable                                                                     |          45 |
+| short-term notes negative, unusable                                                             |          32 |
+| net patient revenue zero or negative as filed, treated as missing (stress test cannot be run)   |           6 |
+| revenue and expenses do not fit together, income treated as missing (stress test cannot be run) |           5 |
+| other income not itemised (left out of operating revenue)                                       |           1 |
+
+## Years whose revenue and expenses do not fit
+
+Revenue / expenses is more than 2 times every other year's and above 1.5. That year's patient revenue and net income are treated as missing.
+
+|    ccn | hospital_name                        | state   |   year |   revenue / expenses 2022 |   revenue / expenses 2023 |   revenue / expenses 2024 |
+|-------:|:-------------------------------------|:--------|-------:|--------------------------:|--------------------------:|--------------------------:|
+| 030088 | BANNER BAYWOOD MEDICAL CENTER        | AZ      |   2022 |                      4.78 |                      0.96 |                      1.1  |
+| 030115 | BANNER ESTRELLA MEDICAL CENTER       | AZ      |   2022 |                      4.8  |                      1.15 |                      1.3  |
+| 030147 | BANNER OCOTILLO MEDICAL CENTER       | AZ      |   2023 |                      0.85 |                      4.11 |                      1.11 |
+| 030138 | WESTERN REGIONAL MEDICAL CENTER      | AZ      |   2023 |                           |                      6.94 |                      0.78 |
+| 110233 | SOUTHEASTERN REGIONAL MEDICAL CENTER | GA      |   2023 |                           |                      7.17 |                      0.9  |
+| 140100 | MIDWESTERN REGIONAL MEDICAL CENTER   | IL      |   2023 |                           |                      5.78 |                      0.92 |
+| 200033 | EASTERN MAINE MEDICAL CENTER         | ME      |   2022 |                      2.03 |                      1.01 |                      0.92 |
+| 230022 | INSIGHT HOSPITAL AND MEDICAL CENTER  | MI      |   2024 |                      1.04 |                      0.86 |                      3.32 |
+| 240066 | LAKEVIEW MEMORIAL                    | MN      |   2022 |                      2.56 |                      1.05 |                      1.04 |
+| 330045 | HUNTINGTON HOSPITAL                  | NY      |   2024 |                      0.8  |                      0.8  |                      2.79 |
+| 331317 | LEWIS COUNTY GENERAL HOSPITAL        | NY      |   2023 |                      0.91 |                      4    |                      0.99 |
+| 330184 | MONTEFIORE NEW ROCHELLE HOSPITAL     | NY      |   2024 |                      0.79 |                      0.77 |                      2.53 |
+| 330086 | THE MOUNT VERNON HOSPITAL            | NY      |   2024 |                      0.7  |                      0.66 |                      2.55 |
+| 390003 | GEISINGER BLOOMSBURG HOSPITAL        | PA      |   2023 |                      1.09 |                      2.38 |                      1.12 |
+| 390324 | PHYSICIANS CARE SURGICAL HOSPITAL    | PA      |   2024 |                      1.2  |                      1.07 |                      4.43 |
+| 390049 | ST. LUKES HOSPITAL                   | PA      |   2022 |                      8.3  |                      1.15 |                      1.2  |
+| 440111 | METRO NASHVILLE GENERAL HOSPITAL     | TN      |   2022 |                      1.96 |                      0.45 |                      0.36 |
+| 520107 | HOLY FAMILY MEMORIAL INC             | WI      |   2023 |                      0.82 |                     21.14 |                      0.75 |
+| 520063 | ST. JOSEPHS COMM. HOSPT.             | WI      |   2022 |                      3.01 |                      0.97 |                      0.97 |
+
+### Sudden drops, left as filed
+
+Revenue / expenses is under 1/2 of every other year's. Many are real, such as a hospital that is closing.
+
+|    ccn | hospital_name                        | state   |   year |   revenue / expenses 2022 |   revenue / expenses 2023 |   revenue / expenses 2024 |
+|-------:|:-------------------------------------|:--------|-------:|--------------------------:|--------------------------:|--------------------------:|
+| 100029 | NORTH SHORE MEDICAL CENTER AND FMC   | FL      |   2024 |                      1.06 |                      0.83 |                      0.34 |
+| 110779 | IRWIN COUNTY REH                     | GA      |   2024 |                           |                      1.42 |                      0.35 |
+| 140125 | GATEWAY REGIONAL                     | IL      |   2023 |                      0.9  |                      0.18 |                      0.68 |
+| 220126 | STEWARD NORWOOD HOSPITAL             | MA      |   2024 |                      2.32 |                      2.36 |                      0.45 |
+| 250172 | HIGHLAND HILLS MEDICAL CENTER        | MS      |   2022 |                      0.5  |                           |                      1.05 |
+| 251338 | SHARKEY-ISSAQUENA COMM HOSPITAL      | MS      |   2024 |                      1    |                      1.28 |                      0.37 |
+| 441322 | HOUSTON COUNTY COMMUNITY HOSPITAL    | TN      |   2023 |                           |                      0.41 |                      0.83 |
+| 670102 | AD HOSPITAL EAST LLC                 | TX      |   2022 |                      0.39 |                      0.95 |                      1.19 |
+| 670109 | BAYTOWN MEDICAL CENTER OP            | TX      |   2023 |                      0.78 |                      0.34 |                      0.89 |
+| 670259 | CAPROCK HOSPITAL                     | TX      |   2022 |                      0.16 |                      0.79 |                           |
+| 670115 | CLEVELAND EMERGENCY HOSPITAL         | TX      |   2024 |                      1.1  |                      1.04 |                      0.41 |
+| 500052 | KFH - WASHINGTON                     | WA      |   2023 |                           |                      0    |                      0.05 |
+| 520033 | ASPIRUS WISCONSIN RAPIDS HOSPITAL    | WI      |   2024 |                      1.16 |                           |                      0.39 |
+| 520041 | DIVINE SAVIOR HOSPITAL               | WI      |   2022 |                      0.24 |                           |                      0.89 |
+| 520087 | GUNDERSEN LUTHERAN MEDICAL CENTER  I | WI      |   2024 |                           |                      1.28 |                      0.52 |
 
 ## Multi-year figures (for HUD Section 242's 3-year test)
 
-Each earlier CMS file is cleaned by the same rules as the latest. A year is usable when both its operating margin and its debt service coverage can be calculated. These figures feed only the HUD/bank rung, the cap on non-operating income (last section) and the share that estimates loan principal; everything else uses the latest year.
+Each earlier CMS file is cleaned by the same rules as the latest. A year is usable when both its operating margin and its debt service coverage can be calculated. These figures feed only the HUD/bank rung, the cap on non-operating income (last section), the share that estimates loan principal and the check for years whose revenue and expenses do not fit; everything else uses the latest year.
 
 Estimated interest rate, by file year:
 
@@ -602,9 +659,9 @@ Estimated interest rate, by file year:
 
 |   file_year |   hospitals |   usable |   median_operating_margin |   median_coverage_with_debt |
 |------------:|------------:|---------:|--------------------------:|----------------------------:|
-|        2022 |        4343 |     3716 |                    0.0001 |                        2.91 |
-|        2023 |        4379 |     3767 |                    0.0198 |                        4.2  |
-|        2024 |        4444 |     3782 |                    0.0302 |                        4.9  |
+|        2022 |        4343 |     3712 |                   -0.0028 |                        2.9  |
+|        2023 |        4379 |     3761 |                    0.0172 |                        4.18 |
+|        2024 |        4444 |     3778 |                    0.0264 |                        4.89 |
 
 ### Usable years per hospital
 
@@ -612,16 +669,16 @@ Fewer than 3: the HUD/bank rung applies HUD's floors to the latest year alone.
 
 |   usable years |   hospitals |
 |---------------:|------------:|
-|              3 |        3464 |
-|              2 |         343 |
-|              1 |         187 |
-|              0 |         450 |
+|              3 |        3454 |
+|              2 |         350 |
+|              1 |         189 |
+|              0 |         451 |
 
 ### Operating margin, 2022 vs. 2024
 
 | operating margin   |   hospitals |
 |:-------------------|------------:|
-| improved           |        2316 |
+| improved           |        2308 |
 | worsened           |        1206 |
 
 ## Non-operating income in headroom

@@ -173,6 +173,13 @@ def test_history_table_lists_years_latest_first() -> None:
     assert table["Debt coverage"].tolist() == ["no debt payments", "1.50x"]
 
 
+def test_unusable_years_are_named() -> None:
+    years = pd.DataFrame({"fy_end": pd.to_datetime(["2024-06-30", "2023-06-30"]), "file_year": [2024, 2023],
+                          "income_statement_unusable": [False, True]})
+    assert dash.unusable_years_note(years).startswith("The report for the year ending Jun 2023 is left out")
+    assert dash.unusable_years_note(years.head(1)) == ""
+
+
 def test_hud_summary_names_the_years_tested() -> None:
     ladder = load_config()["capital_ladder"]
     row = pd.Series({"operating_margin": 0.05, "ebida": 2e6, "existing_debt_service": 1e6, "usable_years": 3,

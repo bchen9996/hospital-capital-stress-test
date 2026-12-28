@@ -211,6 +211,16 @@ def history_table(years: pd.DataFrame) -> pd.DataFrame:
     })
 
 
+def unusable_years_note(years: pd.DataFrame) -> str:
+    """A sentence naming the year left out because its revenue and expenses do not fit, else ''. There is at most
+    one, because a spike year is far above every other year."""
+    bad = years[years["income_statement_unusable"].eq(True)]
+    if bad.empty:
+        return ""
+    return (f"The report for the year ending {pd.Timestamp(bad['fy_end'].iloc[0]):%b %Y} is left out: its revenue and "
+            "expenses do not fit together, compared with this hospital's other years.")
+
+
 def hud_summary(row: pd.Series, ladder_cfg: dict) -> str:
     """One line saying which figures the HUD/bank rung tested for this hospital."""
     test = matcher.hud_test(row, ladder_cfg["hud_bank"])

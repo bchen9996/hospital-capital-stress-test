@@ -30,6 +30,7 @@ OUTPUT = [
     "accumulated_depreciation", "total_fixed_assets", "salaries", "medicaid_net_revenue", "total_patient_revenue",
     "net_patient_revenue", "other_income", "other_expenses", "total_expenses", "interest_source",
     *other_income.COLUMNS.values(), "uncounted_government_income",
+    *other_income.EXPENSE_COLUMNS.values(), "margin_expenses", "income_statement_unusable",
     "home_office_name", "home_office_chain", "system_name", "system_member", "system_source", "linking_owner",
     "shared_balance_sheet",
     *METRICS, "debt_service_coverage", "flags",
@@ -64,6 +65,29 @@ def revenue_table(result: pd.DataFrame, counted: list[str]) -> pd.DataFrame:
                          for name, col in kinds.items()])
 
 
+def expense_table(result: pd.DataFrame, m: dict) -> pd.DataFrame:
+    """Operating expenses and each kind of other expense: total dollars, hospitals with any, and whether it counts."""
+    counts = m["count_other_expenses"] and other_income.OPERATING in m["counted_other_income"]
+    kinds = {"operating expenses": ("operating_expense", True),
+             "other expenses: operating": (other_income.EXPENSE_COLUMNS[other_income.OPERATING], counts),
+             "other expenses: non-operating": (other_income.EXPENSE_COLUMNS[other_income.NON_OPERATING], False)}
+    return pd.DataFrame([{"expense": name, "$ billions": round(result[col].sum() / 1e9, 1),
+                          "hospitals reporting any": int((result[col].fillna(0) != 0).sum()),
+                          "in the operating margin": "yes" if used else "no"} for name, (col, used) in kinds.items()])
+
+
+def spike_section(ratios: pd.DataFrame, spikes: pd.DataFrame, drops: pd.DataFrame, result: pd.DataFrame, m: dict) -> str:
+    """Markdown: the years dropped because revenue and expenses do not fit, and the sudden drops left as filed."""
+    if not m["spike_ratio"]:
+        return "## Years whose revenue and expenses do not fit\n\nNot checked: `metrics.spike_ratio` is 0."
+    tables = [hist.ratio_table(marked, ratios, result) for marked in (spikes, drops)]
+    dropped, low = (t.to_markdown(index=False) if len(t) else "_None._" for t in tables)
+    return (f"## Years whose revenue and expenses do not fit\n\nRevenue / expenses is more than {m['spike_ratio']} times every other "
+            f"year's and above {m['spike_min_ratio']}. That year's patient revenue and net income are treated as "
+            f"missing.\n\n{dropped}\n\n### Sudden drops, left as filed\n\nRevenue / expenses is under "
+            f"1/{m['spike_ratio']} of every other year's. Many are real, such as a hospital that is closing.\n\n{low}")
+
+
 def principal_section(result: pd.DataFrame, note: str) -> str:
     """Markdown: where each hospital's loan principal came from. `note` is from principal_share."""
     by_source = result.groupby("principal_source")["principal_due"].agg(hospitals="size", dollars="sum")
@@ -74,14 +98,14 @@ def principal_section(result: pd.DataFrame, note: str) -> str:
 
 
 def summary(result: pd.DataFrame, review: pd.DataFrame, shared: pd.DataFrame, added: pd.DataFrame,
-            rejected: pd.DataFrame, interest_note: str, principal_note: str, counted: list[str]) -> str:
+            rejected: pd.DataFrame, interest_note: str, principal_note: str, m: dict) -> str:
     """Markdown summary: coverage and spread of each metric, systems, states, and flag counts.
 
     `shared` lists the groups of hospitals that filed one balance sheet, and `added` the system members found
     from ownership records or by hand. `rejected` lists the hospitals whose home office is not a parent.
     `interest_note` says which rate estimated missing interest, and where it came from; `principal_note`
     says how missing loan principal was estimated (from principal_share).
-    `counted` lists the kinds of other income that count as operating revenue.
+    `m` is config's `metrics`, which says what counts in the operating margin.
     """
     stats = result[METRICS].describe(percentiles=[0.25, 0.5, 0.75]).T
     stats = stats[["count", "min", "25%", "50%", "75%", "max"]].rename(columns={"count": "hospitals with a value"})
@@ -99,7 +123,9 @@ def summary(result: pd.DataFrame, review: pd.DataFrame, shared: pd.DataFrame, ad
         "## What counts as operating revenue\n\n"
         "Other income is sorted line by line from Worksheet G-3 (see `metrics.other_income_labels` in "
         "config.yaml). What counts affects operating margin only.\n\n"
-        + revenue_table(result, counted).to_markdown(index=False),
+        + revenue_table(result, m["counted_other_income"]).to_markdown(index=False)
+        + "\n\nOther expenses (line 27) are sorted by label too (`metrics.other_expense_labels`).\n\n"
+        + expense_table(result, m).to_markdown(index=False),
         "## Where interest expense came from\n\n" + sources.to_markdown(index=False)
         + f"\n\nEstimated interest = long-term debt x {interest_note}.",
         principal_section(result, principal_note),
@@ -206,7 +232,7 @@ def year_metrics(selected: pd.DataFrame, m: dict, rate: float | None, share: flo
     """The Phase 2 metrics for one year's cleaned reports."""
     return prepare.compute_metrics(selected, m["counted_other_income"], m["days_in_year"],
                                    m["assume_zero_interest_when_no_debt"], rate, share,
-                                   m["max_believable_interest_rate"])
+                                   m["max_believable_interest_rate"], m["count_other_expenses"])
 
 
 def earlier_years(cleaned: dict[int, pd.DataFrame], m: dict, share: float | None
@@ -232,8 +258,8 @@ def history_section(result: pd.DataFrame, years: pd.DataFrame, notes: dict[int, 
         f"## Multi-year figures (for HUD Section 242's {needed}-year test)\n\n"
         "Each earlier CMS file is cleaned by the same rules as the latest. A year is usable when both its "
         "operating margin and its debt service coverage can be calculated. These figures feed only the "
-        "HUD/bank rung, the cap on non-operating income (last section) and the share that estimates loan "
-        "principal; everything else uses the latest year.\n\nEstimated interest rate, by file year:\n\n" + rates,
+        "HUD/bank rung, the cap on non-operating income (last section), the share that estimates loan "
+        "principal and the check for years whose revenue and expenses do not fit; everything else uses the latest year.\n\nEstimated interest rate, by file year:\n\n" + rates,
         "### By file year\n\n" + hist.year_table(years).to_markdown(index=False),
         "### Usable years per hospital\n\nFewer than "
         f"{needed}: the HUD/bank rung applies HUD's floors to the latest year alone.\n\n" + usable.to_markdown(index=False),
@@ -274,7 +300,12 @@ def main() -> None:
     # Also nationwide, so a one-state run estimates interest with the same rate.
     rate, interest_note = interest_rate(selected, m)
     cleaned = {int(year): clean_year(reports, scope, m) for year, reports in history.groupby("file_year")}
-    share, principal_note = principal_share({**cleaned, latest_year: selected}, m)
+    ratios = hist.revenue_to_expenses({**cleaned, latest_year: selected}, m["counted_other_income"],
+                                      m["count_other_expenses"])
+    spikes = hist.spike_years(ratios, m["spike_ratio"], m["spike_min_ratio"])
+    cleaned = hist.drop_spikes({**cleaned, latest_year: selected}, spikes)
+    share, principal_note = principal_share(cleaned, m)
+    selected = cleaned.pop(latest_year)
     selected = selected[selected["state"].isin(states.resolve_states(cfg["states"]))].reset_index(drop=True)
     result = year_metrics(selected, m, rate, share)[OUTPUT]
 
@@ -295,7 +326,8 @@ def main() -> None:
         summary(result, systems.review_table(result), systems.shared_balance_sheet_table(selected),
                 systems.added_members_table(result),
                 systems.rejected_members_table(result, cfg["systems"]["not_members"]),
-                interest_note, principal_note, m["counted_other_income"]) + "\n\n"
+                interest_note, principal_note, m) + "\n\n"
+        + spike_section(ratios, spikes, hist.sudden_drops(ratios.mask(spikes), m["spike_ratio"]), result, m) + "\n\n"
         + history_section(result, years, {**notes, latest_year: interest_note}, needed) + "\n\n"
         + cap_section(result, years, cap_years), encoding="utf-8")
     print(f"Estimated interest uses {interest_note}.")

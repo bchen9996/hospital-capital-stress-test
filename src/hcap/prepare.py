@@ -20,13 +20,13 @@ BALANCE_SHEET_LINES = [
 SHARED_LINES = [*BALANCE_SHEET_LINES, "total_fixed_assets", "accumulated_depreciation", "total_fund_balances"]
 # Compared between hospitals to find a shared balance sheet.
 COMPARED_FIGURES = ["total_assets", *SHARED_LINES]
-INCOME_LINES = ["other_income", "other_expenses", *other_income.COLUMNS.values()]
+INCOME_LINES = ["other_income", "other_expenses", *other_income.COLUMNS.values(), *other_income.EXPENSE_COLUMNS.values()]
 
 # Amounts that accumulate over the reporting period, so a short period needs scaling up.
 FLOW_FIELDS = [
     "net_patient_revenue", "total_patient_revenue", "operating_expense", "other_income",
     "other_expenses", "net_income", "depreciation", "salaries", "medicaid_net_revenue",
-    "interest_ws_a", "interest_a7_booked", *other_income.COLUMNS.values(),
+    "interest_ws_a", "interest_a7_booked", *other_income.COLUMNS.values(), *other_income.EXPENSE_COLUMNS.values(),
 ]
 
 
@@ -256,6 +256,19 @@ def operating_revenue(df: pd.DataFrame, counted: list[str]) -> pd.Series:
     return df["net_patient_revenue"] + df[[other_income.COLUMNS[g] for g in counted]].fillna(0).sum(axis=1)
 
 
+def margin_expenses(df: pd.DataFrame, counted: list[str], count_other_expenses: bool) -> pd.Series:
+    """The expenses that operating margin is measured against: operating expenses plus the operating other expenses.
+
+    The second part joins only when config says so and the matching income counts (`counted` includes operating).
+    It is left out where the report's lines do not add up to its total.
+    """
+    if not (count_other_expenses and other_income.OPERATING in counted):
+        return df["operating_expense"]
+    itemised = other_income.expense_difference(df).abs() <= 1
+    extra = df[other_income.EXPENSE_COLUMNS[other_income.OPERATING]].fillna(0)
+    return df["operating_expense"] + extra.where(itemised, 0)
+
+
 def uncounted_government_income(df: pd.DataFrame, counted: list[str]) -> pd.Series:
     """Government appropriations left out of operating revenue (zero when config counts them)."""
     amount = df[other_income.COLUMNS[other_income.GOVERNMENT]].fillna(0)
@@ -307,6 +320,9 @@ def build_flags(df: pd.DataFrame) -> pd.Series:
         "other income not itemised (left out of operating revenue)": other_income.itemised_difference(df).abs() > 1,
         "net patient revenue zero or negative as filed, treated as missing (stress test cannot be run)":
             df["patient_revenue_unusable"],
+        "revenue and expenses do not fit together, income treated as missing (stress test cannot be run)":
+            df["income_statement_unusable"],
+        "other expenses not itemised (left out of the operating margin)": other_income.expense_difference(df).abs() > 1,
         "no balance sheet": df["total_assets"].isna(),
         "balance sheet is shared with other hospitals, treated as missing": df["shared_balance_sheet"],
         "interest assumed zero (none reported, no debt on balance sheet)": df["interest_source"] == "assumed zero",
@@ -345,16 +361,18 @@ def compute_metrics(
     estimated_interest_rate: float | None = None,
     estimated_principal_share: float | None = None,
     max_interest_rate: float | None = None,
+    count_other_expenses: bool = False,
 ) -> pd.DataFrame:
     """Add derived inputs, the Phase 2 metrics, and the flags column.
 
-    `df` has been through drop_unusable_revenue, drop_shared_balance_sheet and annualize.
+    `df` has been through drop_unusable_revenue, drop_shared_balance_sheet, annualize and history.drop_spikes.
     `counted_other_income`: which kinds of other income join operating revenue (see other_income.py).
     `estimated_interest_rate`: None leaves missing interest blank; a rate fills it from
     long-term debt (see estimate_interest_from_debt).
     `estimated_principal_share`: None counts no principal where none is reported; a share
     estimates it, and `max_interest_rate` decides when a debt figure is too small to use for that
     (see estimate_principal).
+    `count_other_expenses`: whether operating other expenses count in the operating margin (see margin_expenses).
     """
     out = df.copy()
     out["interest_reported"] = out["interest_ws_a"].notna() | out["interest_a7_booked"].notna()
@@ -374,7 +392,8 @@ def compute_metrics(
     out["uncounted_government_income"] = uncounted_government_income(out, counted_other_income)
     out["total_expenses"] = out["operating_expense"] + out["other_expenses"]
 
-    out["operating_margin"] = metrics.operating_margin(out["operating_revenue"], out["operating_expense"])
+    out["margin_expenses"] = margin_expenses(out, counted_other_income, count_other_expenses)
+    out["operating_margin"] = metrics.operating_margin(out["operating_revenue"], out["margin_expenses"])
     out["ebida"] = metrics.ebida(out["net_income"], out["interest_expense"], out["depreciation"])
     out["days_cash_on_hand"] = metrics.days_cash_on_hand(
         out["cash"], out["temp_investments"], out["total_expenses"], out["depreciation"], days_in_year)

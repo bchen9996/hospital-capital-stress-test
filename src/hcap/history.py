@@ -3,12 +3,13 @@ the average that caps non-operating income, and the share of debt repaid in a ye
 
 The latest year drives every other part of the tool. The earlier years feed only the
 HUD/bank rung, the cap on non-operating income (average_non_operating_income), the share that
-estimates missing loan principal (median_principal_share) and the multi-year figures shown in the
-Phase 2 report and the dashboard.
+estimates missing loan principal (median_principal_share), the check for years whose revenue and
+expenses do not fit (spike_years) and the multi-year figures shown in the Phase 2 report and the dashboard.
 
 A "year" is a hospital's report in one CMS file, chosen and cleaned by the same rules as
 the latest year (prepare.py). A year is *usable* when both its operating margin and its
-debt service coverage can be calculated.
+debt service coverage can be calculated. A year whose revenue is far out of line with its expenses,
+next to the hospital's other years, is dropped first (spike_years, drop_spikes).
 """
 
 import numpy as np
@@ -19,18 +20,79 @@ from hcap import metrics, other_income, prepare
 YEAR_COLUMNS = [
     "ccn", "file_year", "fy_end", "operating_revenue", "operating_expense", "operating_margin",
     "ebida", "existing_debt_service", "debt_service_coverage", "interest_source", "uncounted_government_income",
-    "other_income_non_operating",
+    "other_income_non_operating", "income_statement_unusable",
 ]
+
+
+def revenue_to_expenses(reports: dict[int, pd.DataFrame], counted: list[str], count_other_expenses: bool) -> pd.DataFrame:
+    """Operating revenue / the expenses of the operating margin: one row per hospital (ccn), one column per file year.
+
+    `reports` maps each file year to its cleaned reports. Missing where either side is missing, zero or negative.
+    """
+    columns = {}
+    for year, df in reports.items():
+        revenue = prepare.operating_revenue(df, counted)
+        expenses = prepare.margin_expenses(df, counted, count_other_expenses)
+        ratio = revenue.where(revenue > 0) / expenses.where(expenses > 0)
+        columns[year] = ratio.set_axis(df["ccn"])
+    return pd.DataFrame(columns).sort_index(axis=1).astype(float)
+
+
+def spike_years(ratios: pd.DataFrame, times: float, floor: float) -> pd.DataFrame:
+    """True where a year's ratio is above `floor` and more than `times` that of every other year.
+
+    ASSUMPTION: such a year is a filing error. `ratios` comes from revenue_to_expenses. A hospital with
+    one year has nothing to compare with, so it is never marked. `times` of 0 turns the test off.
+    """
+    if not times:
+        return ratios.notna() & False
+    highest_other = pd.DataFrame({year: ratios.drop(columns=year).max(axis=1) for year in ratios})
+    return (ratios > times * highest_other) & (ratios > floor)
+
+
+def sudden_drops(ratios: pd.DataFrame, times: float) -> pd.DataFrame:
+    """True where a year's ratio is under 1/`times` of every other year's. Reported, never changed.
+
+    Blank the spike years in `ratios` first, or a normal year beside one looks like a drop.
+    """
+    if not times:
+        return ratios.notna() & False
+    lowest_other = pd.DataFrame({year: ratios.drop(columns=year).min(axis=1) for year in ratios})
+    return ratios < lowest_other / times
+
+
+def drop_spikes(reports: dict[int, pd.DataFrame], spikes: pd.DataFrame) -> dict[int, pd.DataFrame]:
+    """The same reports with patient revenue and net income missing in each spike year, and
+    `income_statement_unusable` saying where."""
+    out = {}
+    for year, df in reports.items():
+        bad = df["ccn"].isin(spikes.index[spikes[year]])
+        out[year] = df.assign(income_statement_unusable=bad, net_patient_revenue=df["net_patient_revenue"].mask(bad),
+                              net_income=df["net_income"].mask(bad))
+    return out
+
+
+def ratio_table(marked: pd.DataFrame, ratios: pd.DataFrame, names: pd.DataFrame) -> pd.DataFrame:
+    """One row per marked hospital: its name, the marked year(s), and its ratio in every year (for the report).
+
+    `names` has columns ccn, hospital_name and state; hospitals not in it are left out.
+    """
+    rows = names[names["ccn"].isin(marked.index[marked.any(axis=1)])].sort_values(["state", "hospital_name"])
+    years = [", ".join(str(year) for year in marked if marked.at[ccn, year]) for ccn in rows["ccn"]]
+    shown = ratios.loc[rows["ccn"]].round(2).add_prefix("revenue / expenses ").reset_index(drop=True)
+    shown = shown.astype(object).where(shown.notna(), "")
+    return pd.concat([rows[["ccn", "hospital_name", "state"]].reset_index(drop=True).assign(year=years), shown], axis=1)
 
 
 def yearly_figures(df: pd.DataFrame, file_year: int) -> pd.DataFrame:
     """One row per hospital for one CMS file year: the figures HUD's test reads.
 
     `df` is a frame from prepare.compute_metrics for that year. Non-operating income is missing,
-    not zero, where the report's other income could not be itemised.
+    not zero, where the report's other income could not be itemised. `operating_expense` here is the
+    expense side of the operating margin (prepare.margin_expenses).
     """
     itemised = other_income.itemised_difference(df).abs() <= 1
-    return df.assign(file_year=file_year,
+    return df.assign(file_year=file_year, operating_expense=df["margin_expenses"],
                      other_income_non_operating=df["other_income_non_operating"].where(itemised))[YEAR_COLUMNS]
 
 

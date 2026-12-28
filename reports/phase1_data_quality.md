@@ -5371,3 +5371,13 @@ Billions of dollars, from Worksheet G-3 lines 6 to 24, sorted by the rules in co
 |        2022 |        93.8 |         17.6 |            15.7 |   127.1 |              0 |
 |        2023 |       103.9 |         20.1 |            40.5 |   164.5 |              0 |
 |        2024 |       123.4 |         21.6 |            45.3 |   190.3 |              2 |
+
+## Other expenses by kind, every facility type (3)
+
+Billions of dollars, from Worksheet G-3 line 27, sorted by label (`metrics.other_expense_labels`). The last column counts reports whose lines do not add up to the total on line 28.
+
+|   file_year |   operating |   non_operating |   total |   not_itemised |
+|------------:|------------:|----------------:|--------:|---------------:|
+|        2022 |         6.1 |             6.1 |    12.1 |              0 |
+|        2023 |         5.6 |             0.7 |     6.3 |              0 |
+|        2024 |         7.8 |             1.3 |     9.1 |              0 |

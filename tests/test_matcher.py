@@ -361,7 +361,7 @@ def test_money_format() -> None:
 
 def test_hud_reason_notes_government_income_only_when_it_decides_the_margin_test() -> None:
     cfg = CFG["hud_bank"]
-    money_in = {"operating_revenue": 100e6, "operating_expense": 105e6, "operating_margin": -0.05,
+    money_in = {"operating_revenue": 100e6, "margin_expenses": 105e6, "operating_margin": -0.05,
                 "uncounted_government_income": 8e6}
     one_year = matcher.hud_bank(hospital(**money_in), cfg)  # (108 - 105) / 108 would be positive
     assert one_year.qualifies is False

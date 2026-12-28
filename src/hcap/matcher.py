@@ -271,7 +271,7 @@ def hud_failure(test: HudTest, cfg: dict) -> str:
 def with_government_income(row: Row) -> dict[str, Any]:
     """The hospital's row as it would be if government appropriations counted as operating revenue."""
     revenue = row["operating_revenue"] + row["uncounted_government_income"]
-    margin = (revenue - row["operating_expense"]) / revenue if revenue > 0 else float("nan")
+    margin = (revenue - row["margin_expenses"]) / revenue if revenue > 0 else float("nan")
     return {**row, "operating_margin": margin,
             "aggregate_operating_margin": row.get("aggregate_operating_margin_with_government"),
             "recent_positive_margin_years": row.get("recent_positive_margin_years_with_government")}

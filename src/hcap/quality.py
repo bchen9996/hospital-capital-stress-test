@@ -129,9 +129,18 @@ def owner_coverage(df: pd.DataFrame, owners: pd.DataFrame) -> pd.DataFrame:
                           "with an owner that is behind another hospital too": int(ccns.isin(owned).sum())}])
 
 
-def other_income_by_year(df: pd.DataFrame) -> pd.DataFrame:
-    """Per file year: billions of other income in each group, and reports whose lines miss the total by over $1."""
-    billions = {group: df[column] / 1e9 for group, column in other_income.COLUMNS.items()}
-    table = df[["file_year"]].assign(**billions, total=df["other_income"] / 1e9,
-                                     not_itemised=other_income.itemised_difference(df).abs() > 1)
+def billions_by_year(df: pd.DataFrame, columns: dict[str, str], total: str, difference: pd.Series) -> pd.DataFrame:
+    """Per file year: billions in each group and in `total`, and reports whose lines miss the total by over $1."""
+    billions = {group: df[column] / 1e9 for group, column in columns.items()}
+    table = df[["file_year"]].assign(**billions, total=df[total] / 1e9, not_itemised=difference.abs() > 1)
     return table.groupby("file_year").sum().round(1).reset_index()
+
+
+def other_income_by_year(df: pd.DataFrame) -> pd.DataFrame:
+    """Per file year: other income by group (see billions_by_year)."""
+    return billions_by_year(df, other_income.COLUMNS, "other_income", other_income.itemised_difference(df))
+
+
+def other_expenses_by_year(df: pd.DataFrame) -> pd.DataFrame:
+    """Per file year: other expenses by group (see billions_by_year)."""
+    return billions_by_year(df, other_income.EXPENSE_COLUMNS, "other_expenses", other_income.expense_difference(df))

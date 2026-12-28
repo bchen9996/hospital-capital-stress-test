@@ -7,6 +7,7 @@ from hcap import other_income
 from hcap.config import load_config
 
 PHRASES = load_config()["metrics"]["other_income_labels"]
+EXPENSE_PHRASES = load_config()["metrics"]["other_expense_labels"]
 
 
 @pytest.mark.parametrize("line, group", [
@@ -60,6 +61,36 @@ def test_lines_are_joined_to_labels_and_summed_by_group() -> None:
     out = other_income.group_totals(lines, PHRASES).set_index("hcris_rpt_rec_num")
     assert out.loc["1"].tolist() == [27, 0, 55]  # operating 20 + 7; non-operating 50 + 5
     assert out.loc["2"].tolist() == [0, 9, 0]
+
+
+@pytest.mark.parametrize("label, group", [
+    ("NURSING HOME SERVICES-PARK MANOR", "operating"), ("UPL EXPENSES", "operating"), ("BAD DEBT", "operating"),
+    ("INTEREST EXPENSE", "operating"), ("ACFR: NON-OPER EXP: IGT EXPENSE", "operating"),  # funds Medicaid payments
+    ("INTERGOVERNMENTAL TRANSFERS", "operating"), ("PHYSICIAN LOSSES", "operating"), ("MISC", "operating"),
+    ("", "operating"),
+    ("LOSS ON INVESTMENTS", "non_operating"), ("ASSET IMPAIRMENT", "non_operating"),
+    ("HOME OFFICE EXPENSES", "non_operating"), ("TRANSFER TO AFFILIATES", "non_operating"),
+    ("NON-OPERATING EXPENSE", "non_operating"), ("PENSION SETTLEMENT", "non_operating"),
+    ("NET PERIODIC BENEFIT COST", "non_operating"), ("STATE FUNDED EXPENDITURES", "non_operating"),
+    ("DISASTER RECOVERY REIMB. - CAPITAL", "non_operating"), ("FEDERAL AND STATE TAX", "non_operating"),
+    ("PHYSICIAN NET LOSSES", "operating"), ("RESTRUCTURING COSTS", "operating"),
+])
+def test_other_expense_labels(label: str, group: str) -> None:
+    assert other_income.classify_label(label, EXPENSE_PHRASES) == group
+
+
+def test_other_expenses_are_summed_by_group_without_the_total_line() -> None:
+    cells = pd.DataFrame([
+        ("1", "G300000", "02600", "00100", 999.0),  # a subtotal above the expense lines
+        ("1", "G300000", "02700", "00100", 40.0), ("1", "G300000", "02701", "00100", 5.0),
+        ("1", "G300000", "02702", "00100", -3.0), ("1", "G300000", "02800", "00100", 42.0),
+    ], columns=["rpt", "ws", "line", "col", "val"])
+    labels = pd.DataFrame([("1", "02700", "NURSING HOME"), ("1", "02702", "GAIN ON INVESTMENTS")],
+                          columns=["rpt", "line", "label"])
+    out = other_income.expense_totals(other_income.other_expense_lines(cells, labels), EXPENSE_PHRASES)
+    assert out[["other_expenses_operating", "other_expenses_non_operating"]].iloc[0].tolist() == [45, -3]
+    assert other_income.expense_difference(out.assign(other_expenses=42.0)).tolist() == [0]
+    assert other_income.expense_difference(out.assign(other_expenses=50.0)).tolist() == [8]
 
 
 def test_itemised_difference_is_the_unexplained_part() -> None:

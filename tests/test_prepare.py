@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from hcap import prepare, systems
+from hcap import history, prepare, systems
 
 
 def s(*values: float | None) -> pd.Series:
@@ -110,7 +110,7 @@ def _report(net_patient_revenue: float | None) -> pd.DataFrame:
                               "total_fund_balances", "accumulated_depreciation", "days_medicaid", "days_medicare",
                               "days_total")},
         "net_patient_revenue": net_patient_revenue, "annualized": False, "values_from_hcris": False,
-        "total_fixed_assets": 100.0, "shared_balance_sheet": False,
+        "total_fixed_assets": 100.0, "shared_balance_sheet": False, "income_statement_unusable": False,
     }])
 
 
@@ -182,6 +182,36 @@ def test_operating_revenue_adds_only_the_counted_kinds(counted: list[str], reven
 def test_report_without_itemised_income_keeps_patient_revenue_only() -> None:
     blank = income(other_income_operating=None, other_income_government=None, other_income_non_operating=None)
     assert prepare.operating_revenue(blank.astype("float64"), ["operating"]).tolist() == [100]
+
+
+def _with_other_expenses(**overrides: object) -> pd.DataFrame:
+    """Revenue of 200 plus 300 of nursing home income, whose cost of 290 is on the other-expenses line."""
+    return _report(200.0).assign(**{"other_income": 300.0, "other_income_operating": 300.0, "other_expenses": 294.0,
+                                    "other_expenses_operating": 290.0, "other_expenses_non_operating": 4.0,
+                                    "patient_revenue_unusable": False, **overrides})
+
+
+def test_operating_other_expenses_lower_the_margin_and_nothing_else() -> None:
+    kwargs = {"counted_other_income": ["operating"], "days_in_year": 365, "zero_interest_when_no_debt": True}
+    off = prepare.compute_metrics(_with_other_expenses(), **kwargs).iloc[0]
+    on = prepare.compute_metrics(_with_other_expenses(), **kwargs, count_other_expenses=True).iloc[0]
+    assert off["operating_margin"] == pytest.approx(400 / 500) and on["operating_margin"] == pytest.approx(110 / 500)
+    assert set(off.index[off.astype(str) != on.astype(str)]) == {"margin_expenses", "operating_margin"}
+
+
+def test_other_expenses_are_left_out_when_the_lines_miss_the_total_or_their_income_does_not_count() -> None:
+    unexplained = _with_other_expenses(other_expenses=500.0)
+    assert prepare.margin_expenses(unexplained, ["operating"], True).tolist() == [100]
+    out = prepare.compute_metrics(unexplained, ["operating"], 365, True, count_other_expenses=True)
+    assert "other expenses not itemised" in out["flags"].iloc[0]
+    assert "other expenses" not in prepare.compute_metrics(
+        _with_other_expenses(), ["operating"], 365, True, count_other_expenses=True)["flags"].iloc[0]
+    assert prepare.margin_expenses(_with_other_expenses(), [], True).tolist() == [100]  # patient revenue only
+
+
+def test_other_expenses_are_scaled_to_a_full_year() -> None:
+    half = _with_other_expenses(is_full_year=False, period_days=73)
+    assert prepare.annualize(half, 365)["other_expenses_operating"].tolist() == [290 * 5]
 
 
 def test_unknown_kind_of_other_income_is_refused() -> None:
@@ -493,7 +523,7 @@ def test_phase2_applies_one_principal_share_to_every_year() -> None:
     m = {"estimate_missing_principal": True, "estimated_principal_share": 0.04, "counted_other_income": ["operating"],
          "days_in_year": 365, "assume_zero_interest_when_no_debt": True, "estimate_missing_interest_from_debt": True,
          "estimated_interest_rate": 0.05, "max_believable_interest_rate": 0.25,
-         "blank_lines_are_zero_when_statement_filed": True}
+         "blank_lines_are_zero_when_statement_filed": True, "count_other_expenses": True}
     report = _report(200.0).assign(ccn="1", fy_end=pd.Timestamp("2023-06-30"), notes_payable=1000.0,
                                    patient_revenue_unusable=False)
     share, note = phase2["principal_share"]({2022: report, 2023: report}, m)
@@ -501,6 +531,38 @@ def test_phase2_applies_one_principal_share_to_every_year() -> None:
     frames, _ = phase2["earlier_years"]({2022: report, 2023: report}, m, share)
     assert [frame["existing_debt_service"].iloc[0] for frame in frames] == [240.0, 240.0]  # interest 200 + principal 40
     assert {"principal_due", "principal_source"} <= set(phase2["OUTPUT"])
+
+
+def test_a_spike_in_the_latest_year_leaves_no_margin_and_no_cash_flow() -> None:
+    reports = {2023: _report(200.0).assign(ccn="1", patient_revenue_unusable=False),
+               2024: _report(200.0).assign(ccn="1", patient_revenue_unusable=False)}
+    spikes = pd.DataFrame({2023: [False], 2024: [True]}, index=["1"])
+    out = [prepare.compute_metrics(df, ["operating"], 365, True, 0.05).iloc[0]
+           for df in history.drop_spikes(reports, spikes).values()]
+    assert pd.notna(out[0]["operating_margin"]) and pd.notna(out[0]["ebida"])
+    assert pd.isna(out[1]["operating_margin"]) and pd.isna(out[1]["ebida"])
+
+
+def test_phase2_report_lists_spike_years_and_says_when_they_are_not_checked() -> None:
+    phase2 = runpy.run_path(str(Path(__file__).parents[1] / "scripts" / "phase2.py"))
+    ratios = pd.DataFrame({2023: [1.0, 1.0], 2024: [4.0, 0.2]}, index=["1", "2"])
+    names = pd.DataFrame({"ccn": ["1", "2"], "hospital_name": ["HIGH", "LOW"], "state": "TX"})
+    m = {"spike_ratio": 2, "spike_min_ratio": 1.5}
+    text = phase2["spike_section"](ratios, ratios > 3, ratios < 0.5, names, m)
+    spikes, drops = text.split("### Sudden drops")
+    assert "HIGH" in spikes and "LOW" not in spikes and "LOW" in drops and "HIGH" not in drops
+    assert "Not checked" in phase2["spike_section"](ratios, ratios > 9, ratios > 9, names, {**m, "spike_ratio": 0})
+
+
+def test_phase2_expense_table_says_what_the_margin_counts() -> None:
+    phase2 = runpy.run_path(str(Path(__file__).parents[1] / "scripts" / "phase2.py"))
+    result = pd.DataFrame({"operating_expense": [5e9, 1e9], "other_expenses_operating": [2e9, 0.0],
+                           "other_expenses_non_operating": [0.0, -1e9]})
+    counted = {on: phase2["expense_table"](result, {"count_other_expenses": on, "counted_other_income": ["operating"]})
+               for on in (True, False)}
+    assert counted[True]["$ billions"].tolist() == [6.0, 2.0, -1.0]
+    assert counted[True]["in the operating margin"].tolist() == ["yes", "yes", "no"]
+    assert counted[False]["in the operating margin"].tolist() == ["yes", "no", "no"]
 
 
 @pytest.mark.parametrize("changed, share, says, never_says", [

@@ -137,10 +137,63 @@ def test_average_non_operating_income_needs_every_year_but_not_a_usable_one() ->
 
 def test_yearly_figures_blank_out_income_that_was_not_itemised() -> None:
     frame = years([("A", 2024, 100, 95, 0.05, 2.0), ("B", 2024, 100, 95, 0.05, 2.0)]).drop(columns="file_year").assign(
-        ebida=1.0, existing_debt_service=1.0, interest_source="booked", other_income=[50.0, 50.0],
+        ebida=1.0, existing_debt_service=1.0, interest_source="booked", margin_expenses=97.0, other_income=[50.0, 50.0],
+        income_statement_unusable=False,
         other_income_operating=[30.0, 0.0], other_income_government=0.0, other_income_non_operating=[20.0, 0.0])
     out = history.yearly_figures(frame, 2024)["other_income_non_operating"]
     assert out.iloc[0] == 20.0 and pd.isna(out.iloc[1])  # B's lines do not explain its total, so zero is not a fact
+    assert history.yearly_figures(frame, 2024)["operating_expense"].tolist() == [97, 97]  # what the margin uses
+
+
+RATIOS = pd.DataFrame({
+    2022: [8.3, 0.8, None, 3.0, 1.0, 2.0, 0.9, 0.9], 2023: [1.1, 0.8, 7.0, 3.5, 1.1, 1.0, None, 0.4],
+    2024: [1.2, 2.8, 0.8, 3.1, 0.3, 0.9, None, 0.4]},
+    index=["early", "latest", "two years", "always high", "drop", "exactly twice", "one year", "normal then low"])
+
+
+def test_spike_years_need_every_other_year_to_be_far_lower() -> None:
+    spikes = history.spike_years(RATIOS, 2, 1.5)
+    assert [(ccn, year) for ccn in RATIOS.index for year in RATIOS if spikes.at[ccn, year]] == [
+        ("early", 2022), ("latest", 2024), ("two years", 2023)]
+    assert not history.spike_years(RATIOS, 0, 1.5).any(axis=None)  # turned off
+
+
+def test_a_normal_year_beside_a_spike_is_not_a_sudden_drop() -> None:
+    drops = history.sudden_drops(RATIOS.mask(history.spike_years(RATIOS, 2, 1.5)), 2)
+    assert drops.index[drops.any(axis=1)].tolist() == ["drop"]
+    names = pd.DataFrame({"ccn": ["drop", "early"], "hospital_name": ["D", "E"], "state": ["TX", "PA"]})
+    table = history.ratio_table(drops, RATIOS, names)
+    assert table["hospital_name"].tolist() == ["D"] and table["year"].tolist() == ["2024"]
+
+
+def test_spike_years_lose_their_income_statement_and_the_hud_test_falls_back() -> None:
+    reports = {year: pd.DataFrame({
+        "ccn": ["A", "B"], "net_patient_revenue": [900.0 if year == 2022 else 100.0, 100.0],
+        "other_income_operating": 0.0, "operating_expense": 95.0, "net_income": 5.0}) for year in (2022, 2023, 2024)}
+    ratios = history.revenue_to_expenses(reports, ["operating"], False)
+    out = history.drop_spikes(reports, history.spike_years(ratios, 2, 1.5))
+    assert out[2022]["net_patient_revenue"].isna().tolist() == [True, False]
+    assert out[2022]["net_income"].isna().tolist() == out[2022]["income_statement_unusable"].tolist() == [True, False]
+    assert not out[2023]["income_statement_unusable"].any() and reports[2022]["net_income"].notna().all()
+
+    margins = [1 - 95 / r for r in (900, 100, 100)]
+    frame = years([("A", y, 100, 95, None if y == 2022 else m, 2.0) for y, m in zip((2022, 2023, 2024), margins)])
+    summary = history.multi_year_summary(frame, 2024, 3).iloc[0]
+    assert summary["usable_years"] == 2 and pd.isna(summary["aggregate_operating_margin"])
+
+
+def test_nothing_is_a_spike_when_only_one_year_is_loaded() -> None:
+    assert not history.spike_years(RATIOS[[2022]], 2, 1.5).any(axis=None)
+
+
+def test_counting_other_expenses_can_decide_what_is_a_spike() -> None:
+    reports = {year: pd.DataFrame({
+        "ccn": ["A"], "net_patient_revenue": [250.0 if year == 2022 else 100.0], "other_income_operating": 0.0,
+        "operating_expense": 100.0, "other_expenses": extra, "other_expenses_operating": extra,
+        "other_expenses_non_operating": 0.0}) for year, extra in ((2022, 60.0), (2023, 0.0))}
+    marked = [history.spike_years(history.revenue_to_expenses(reports, ["operating"], count), 2, 1.5).at["A", 2022]
+              for count in (False, True)]
+    assert marked == [True, False]  # 2.5 against 1.0, then 1.56 against 1.0
 
 
 def debt_reports(rows: list[tuple]) -> pd.DataFrame:

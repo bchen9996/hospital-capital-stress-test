@@ -69,6 +69,8 @@ def test_other_income_settings_use_known_groups() -> None:
     assert set(m["other_income_labels"]) == set(other_income.GROUPS)
     assert all(phrase.strip() for phrases in m["other_income_labels"].values() for phrase in phrases)
     assert all(m["other_income_labels"].values())
+    assert set(m["other_expense_labels"]) == set(other_income.EXPENSE_COLUMNS)
+    assert all(phrase.strip() for phrases in m["other_expense_labels"].values() for phrase in phrases)
 
 
 def test_bond_rung_has_a_sourced_typical_debt_load() -> None:
