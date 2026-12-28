@@ -1,8 +1,8 @@
 """Several years of cost reports, for HUD Section 242's three-year test (24 CFR 242.16(a)(2)),
 the average that caps non-operating income, and the share of debt repaid in a year.
 
-The latest year drives every other part of the tool. The earlier years feed only the
-HUD/bank rung, the cap on non-operating income (average_non_operating_income), the share that
+The latest year drives every other part of the tool, except for hospitals whose latest report cannot
+be used (fallback.py). For the rest, the earlier years feed only the HUD/bank rung, the cap on non-operating income (average_non_operating_income), the share that
 estimates missing loan principal (median_principal_share), the check for years whose revenue and
 expenses do not fit (spike_years) and the multi-year figures shown in the Phase 2 report and the dashboard.
 

@@ -98,6 +98,12 @@ def status_notice(row: pd.Series) -> str:
     return row["medicare_note"] if row.get("medicare_status") == certification.CHANGED else ""
 
 
+def older_report_notice(row: pd.Series) -> str:
+    """The note on a hospital shown on an older report, or held back from one, or '' for any other."""
+    note = row.get("older_report_note")
+    return "" if note is None or pd.isna(note) else note
+
+
 def map_bounds(hospitals: pd.DataFrame) -> list[list[float]] | None:
     """[[south, west], [north, east]] around every located hospital. None if none are located."""
     located = hospitals[hospitals["latitude"].notna() & hospitals["longitude"].notna()]
@@ -153,19 +159,6 @@ def cash_flow_note(row: pd.Series) -> str:
             f"{fmt_money(row['ebida'])}.{note}")
 
 
-# Inputs the stress test cannot run without, in the order a reader would look for them.
-STRESS_INPUTS: dict[str, str] = {
-    "net_income": "net income",
-    "interest_expense": "interest expense",
-    "depreciation": "depreciation",
-    "current_portion_ltd": "short-term debt",
-    "net_patient_revenue": "net patient revenue",
-    "medicaid_revenue_est": "Medicaid revenue",
-    "salaries": "salaries",
-    "operating_expense": "operating expense",
-}
-
-
 def system_books_note(row: pd.Series) -> str:
     """What a system hospital's own figures leave out."""
     if row.get("shared_balance_sheet"):
@@ -192,15 +185,9 @@ def principal_note(row: pd.Series) -> str:
 
 
 def missing_inputs_note(row: pd.Series) -> str:
-    """Why a hospital has no stress test: the inputs with no usable figure in its cost report.
-
-    Medicaid revenue is checked against patient revenue, so it is not blamed when that is what is missing.
-    """
-    missing = [field for field in STRESS_INPUTS if pd.isna(row[field])]
-    if "net_patient_revenue" in missing and "medicaid_revenue_est" in missing:
-        missing.remove("medicaid_revenue_est")
-    note = f"Not available: the cost report has no usable figure for {', '.join(STRESS_INPUTS[f] for f in missing)}."
-    if row.get("shared_balance_sheet") and {"interest_expense", "current_portion_ltd"} & set(missing):
+    """Why a hospital has no stress test: the inputs with no usable figure in its cost report."""
+    note = f"Not available: the cost report has no usable figure for {', '.join(stress.missing_inputs(row))}."
+    if row.get("shared_balance_sheet") and (pd.isna(row["interest_expense"]) or pd.isna(row["current_portion_ltd"])):
         note += " Its balance sheet covers several hospitals, so debt figures from it are treated as missing."
     return note
 
@@ -268,7 +255,7 @@ def hud_summary(row: pd.Series, ladder_cfg: dict) -> str:
         return "HUD's tests cannot be applied: the operating margin is missing."
     if test.years_used == 1:
         return (f"HUD Section 242 looks at {ladder_cfg['hud_bank']['years']} years; this hospital has "
-                f"{test.years_available} usable, so the HUD/bank rung uses the latest year alone.")
+                f"{test.years_available} usable, so the HUD/bank rung uses {test.latest_year} alone.")
     coverage = matcher.average_coverage_text(
         test.coverage, ladder_cfg["hud_bank"]["min_debt_service_coverage"], test.coverage_from_totals)
     return (f"HUD Section 242 looks at {test.years_used} years: the aggregate operating margin is {test.margin:.1%} "
@@ -286,7 +273,7 @@ TABLE_COLUMNS = {
     "headroom_baseline": "Baseline headroom ($)", "headroom_stressed": "Stressed headroom ($)",
     "headroom_stressed_margin": "Stressed headroom / revenue", "primary_label": "Primary match",
     "standalone_label": "If it stood alone", "alternates": "Other rungs it fits", "flags": "Data caveats",
-    "medicare_note": "Medicare number note", "ccn": "CCN",
+    "medicare_note": "Medicare number note", "older_report_note": "Older report note", "ccn": "CCN",
 }
 
 

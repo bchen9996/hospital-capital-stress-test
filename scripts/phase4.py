@@ -78,7 +78,7 @@ def hud_table(matches: pd.DataFrame, cfg: dict) -> pd.DataFrame:
     tests = pd.DataFrame(rows)
     out = []
     for name, group in [(f"tested on {cfg['years']} years", tests[tests["years_used"] > 1]),
-                        ("tested on the latest year alone (fewer usable years)", tests[tests["years_used"] == 1])]:
+                        ("tested on one year alone (fewer usable years)", tests[tests["years_used"] == 1])]:
         out += [
             {"group": name, "result": "hospitals", "count": len(group)},
             {"group": name, "result": "margin test met outright",
@@ -159,11 +159,21 @@ def summary(matches: pd.DataFrame, ladder_cfg: dict, cap: pd.DataFrame, moved: i
         "larger.\n\n" + bond_table(matches, ladder_cfg["bonds"]).to_markdown(index=False),
         "## Non-operating income cap\n\nHeadroom counts gifts, investments and similar income only up to the "
         f"hospital's multi-year average. That changed {moved} primary matches. \"No cap\" counts every dollar of the "
-        "latest year.\n\n" + cap.to_markdown(index=False),
+        "hospital's latest usable year.\n\n" + cap.to_markdown(index=False),
         "## Location data coverage\n\n" + location_coverage(matches).to_markdown(index=False),
         "## Location data coverage by state\n\n" + location_by_state(matches).to_markdown(index=False),
         "## Primary match by state\n\n" + match_by_state(matches, order).to_markdown(index=False),
     ])
+
+
+def addresses(con: duckdb.DuckDBPyConnection) -> pd.DataFrame:
+    """One address per hospital in the stress table, from its newest report of any length."""
+    columns = "ccn, hospital_name, state, hgi_state, hgi_address, hgi_city, hgi_zip, street, city, zip"
+    return con.execute(
+        f"WITH reports AS (SELECT {columns}, fy_end FROM hospitals "
+        f"UNION ALL SELECT {columns}, fy_end FROM hospitals_history) "
+        f"SELECT {columns} FROM reports WHERE ccn IN (SELECT ccn FROM stress) "
+        "QUALIFY row_number() OVER (PARTITION BY ccn ORDER BY fy_end DESC) = 1 ORDER BY ccn").df()
 
 
 def main() -> None:
@@ -172,9 +182,7 @@ def main() -> None:
     geo_dir = ROOT / data["raw_dir"] / "geo"
     with duckdb.connect(str(ROOT / data["db_path"]), read_only=True) as con:
         stressed = con.execute("SELECT * FROM stress").df()
-        address = con.execute(
-            "SELECT h.ccn, h.hospital_name, h.state, h.hgi_state, h.hgi_address, h.hgi_city, h.hgi_zip, "
-            "h.street, h.city, h.zip FROM hospitals h JOIN stress s ON s.ccn = h.ccn AND s.fy_end = h.fy_end").df()
+        address = addresses(con)
 
     print(f"Locating {len(address)} hospitals (cached ones are skipped)...", flush=True)
     geocoded = geo.geocode_hospitals(address, ROOT / loc["geocode_cache"], loc["osm_user_agent"] or None)

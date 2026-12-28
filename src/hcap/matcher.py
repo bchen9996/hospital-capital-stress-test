@@ -8,7 +8,8 @@ decision by any program or lender.
 
 The HUD/bank rung is the only one that tests more than the latest year: it applies HUD
 Section 242's three-year tests to the multi-year columns from history.py, or the latest
-year alone (a one-year stand-in) when fewer years are usable.
+year alone (a one-year stand-in) when fewer years are usable. Where the figures come from an older
+report (fallback.py), the reasons name its year instead of saying "the latest year".
 """
 
 import math
@@ -17,7 +18,7 @@ from typing import Any, Mapping
 
 import pandas as pd
 
-from hcap import certification, systems
+from hcap import certification, fallback, systems
 
 # The ladder, from least to most financial strength required.
 LADDER: dict[str, str] = {
@@ -179,6 +180,17 @@ class HudTest:
     margin_turnaround: bool = False
     coverage_turnaround: bool = False
     coverage_from_totals: bool = False
+    latest_year: str = "the latest year"  # how to name the year behind latest_coverage
+
+
+def uses_older_report(row: Row) -> bool:
+    """True where the hospital's figures come from an older report, because its latest could not be used."""
+    return row.get("older_report") in (fallback.USED, fallback.ADDED)
+
+
+def year_words(row: Row) -> str:
+    """How to name the year the hospital's own figures cover."""
+    return fallback.period_ending(row) if uses_older_report(row) else "the latest year"
 
 
 def usable_years(row: Row) -> int:
@@ -209,22 +221,24 @@ def hud_test(row: Row, cfg: dict) -> HudTest | None:
     available = usable_years(row)
     if available < cfg["years"]:
         margin = row["operating_margin"]
-        return HudTest(1, available, margin, latest, latest, bool(margin >= floor), bool(latest >= coverage_floor))
+        return HudTest(1, available, margin, latest, latest, bool(margin >= floor), bool(latest >= coverage_floor),
+                       latest_year=year_words(row))
     margin, coverage = row["aggregate_operating_margin"], row["average_debt_service_coverage"]
     margin_turn = bool(margin < floor and row["recent_positive_margin_years"] >= cfg["turnaround_positive_margin_years"])
     coverage_turn = bool(coverage < coverage_floor and latest >= cfg["turnaround_min_debt_service_coverage"])
     return HudTest(cfg["years"], available, margin, coverage, latest,
                    bool(margin >= floor) or margin_turn, bool(coverage >= coverage_floor) or coverage_turn,
-                   margin_turn, coverage_turn, coverage_from_totals(row))
+                   margin_turn, coverage_turn, coverage_from_totals(row), year_words(row))
 
 
 def hud_figures(test: HudTest, cfg: dict) -> str:
     """The figures HUD's tests read, as a sentence (with the one-year stand-in noted first)."""
     floor = cfg["min_debt_service_coverage"]
     if test.years_used == 1:
-        have = ("Only the latest year of cost reports is usable" if test.years_available <= 1
+        one_year = "the latest year" if test.latest_year == "the latest year" else "one year"
+        have = (f"Only {one_year} of cost reports is usable" if test.years_available <= 1
                 else f"Only {test.years_available} usable years of cost reports")
-        return (f"{have}, so HUD's {cfg['years']}-year tests are applied to the latest year alone "
+        return (f"{have}, so HUD's {cfg['years']}-year tests are applied to {test.latest_year} alone "
                 f"(a one-year stand-in). Operating margin is {test.margin:.1%} and {coverage_text(test.coverage, floor)}")
     return (f"Over {test.years_used} years the aggregate operating margin is {test.margin:.1%} and "
             f"{average_coverage_text(test.coverage, floor, test.coverage_from_totals)}")
@@ -243,8 +257,8 @@ def hud_pass(test: HudTest, cfg: dict) -> str:
         parts.append("the margin test only through HUD's turnaround exception (positive margin in each of "
                      f"the last {cfg['turnaround_positive_margin_years']} years)")
     if test.coverage_turnaround:
-        latest = ("no debt payments and positive cash flow in the latest year" if test.latest_coverage == float("inf")
-                  else f"{times(test.latest_coverage, cfg['turnaround_min_debt_service_coverage'])} in the latest year, at least "
+        latest = (f"no debt payments and positive cash flow in {test.latest_year}" if test.latest_coverage == float("inf")
+                  else f"{times(test.latest_coverage, cfg['turnaround_min_debt_service_coverage'])} in {test.latest_year}, at least "
                        f"{cfg['turnaround_min_debt_service_coverage']:.1f}x")
         parts.append(f"the coverage test only through HUD's turnaround exception ({latest})")
     if not parts:
@@ -263,10 +277,10 @@ def hud_failure(test: HudTest, cfg: dict) -> str:
     turnaround = cfg["turnaround_min_debt_service_coverage"]
     reason = f"Coverage is under HUD's {cfg['min_debt_service_coverage']:.2f}x floor ({cfg['source']})"
     if test.years_used > 1 and test.latest_coverage < 0:
-        reason += (", and cash flow was not positive in the latest year, so HUD's "
+        reason += (f", and cash flow was not positive in {test.latest_year}, so HUD's "
                    f"{turnaround:.1f}x turnaround exception does not apply")
     elif test.years_used > 1:
-        reason += (f", and the latest year's {times(test.latest_coverage, turnaround)} is under HUD's "
+        reason += (f", and {test.latest_year}'s {times(test.latest_coverage, turnaround)} is under HUD's "
                    f"{turnaround:.1f}x turnaround exception")
     return reason + "."
 
@@ -293,7 +307,7 @@ def government_note(row: Row, cfg: dict) -> str:
     if not needs_government_income(row, cfg):
         return ""
     return (f" It would meet the margin test if its government appropriations "
-            f"({money(row['uncounted_government_income'])} in the latest year) counted, which HUD can allow for "
+            f"({money(row['uncounted_government_income'])} in {year_words(row)}) counted, which HUD can allow for "
             "income it judges reliable.")
 
 
@@ -432,7 +446,7 @@ def capped_income_note(row: Row) -> str:
     if excess is None or pd.isna(excess) or excess <= 0:
         return ""
     return (" Headroom counts its non-operating income (gifts, investments and similar) at its average over recent "
-            f"years, {money(row['average_non_operating_income'])}, not the latest year's "
+            f"years, {money(row['average_non_operating_income'])}, not {year_words(row)}'s "
             f"{money(row['other_income_non_operating'])}.")
 
 

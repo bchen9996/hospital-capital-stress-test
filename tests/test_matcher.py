@@ -5,7 +5,7 @@ import re
 import pandas as pd
 import pytest
 
-from hcap import matcher, systems
+from hcap import fallback, matcher, systems
 
 CFG = {
     "usda": {"max_town_population": 20000, "source": "usda-law-cite"},
@@ -160,6 +160,19 @@ def test_hud_bank_with_fewer_years_uses_the_latest_year_and_says_so() -> None:
     assert "one-year stand-in" in passed.reason and "Operating margin is 5.0%" in passed.reason
     one = matcher.hud_bank(hospital(usable_years=1), cfg)
     assert one.reason.startswith("Only the latest year of cost reports is usable")
+
+
+@pytest.mark.parametrize("kind", [fallback.USED, fallback.ADDED])
+def test_reasons_name_the_year_of_an_older_report(kind: str) -> None:
+    older = {"older_report": kind, "fy_end": pd.Timestamp("2024-06-30")}
+    one = matcher.hud_bank(hospital(usable_years=2, **older), CFG["hud_bank"])
+    assert "applied to the year ending June 30, 2024 alone" in one.reason and "latest year" not in one.reason
+    assert matcher.hud_bank(hospital(usable_years=1, **older), CFG["hud_bank"]).reason.startswith(
+        "Only one year of cost reports is usable")
+    turnaround = three_years(average_debt_service_coverage=1.0, ebida=1.4e6, **older)
+    assert "1.40x in the year ending June 30, 2024" in matcher.hud_bank(turnaround, CFG["hud_bank"]).reason
+    held = hospital(usable_years=1, older_report=fallback.HELD_BACK, fy_end=pd.Timestamp("2025-06-30"))
+    assert "the latest year" in matcher.hud_bank(held, CFG["hud_bank"]).reason
 
 
 def test_hud_test_reports_how_each_test_was_met() -> None:

@@ -11,6 +11,30 @@ from dataclasses import dataclass
 import pandas as pd
 
 
+# Inputs the stress test cannot run without, in the order a reader would look for them.
+INPUTS: dict[str, str] = {
+    "net_income": "net income",
+    "interest_expense": "interest expense",
+    "depreciation": "depreciation",
+    "current_portion_ltd": "short-term debt",
+    "net_patient_revenue": "net patient revenue",
+    "medicaid_revenue_est": "Medicaid revenue",
+    "salaries": "salaries",
+    "operating_expense": "operating expense",
+}
+
+
+def missing_inputs(row: pd.Series) -> list[str]:
+    """Names of the inputs a hospital's report has no usable figure for (`row` comes from run()).
+
+    Medicaid revenue is checked against patient revenue, so it is not blamed when that is what is missing.
+    """
+    missing = [field for field in INPUTS if pd.isna(row[field])]
+    if "net_patient_revenue" in missing and "medicaid_revenue_est" in missing:
+        missing.remove("medicaid_revenue_est")
+    return [INPUTS[field] for field in missing]
+
+
 @dataclass(frozen=True)
 class Scenario:
     """One stress scenario. Each shock is a fraction (0.10 = 10%); zero means not applied."""

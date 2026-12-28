@@ -90,6 +90,16 @@ def test_medicare_status_codes_do_not_overlap_and_pairs_are_quoted() -> None:
         assert isinstance(ended[switch], bool)
 
 
+def test_older_report_settings_are_switches_and_a_loaded_year() -> None:
+    older = CFG["older_report"]
+    for switch in ["use_when_latest_unusable", "not_when_newest_margin_is_worse", "not_from_an_old_number",
+                   "add_missing_hospitals"]:
+        assert isinstance(older[switch], bool), switch
+    latest = CFG["data"]["cost_report_year"]
+    assert older["max_years_back"] >= 0
+    assert all(latest - back in CFG["data"]["earlier_years"] for back in range(1, older["max_years_back"] + 1))
+
+
 def test_hud_fee_is_part_of_the_all_in_rate() -> None:
     hud = CFG["capital_types"]["hud_242"]
     assert stress.all_in_rate(hud) == hud["annual_rate"] + hud["annual_fee"]
@@ -136,7 +146,9 @@ def test_hospitals_that_are_not_members_have_quoted_ccns_and_a_reason() -> None:
     for ccn, reason in rejected.items():
         assert isinstance(ccn, str) and re.fullmatch(r"\d{6}", ccn), ccn
         assert isinstance(reason, str) and reason.strip() and "|" not in reason  # a pipe would break the report's table
-    assert not set(rejected) & set(CFG["systems"]["confirmed_members"] or {})
+    # On both lists only when one system sold it to another: the first drops the old owner, the second names the new one.
+    for ccn in set(rejected) & set(CFG["systems"]["confirmed_members"] or {}):
+        assert "sold it to" in rejected[ccn], ccn
 
 
 def test_hand_checked_members_have_quoted_ccns_and_a_system() -> None:

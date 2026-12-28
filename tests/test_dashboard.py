@@ -6,7 +6,7 @@ import duckdb
 import pandas as pd
 import pytest
 
-from hcap import certification, matcher
+from hcap import certification, fallback, matcher, stress
 from hcap import dashboard as dash
 from hcap.config import load_config
 
@@ -227,7 +227,7 @@ def test_cash_flow_note_gives_both_figures_only_when_capped() -> None:
 
 
 def test_missing_stress_test_names_the_inputs_that_are_missing() -> None:
-    row = pd.Series({field: 1.0 for field in dash.STRESS_INPUTS})
+    row = pd.Series({field: 1.0 for field in stress.INPUTS})
     row["net_patient_revenue"] = row["medicaid_revenue_est"] = float("nan")
     start = "Not available: the cost report has no usable figure for"
     assert dash.missing_inputs_note(row) == f"{start} net patient revenue."  # Medicaid is blank only because of it
@@ -247,7 +247,7 @@ def test_system_note_does_not_call_a_shared_balance_sheet_the_hospitals_own() ->
 @needs_db
 def test_every_hospital_without_a_stress_test_is_told_why() -> None:
     stressed = pd.read_csv(ROOT / "reports" / "phase3_stress.csv", dtype={"ccn": str}, low_memory=False)
-    has_every_input = stressed[list(dash.STRESS_INPUTS)].notna().all(axis=1)
+    has_every_input = stressed[list(stress.INPUTS)].notna().all(axis=1)
     assert (has_every_input == stressed["headroom_stressed"].notna()).all()
 
 
@@ -322,6 +322,32 @@ def test_status_notice_covers_closed_and_changed_hospitals_only() -> None:
     assert dash.status_notice(still_open) == ""
     changed = pd.Series({"medicare_status": certification.CHANGED, "medicare_note": "Now 671302."})
     assert dash.status_notice(changed) == "Now 671302."
+
+
+def test_older_report_notice_is_blank_for_hospitals_on_their_latest_report() -> None:
+    assert dash.older_report_notice(pd.Series({"older_report_note": "From 2023."})) == "From 2023."
+    assert dash.older_report_notice(pd.Series({"older_report_note": None})) == ""
+    assert dash.older_report_notice(pd.Series({"ccn": "000001"})) == ""
+
+
+@needs_db
+@pytest.mark.parametrize("kind", [fallback.USED, fallback.HELD_BACK])
+def test_an_older_report_is_announced_on_the_hospital_page(kind: str) -> None:
+    from streamlit.testing.v1 import AppTest
+
+    with duckdb.connect(str(ROOT / load_config()["data"]["db_path"]), read_only=True) as con:
+        found = con.execute("SELECT state, hospital_name, ccn, older_report_note, fy_end FROM matches WHERE older_report = ? "
+                            "AND primary_match <> 'system_level' ORDER BY ccn LIMIT 1", [kind]).fetchone()
+    if found is None:
+        pytest.skip(f"no hospital {kind}")
+    state, name, ccn, note, fy_end = found
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
+    next(box for box in app.sidebar.selectbox if box.label == "State").set_value(state).run()
+    picker(app, HOSPITAL_PICKER).set_value(f"{pd.Series([name]).str.title()[0]} ({ccn})").run()
+    assert not app.exception
+    assert any(box.value == note for box in app.warning)
+    assert any(f"fiscal year ending {fy_end:%b %Y}" in caption.value for caption in app.caption)
+    assert any("could borrow" in text.value for text in app.markdown) is (kind == fallback.USED)
 
 
 def test_old_number_note_names_the_years_filed_under_it() -> None:

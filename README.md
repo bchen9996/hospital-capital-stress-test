@@ -30,8 +30,8 @@ pytest
 `phase1.py` downloads three years of CMS files: three cost report extracts (about 4 MB each) and
 three raw HCRIS zips (about 135 MB each), plus two hospital ownership files and the Provider of Services file (11 MB). Unzipped, the HCRIS files take about 2.7 GB in
 `data/raw/hcris`. The earlier two years feed only HUD's three-year test (see the capital ladder),
-the average that caps non-operating income (see the stress test) and the share that estimates loan
-principal (see the rules under Metrics).
+the average that caps non-operating income (see the stress test), the share that estimates loan
+principal (see the rules under Metrics), and the hospitals whose latest report cannot be used.
 
 The first `phase4.py` run geocodes about 4,400 addresses, which takes roughly an hour. It saves
 progress every 25 hospitals to `data/geo_cache.csv`, so it can be stopped and restarted, and
@@ -58,6 +58,7 @@ files in place, so a fresh setup may read later versions of some reports.
 | `src/hcap/systems.py` | Health-system membership: home office, CMS ownership records, hand-checked list, shared balance sheet |
 | `src/hcap/owners.py` | Reads CMS's hospital ownership files; drops the people named in them |
 | `src/hcap/certification.py` | Hospitals that closed, merged or changed Medicare number: sorts CMS's codes, drops double counts, connects earlier years |
+| `src/hcap/fallback.py` | Uses a hospital's older report where the latest one cannot be used |
 | `src/hcap/geo.py` | Geocoding, town population, NMTC tracts |
 | `src/hcap/hcris.py` | Read interest and accumulated depreciation from raw HCRIS |
 | `src/hcap/quality.py` | Data quality checks (report only; nothing is corrected) |
@@ -65,7 +66,7 @@ files in place, so a fresh setup may read later versions of some reports.
 | `src/hcap/history.py` | The earlier years: HUD's aggregate operating margin and average coverage, average non-operating income, the share of debt repaid in a year, and years whose revenue and expenses do not fit |
 | `scripts/phase1.py` | Runs Phase 1 end to end |
 | `reports/phase1_data_quality.md` | The data quality report |
-| `data/hospitals.duckdb` | Tables `cost_report_raw`, `hgi_raw`, `hospitals` (latest year, all states, joined), `hospitals_history` (earlier years), `hospital_owners` (organizations behind several hospitals), `medicare_status` (which Medicare numbers have ended), then `metrics`, `metrics_history` (each hospital's figures for every year), `stress`, `matches`, `match_details` |
+| `data/hospitals.duckdb` | Tables `cost_report_raw`, `hgi_raw`, `hospitals` (latest year, all states, joined), `hospitals_history` (earlier years), `hospital_owners` (organizations behind several hospitals), `medicare_status` (which Medicare numbers have ended), `reports_filed` (every report in the latest raw HCRIS file), then `metrics`, `metrics_history` (each hospital's figures for every year), `stress`, `matches`, `match_details` |
 
 ## Data sources
 
@@ -76,7 +77,8 @@ files in place, so a fresh setup may read later versions of some reports.
 - **The same extract for 2023 and 2022** (same 117 columns), read and cleaned the same way.
   They are used only for HUD Section 242's three-year test, the average that caps non-operating
   income, the share that estimates loan principal, the check for years whose revenue and expenses do not fit,
-  and the multi-year figures in the Phase 2 report and the dashboard. Every other figure comes from the 2024 file.
+  and the multi-year figures in the Phase 2 report and the dashboard. Every other figure comes from the 2024 file, except for
+  141 hospitals whose 2024 report cannot be used (see [below](#when-the-latest-report-cannot-be-used)).
 - **CMS Hospital General Information** (Care Compare), the version CMS modified on October 26, 2026: hospital type,
   ownership, star rating, address. No dollar figure comes from it. CMS removes the old file each time it posts a new one,
   so the link in `config.yaml` always gives the current version, and a fresh setup later on may show newer star ratings.
@@ -142,9 +144,9 @@ into three kinds, following HUD's definitions in
 
 | Kind | What it holds | 2024, in-scope hospitals | Counted |
 |---|---|---|---|
-| Operating | Lines 8–22 (cafeteria, parking, rent, drug sales, tuition) and the catch-all line 24, unless its label says otherwise | $113.1B | yes |
-| Government | Line 23, and line 24 entries labelled as appropriations or local tax support | $19.4B | no |
-| Non-operating | Lines 6–7 (gifts, investments), COVID relief, and line 24 entries labelled as investments, gifts, related-company income or one-off gains | $41.2B | no |
+| Operating | Lines 8–22 (cafeteria, parking, rent, drug sales, tuition) and the catch-all line 24, unless its label says otherwise | $114.4B | yes |
+| Government | Line 23, and line 24 entries labelled as appropriations or local tax support | $19.5B | no |
+| Non-operating | Lines 6–7 (gifts, investments), COVID relief, and line 24 entries labelled as investments, gifts, related-company income or one-off gains | $41.6B | no |
 
 - The word lists that sort line 24 are `metrics.other_income_labels` in `config.yaml`. They are this
   tool's reading of the rule: HUD classifies each item under its own written guidance.
@@ -172,8 +174,8 @@ patient care, such as salaries, supplies and the cost of capital
 
 | Kind | What it holds | 2024, in-scope hospitals | Counted |
 |---|---|---|---|
-| Operating | Nursing homes, doctors' practices, bad debt, interest, payments that fund Medicaid (IGT, provider taxes), and any unclear or blank label | $6.9B at 861 hospitals | yes |
-| Non-operating | Investment losses, write-downs, transfers to related companies, home office costs, pensions, income tax, disaster and state funding, earlier years' items | $1.0B at 650 hospitals | no |
+| Operating | Nursing homes, doctors' practices, bad debt, interest, payments that fund Medicaid (IGT, provider taxes), and any unclear or blank label | $7.0B at 861 hospitals | yes |
+| Non-operating | Investment losses, write-downs, transfers to related companies, home office costs, pensions, income tax, disaster and state funding, earlier years' items | $1.0B at 654 hospitals | no |
 
 - **Effect:** the latest margin moved by more than 5 points at 126 hospitals, and the median fell from 3.0% to 2.6%. Three-year
   margins changed most in Texas: Uvalde Memorial from 80% to 16%, Stephens Memorial from 72% to −4%, Medina Regional from 36% to 9%.
@@ -181,8 +183,8 @@ patient care, such as salaries, supplies and the cost of capital
   Memorial is CDFI/NMTC. Seven stand-alone matches changed, those two included.
 - **Only the operating margin changes.** EBIDA already includes these costs. The stress test does not shock them.
 - **Income typed on this line** (a negative expense) is sorted the same way.
-- **Some lines will be sorted wrongly,** because hospitals type the labels. $4.9B of the $6.9B matches no word list and
-  counts as operating by default; about $2B of it is blank or says only something like "other" or "misc". That can make a margin too
+- **Some lines will be sorted wrongly,** because hospitals type the labels. About 70% of the dollars match no word list and
+  count as operating by default; about $2B of it is blank or says only something like "other" or "misc". That can make a margin too
   low. ProMedica Hickman in Michigan and Ascension Providence in Texas lost their stand-alone HUD/bank match on such
   labels alone.
 - If the lines did not add up to the reported total, none would be counted and the hospital would be flagged. None does so now.
@@ -219,24 +221,25 @@ which would understate both shares, Medicaid especially. Not yet confirmed.
 
 ### Rules applied before the formulas
 
-- **Scope:** short-term acute and critical access hospitals only (`scope.facility_types`): 4,442
-  hospitals (3,074 short-term acute, 1,368 critical access) after the rules below.
-- **One report per hospital:** the latest. Reports under 180 days are dropped.
+- **Scope:** short-term acute and critical access hospitals only (`scope.facility_types`): 4,458
+  hospitals (3,087 short-term acute, 1,371 critical access) after the rules below.
+- **One report per hospital:** the latest. Reports under 180 days are dropped. Where the latest cannot be used, 141
+  hospitals use the one before (see [When the latest report cannot be used](#when-the-latest-report-cannot-be-used)).
 - **Partial years:** revenue, expense and other flow amounts are scaled to 365 days.
 - **Blanks:** a blank line counts as zero only if the hospital filed that statement.
 - **Unusable patient revenue:** net patient revenue of zero or less is treated as missing, in all three
   years. Six hospitals filed a negative figure in the latest year (St. Luke's of Duluth reports $3.8M of
   charges and $1.1B of discounts). Kept, it would make the stress test read lost volume as a gain. These
-  six cannot be stress-tested, and a flag says why. Where their EBIDA is shown, it comes from the same
-  questionable filing.
+  figures cannot be stress-tested. Two of the six now use their 2023 report; the other four carry a flag that says why, and any
+  EBIDA shown for them comes from the same questionable filing.
 - **Years whose revenue and expenses do not fit:** some hospitals have one year with revenue far above expenses while their
   other years are normal. St. Luke's Hospital in Bethlehem, Pennsylvania reports 8.3 times its expenses in the 2022 file, then 1.15 and 1.2. It left
   its discounts blank, so its net revenue is really its full list prices. That made its three-year margin 71%.
   - **Test:** revenue ÷ expenses is more than 2 times that of every other year, and above 1.5. Both sides are the ones the
     operating margin uses.
   - **What happens:** that year's patient revenue and net income are treated as missing. If it is an earlier year, HUD's
-    tests use the latest year alone. If it is the latest year, the hospital has no headroom and cannot be assessed
-    on its own figures.
+    tests use the latest year alone. If it is the latest year, that report gives no headroom, so
+    the hospital uses its 2023 report. All five such hospitals do.
   - **Who:** 21 hospitals, one year each. In 10 of them net revenue equals list prices. At Lewis County General in New York the
     expenses are the wrong side ($23M for 2023, against $83M and $108M). Five are in the latest year: Huntington, Mount Vernon and Montefiore New
     Rochelle in New York, Insight in Michigan and Physicians Care Surgical in Pennsylvania.
@@ -268,14 +271,14 @@ which would understate both shares, Medicaid especially. Not yet confirmed.
   treated like booked interest: it is assumed to sit inside the hospital's reported expenses, so
   EBIDA adds it back and debt service includes it. Turn off with `estimate_missing_interest_from_debt`
   (this also turns off principal estimated from interest, below).
-  This covers 841 hospitals; 572 still have no usable interest figure.
+  This covers 871 hospitals; 489 still have no usable interest figure.
 - **Loan principal:** many hospitals owe money but report no short-term notes. The tool used to read that as
-  repaying nothing, which overstated what they could afford. Now it estimates the principal for 1,128 hospitals
-  (398 of them independent):
-  - **Long-term debt on the balance sheet (660 hospitals):** principal = long-term debt × 3.15%.
-  - **Interest booked, but no usable long-term debt figure (468 hospitals):** the debt is taken to be interest ÷ the
+  repaying nothing, which overstated what they could afford. Now it estimates the principal for 1,146 hospitals
+  (402 of them independent):
+  - **Long-term debt on the balance sheet (666 hospitals):** principal = long-term debt × 3.15%.
+  - **Interest booked, but no usable long-term debt figure (480 hospitals):** the debt is taken to be interest ÷ the
     4.29% rate above, and then the same 3.15% applies.
-    - 423 of them show no long-term debt, or a figure that cannot be used. Most of these (337) report "other long-term
+    - 435 of them show no long-term debt, or a figure that cannot be used. Most of these (337) report "other long-term
       liabilities", which the tool does not count as debt because that line also holds things like pensions and leases.
     - The other 45 show debt far too small to explain their interest. Texas Health Harris Methodist books $18.7M of
       interest against $39K of debt. The test is interest above 25% of the debt (`max_believable_interest_rate`, this
@@ -327,7 +330,7 @@ which would understate both shares, Medicaid especially. Not yet confirmed.
     without this rule: 49 through their home office and 11 through CMS's ownership records. The rule stays as a
     backstop. A group found only this way is named after its largest hospital, not its real parent.
     Membership is judged on the latest file only.
-  - **Cost:** 37 of the 60 lose their stressed headroom and stand-alone match, and all 60 lose days cash on hand, age of
+  - **Cost** (before 2023 reports stood in for 4 of them): 37 of the 60 lose their stressed headroom and stand-alone match, and all 60 lose days cash on hand, age of
     plant and debt-to-capitalization where they had them. That is stricter than it needs to be for a main
     campus such as South Georgia Medical Center, which earns most of its group's revenue. Splitting the debt by revenue
     was tried and dropped, because the split would be this tool's invention.
@@ -392,6 +395,51 @@ What it gets wrong:
 - Five hospitals are missing from CMS's current hospital list but are not marked as ended, such as Regional Medical Center of
   San José. They are left as they are.
 
+### When the latest report cannot be used
+
+The tool starts from each hospital's report in the 2024 file. Some of those reports leave out interest or another figure the
+stress test needs, and some cover only a few months. Those hospitals used to get no answer, or were missing altogether.
+Now `src/hcap/fallback.py` uses the 2023 report instead, with its own switches under `older_report` in `config.yaml`:
+
+| Rule | Who | What happens |
+|---|---|---|
+| The 2024 report gives no stressed headroom, and the 2023 report does | 125 hospitals, 29 of them independent | Every figure comes from the 2023 report. The two are never mixed, except in the multi-year averages. |
+| No 2024 report of 180 days or more, but the hospital is still operating | 16 hospitals | Added from the 2023 report. |
+| The 2023 report would work, but a safeguard stops it | 46 hospitals, 20 of them independent | Still "cannot assess", with a note saying why. |
+
+- **Every one of these hospitals carries a note** (`older_report_note`) with the date of the report used and what was wrong with
+  the newer one, plus its operating margin if known. If the hospital was sold since (SkyRidge, Tempe St. Luke's and Mountain Vista),
+  the note says the figures are the previous owner's. The dashboard shows the note at the top of the hospital's page.
+- **First safeguard: newer bad news wins.** The 2023 report is not used if the newest operating margin is negative and lower than
+  in 2023 (35 hospitals). Brockton Hospital in Massachusetts would otherwise be matched to bonds on 2023 figures that
+  include $98M of non-operating income, although its operating margin has since fallen from −18% to −28%.
+- **Second safeguard: same kind of hospital.** The 2023 report is not used if it was filed under an earlier Medicare number
+  (11 hospitals). Most of them became critical access or Rural Emergency Hospitals since.
+- **Who was added:** 12 filed a 2024 report of two to four months, usually because they changed owner or fiscal year. Seven of
+  those are Bon Secours hospitals, including St. Mary's in Richmond ($694M of patient revenue) and St. Francis in Greenville
+  ($774M). Hemphill County (TX) and Five Rivers (AR) had no report due in the 2024 file. Palo Verde (CA) and Pineville (KY) have one in
+  raw HCRIS that is missing from the public file.
+- **"Still operating"** means that CMS lists the number as active, and the hospital either filed something in the 2024 file or
+  had nothing due. Five more hospitals with a 2023 report that CMS calls active do not pass, such as Beverly in California and
+  Long Island Community in New York, so they stay out.
+- **Effect:** the 29 independent hospitals went from "cannot assess" to grants/affiliation (17), HUD/bank (4), CDFI/NMTC (3), bonds (3)
+  and USDA (2). The 96 system members gained only a stand-alone match. Of the 16 added, 13 are system members and 3 get
+  grants/affiliation. The rules changed no other hospital, and the interest rate and principal share did not move. One other match
+  changed along the way: Hamilton Medical Center in Georgia is now a system member, because its sister hospital in Tennessee was added.
+
+What it gets wrong:
+
+- **These figures are a year older than the rest.** The reports used end between September 2023 and September 2024, so some are
+  about three years old. The hospital may look different now.
+- **An unknown newer margin stops nothing.** Where the 2024 report has no usable revenue either, the tool cannot tell whether things
+  got worse, and the note says so. This applies to 24 hospitals, Nor-Lea (NM, bonds) and Burke (GA, HUD/bank) among them.
+- **The first safeguard does not apply to the 16 added hospitals,** because a report of two to four months is too short to judge by. Its
+  margin is in the note instead. SkyRidge's fell sharply, and its stand-alone match is bonds, so read that one with care.
+- **HUD's tests usually fall back to one year,** because the 2024 report is not a usable year. The reason names the year tested.
+- **The first safeguard is blunt.** It also holds back about five independent hospitals that would have been matched to
+  grants/affiliation, where newer bad news would not change the answer.
+- **Palo Verde** is in bankruptcy. Local news still reported it open in November 2026.
+
 ### Health systems
 
 Each cost report answers, on Worksheet S-2, whether the hospital has a home office, and gives
@@ -423,27 +471,31 @@ the home office's CMS **chain number** and its **name**. `src/hcap/systems.py` u
    - The January 2025 files are used because they fall within the years the 2024 cost reports cover.
    - The files also name directors and shareholders. Those people are dropped as the files are read, and so are
      family trusts and doctors' practices. None is stored in the database or shown.
-5. **Hand-checked list.** `systems.confirmed_members` in `config.yaml` lists 163 hospitals the records miss, such as UMass
+5. **Hand-checked list.** `systems.confirmed_members` in `config.yaml` lists 167 hospitals the records miss, such as UMass
    Memorial Medical Center, each with its source. It is judged as of January 2025.
    - First, 196 hospitals were checked: 96 that CMS links to another only by "control", and the 100 largest that were
      still independent. Of these, 78 were added, plus 15 sister hospitals with a source showing the same parent.
    - Then 255 independents that a federal list ties to a system were checked (see the cross-check below). That added 64,
      plus 4 sister hospitals and two Baylor joint ventures (Frisco and Las Colinas) left open the first time.
    - A management contract, a loose affiliation or a minority stake was not enough. A long-term lease was.
+   - Four more came with the hospitals added from 2023 reports. Tempe St. Luke's and Mountain Vista in Arizona were sold by Steward
+     to HonorHealth in October 2024. SkyRidge in Tennessee was sold by Community Health Systems to Vitruvian Health in
+     August 2024, which makes Vitruvian's Hamilton Medical Center in Georgia a system member too.
 6. **Shared balance sheets.** Hospitals that filed the same balance sheet are members of one system even if none
    names a home office (see the rule above). The group is then named after its largest hospital.
 7. **Ignored names.** Some hospitals typed their Medicare contractor's name (Palmetto GBA, Novitas,
    WPS, First Coast, National Government Services) as the home office. Those names are treated
    as blank (`systems.ignore_names`).
-8. **Home offices that are not a parent.** `systems.not_members` lists 30 hospitals that name a home office, or have an
+8. **Home offices that are not a parent.** `systems.not_members` lists 33 hospitals that name a home office, or have an
    owner on record, that does not own them. A public source shows only management, shared services or an affiliation,
    or that the tie ended before 2025. Their home office is treated as blank before hospitals are counted, so 4 more
-   that were left alone in their group became independent too. `reports/phase2_summary.md` lists the 30 with reasons.
+   that were left alone in their group became independent too. Three of the 33 were sold to another system, so step 5 lists
+   their new one. `reports/phase2_summary.md` lists the 33 with reasons.
 
-3,063 of the 4,442 hospitals are system members: 2,709 through their home office, 192 through ownership
-records and 162 through the hand-checked list (the 163rd is Perry County's old number). 40 of the 3,063 have since closed,
-merged or left Medicare. Without steps 4 and 5 there would be 2,720. Before closed hospitals lost their match, the 344 those
-steps added all got system-level financing. On their own figures they would get grants/affiliation (126), HUD/bank (69), CDFI/NMTC (48),
+3,077 of the 4,458 hospitals are system members: 2,718 through their home office, 193 through ownership
+records and 166 through the hand-checked list (the 167th is Perry County's old number). 40 of the 3,077 have since closed,
+merged or left Medicare. Before closed hospitals lost their match, the 344 that
+steps 4 and 5 added all got system-level financing. On their own figures they would get grants/affiliation (126), HUD/bank (69), CDFI/NMTC (48),
 bonds (43), USDA (15) or "cannot assess" (43).
 
 **Cross-check against a federal list.** The Agency for Healthcare Research and Quality (AHRQ) publishes a
@@ -510,8 +562,8 @@ Known limits:
   hand-checked list.
 - The two Citizens Memorial hospitals are no longer counted (step 8).
 
-**Why it matters:** system hospitals' debt and interest often sit at the parent. Of the 2,445
-open system hospitals with a stressed headroom figure, 673 show zero debt service of their own.
+**Why it matters:** system hospitals' debt and interest often sit at the parent. Of the 2,554
+open system hospitals with a stressed headroom figure, 704 show zero debt service of their own.
 
 ### Multi-year figures (for HUD's three-year test)
 
@@ -523,8 +575,8 @@ from that year's file: 4.00% in 2022 (1,574 hospitals), 4.24% in 2023 (1,544) an
 Missing loan principal is estimated with the same 3.15% share in every year.
 
 A year is **usable** when both its operating margin and its debt service coverage can be
-calculated. Of the 4,442 hospitals, 3,498 have three usable years, 339 have two, 158 have one
-and 447 have none (that includes the latest year, so they cannot be assessed at all).
+calculated. Of the 4,458 hospitals, 3,498 have three usable years, 353 have two, 160 have one
+and 447 have none.
 
 - **Aggregate operating margin** = total operating income over the three years ÷ total
   operating revenue. HUD does not define "aggregate"; pooling the years is the plain reading.
@@ -573,9 +625,9 @@ every scenario, the bond rung and the sale-leaseback rung all start from it.
   counts non-operating income but leaves out unrealized gains, asset sales and extraordinary items. The cost
   report puts dividends and paper gains on one line, so they cannot be told apart. The average is this
   tool's stand-in, not a published rule.
-- **Effect:** 1,842 hospitals are capped, and $15.1B is left out. 76 primary matches are on a lower
-  rung than they would be without the cap: bonds has 57 instead of 80, HUD/bank 190 instead of 205, and grants/affiliation
-  450 instead of 419.
+- **Effect:** 1,867 hospitals are capped, and $15.3B is left out. 79 primary matches are on a lower
+  rung than they would be without the cap: bonds has 60 instead of 85, HUD/bank 194 instead of 209, and grants/affiliation
+  470 instead of 437.
 - **Switch:** `stress.non_operating_income_average_years`. 0 turns the cap off.
 
 What it gets wrong:
@@ -585,8 +637,8 @@ What it gets wrong:
   Those losses are not in the average, so those hospitals' caps are too high.
 - 2022 includes COVID relief, which also raises some averages.
 - Income from related companies is averaged with the rest, although some of it recurs.
-- 57 hospitals lack an itemised figure in at least one of the three years and are not capped. The 18 with
-  non-operating income in the latest year are flagged.
+- 73 hospitals lack an itemised figure in at least one of the three years and are not capped. The 28 with
+  non-operating income in the year used are flagged.
 
 ### Scenarios
 
@@ -644,7 +696,7 @@ gives quotes the source of the threshold it used.
 | 1. Grants / affiliation / Rural Emergency Hospital conversion | Baseline headroom is negative. Also the fallback when headroom is positive but no other rung fits. |
 | 2. USDA Community Facilities loan | Baseline headroom is not negative, and the town has 20,000 people or fewer (the limit in federal law) |
 | 3. CDFI / New Markets Tax Credits | Baseline headroom is not negative, and the census tract is on the CDFI Fund's NMTC low-income list |
-| 4. HUD Section 242 / bank loan | Over the three most recent years, an aggregate operating margin of at least 0% and average debt service coverage of at least 1.25x, or HUD's turnaround exceptions (HUD's tests); and stressed headroom stays above zero. With fewer than three usable years, both floors are applied to the latest year. |
+| 4. HUD Section 242 / bank loan | Over the three most recent years, an aggregate operating margin of at least 0% and average debt service coverage of at least 1.25x, or HUD's turnaround exceptions (HUD's tests); and stressed headroom stays above zero. With fewer than three usable years, both floors are applied to the latest usable year. |
 | 5. Tax-exempt municipal bonds | Even in the worst stress scenario, EBIDA covers debt payments at least 3.0 times (Fitch's BBB median), and net patient revenue is at least $75M (placeholder). "Debt payments" is the larger of the hospital's own and a typical bond issuer's, 2.5% of net patient revenue (also Fitch's BBB median). |
 | 6. Sale-leaseback / REIT capital | Combined-scenario EBIDA covers existing debt service plus an estimated rent (at least 5% of net patient revenue) at least 2.3 times (the coverage of a hospital REIT's current tenants, converted to after management fees). Always shown with a warning; never the primary match. |
 
@@ -657,7 +709,7 @@ gives quotes the source of the threshold it used.
 
   The tool applies both, exceptions included. HUD decides each turnaround case, so a reason that
   passes only through an exception says so. A hospital with fewer than three usable years is
-  tested on the latest year alone, and its reason says that too (a one-year stand-in). Banks
+  tested on the latest usable year alone, and its reason says that too (a one-year stand-in). Banks
   publish no standard, so HUD's tests stand in for both.
 - **How the HUD rung changed when operating other income counted.** 1,465 hospitals met the rung,
   against 1,098 when operating revenue was patient revenue only:
@@ -672,12 +724,13 @@ gives quotes the source of the threshold it used.
     1,363, and catching shared balance sheets that differ slightly took 2 more, leaving 1,361.
     Comparing with excluded hospitals took 1 more (Upper Chesapeake), leaving 1,360. Counting other expenses took
     9 more, and 4 can no longer be assessed because their latest year's revenue and expenses do not fit, leaving 1,347. The rules for
-    [ended Medicare numbers](#hospitals-that-closed-merged-or-changed-medicare-number) took 13 more, leaving 1,334.
-  - Primary matches on this rung went from 152 to 289 (now 190), "if it stood alone" from 624 to 909 (now 863). The new
+    [ended Medicare numbers](#hospitals-that-closed-merged-or-changed-medicare-number) took 13 more, leaving 1,334. Using
+    [2023 reports](#when-the-latest-report-cannot-be-used) where the latest cannot be used added 58, making 1,392.
+  - Primary matches on this rung went from 152 to 289 (now 194), "if it stood alone" from 624 to 909 (now 896). The new
     primary matches came from CDFI/NMTC (76), USDA (40) and grants/affiliation (22), and 1 left.
   - **Government appropriations** are left out, because HUD counts them only at its discretion, when
-    they have been received reliably. 144 hospitals fail the margin test but would meet it with them
-    (110 are independent, many of them small public hospitals); their reason says so.
+    they have been received reliably. 146 hospitals fail the margin test but would meet it with them
+    (111 are independent, many of them small public hospitals); their reason says so.
 - **How the HUD rung changed with three years** (measured earlier, on patient revenue only). Of the 3,768 hospitals with headroom figures,
   3,480 are tested on three years, 286 on the latest year alone, and 2 have no operating margin.
   1,098 meet the rung, against 1,184 under the old one-year test:
@@ -711,17 +764,16 @@ gives quotes the source of the threshold it used.
   against the hospital's own debt payments or a typical bond issuer's (2.5% of net patient
   revenue), whichever is larger. Without this, a hospital with little or no debt passed almost
   automatically. In practice stressed EBIDA must be at least 7.5% of net patient revenue.
-  - Of the 3,690 open hospitals with headroom figures, 2,535 carry less than the typical load, so they
+  - Of the 3,831 open hospitals with headroom figures, 2,645 carry less than the typical load, so they
     are tested on it. The median hospital's own payments are about 1.3% of revenue.
-  - When this rule was added, 589 hospitals met the rung (507 after the cap on non-operating income, and 487 now, mostly because missing
-    loan principal is estimated), against 885 when only existing debt counted. No hospital gained it.
+  - When this rule was added, 589 hospitals met the rung (507 after the cap on non-operating income, and 512 now, after the later changes), against 885 when only existing debt counted. No hospital gained it.
     Of the 296 that lost it, 96 have no debt payments and 200 have payments below the typical load.
-  - Primary matches on this rung went from 201 to 136 when this rule was added (now 57, after the later changes). Of those 65 hospitals, 28 moved to HUD/bank,
+  - Primary matches on this rung went from 201 to 136 when this rule was added (now 60, after the later changes). Of those 65 hospitals, 28 moved to HUD/bank,
     22 to CDFI/NMTC, 5 to USDA and 10 to grants/affiliation.
   - It is strict in one way: Fitch's medians describe an ordinary year, and here they are applied to the
     worst stress scenario. It is lenient in another: Fitch divides by total revenue, which is a little
     larger than net patient revenue.
-- **Positive headroom but no debt rung.** 53 independent hospitals are matched to grants/affiliation
+- **Positive headroom but no debt rung.** 56 independent hospitals are matched to grants/affiliation
   even though their baseline headroom is positive. For 4 of them headroom also survives the stress
   test; what they fail is HUD's margin floor. Hospital for Special Surgery in New York is one. Read those matches with care. (Before operating other income counted there were
   29, including Memorial Sloan Kettering, which now passes through HUD's turnaround exception.)
@@ -732,8 +784,9 @@ gives quotes the source of the threshold it used.
 - **Alternates** are the other rungs it qualifies for. Each rung, met or not, gets a
   plain-English reason in `match_details`.
 - **Cannot assess:** hospitals with no baseline or no stressed headroom figure get no
-  standalone match: 702 of the 4,392 still open. 578 of them are system members, whose primary
-  match is still system-level, which leaves 124 independent hospitals with no match at all.
+  standalone match: 577 of the 4,408 still open. 483 of them are system members, whose primary
+  match is still system-level, which leaves 94 independent hospitals with no match at all. Before 2023 reports were
+  used for some of them, there were 702 and 124.
 - **Estimated rent** for rung 6 is the larger of two figures:
   1. 7.05% (an average healthcare property yield) × the net book value of fixed assets;
   2. 5% of net patient revenue. Medical Properties Trust, a hospital landlord, says its rent
@@ -742,16 +795,16 @@ gives quotes the source of the threshold it used.
   Book value alone made old buildings look too cheap to rent, because they are written down on the books. Across
   hospitals with fixed assets, the median rent came to 2.6% of patient revenue, and 140 of the 784 hospitals that
   passed had rent below 1%. (The same 7.05% on original cost, before depreciation, would give a median of 6.4%.)
-  - The 5% sets the rent for 3,177 of the 3,645 hospitals tested on this rung.
+  - The 5% sets the rent for 3,300 of the 3,781 hospitals tested on this rung.
   - Adding the 5% took the rung from 784 hospitals to 434: 350 lost it and none gained it. No primary match
     changed, because this rung is never the primary match. Three more dropped out because their fixed assets
     turned out to be on a shared balance sheet, 17 when missing loan principal was estimated, and 3 because
     their latest year's revenue and expenses do not fit, leaving 411. The rules for ended
-    Medicare numbers took 6 more, leaving 405.
+    Medicare numbers took 6 more, leaving 405, and using 2023 reports added 20, making 425.
   - Using the 5% as a floor is this tool's assumption. The range is one landlord's description of its own leases in
     2022, and it does not separate general hospitals from other types. It says "net revenue"; this tool applies it to
     net patient revenue.
-  - A real lease would be priced on an appraisal. Where a hospital reports no usable fixed-asset figure (45 of those
+  - A real lease would be priced on an appraisal. Where a hospital reports no usable fixed-asset figure (50 of those
     with headroom figures), there is nothing to estimate from, so this rung reads as unknown.
 - **The sale-leaseback bar is converted to match this tool's cash flow.** Medical Properties Trust's
   hospital tenants cover their rent 2.8 times, but that counts cash flow *before* management fees. EBIDA
@@ -770,23 +823,23 @@ gives quotes the source of the threshold it used.
 ### Location data
 
 - **Coordinates and census tract:** U.S. Census Bureau geocoder, from the street address.
-  It places 3,949 of the 4,442 hospitals. The rest go to OpenStreetMap's geocoder, which
-  finds 445; their tract then comes from a Census coordinate lookup. 48 hospitals are still
+  It places 3,963 of the 4,458 hospitals. The rest go to OpenStreetMap's geocoder, which
+  finds 447; their tract then comes from a Census coordinate lookup. 48 hospitals are still
   unlocated, so their NMTC status is unknown and they are not on the map. Results are kept
   in `data/geo_cache.csv`.
 - **Town population** comes from the Census Bureau's city and town file (April 2020 base).
   The first of these that applies is used:
-  1. the incorporated city, town or village the address falls in (3,833 hospitals);
+  1. the incorporated city, town or village the address falls in (3,846 hospitals);
   2. the town or township it falls in, but only in the 12 states where towns and townships
      are real local governments: CT, ME, MA, MI, MN, NH, NJ, NY, PA, RI, VT, WI
      (`location.township_states`; 203 hospitals). Elsewhere a township is often only a
      survey area, so its population says little about the community;
   3. the mailing city's name, matched against towns in the same state only, so Springfield,
-     Missouri is never given Springfield, Illinois' population (266 hospitals);
-  4. otherwise unknown (140 hospitals), and the USDA rung reports that it cannot tell.
+     Missouri is never given Springfield, Illinois' population (267 hospitals);
+  4. otherwise unknown (142 hospitals), and the USDA rung reports that it cannot tell.
 - **Unknown town population** is mostly hospitals in unincorporated communities. All 20
   Hawaii hospitals are unknown, because Hawaii has no incorporated towns. The others are
-  mostly in California (19), Florida (16), Maryland (14), Arizona (13) and Virginia (9):
+  mostly in California (19), Florida (16), Maryland (14), Arizona (13) and Virginia (11):
   places like Silver Spring MD, Arlington VA, Lehigh Acres FL, and Indian Health Service
   hospitals on reservations.
 - **Geocoder slips:** a geocoder can put an address on the wrong street with the same name.
@@ -894,13 +947,15 @@ streamlit run app.py
   the parent borrows. Their debt service reads as zero and their headroom is overstated. They
   are identified and routed to system-level financing, but the system's own debt is not
   measured: that needs the system's audited financial statements, which are not CMS data.
-- 841 hospitals' interest is an estimate (long-term debt × the 4.29% median reported rate).
-- 1,128 hospitals' loan principal is an estimate, and probably a low one (see "Loan principal" in the
-  [rules](#rules-applied-before-the-formulas)). Another 2,219 use short-term notes in its place.
-- 702 of the 4,392 hospitals still open get no stressed headroom:
-  - 641 have no baseline headroom. 559 of them have no usable interest figure and no usable
-    long-term debt to estimate it from. The other 82 have no balance sheet of their own, unusable debt
-    fields, a latest year whose revenue and expenses do not fit, or an income statement too incomplete to give EBIDA.
-  - 61 have a baseline but cannot be stressed, almost all because their Medicaid revenue
-    cannot be estimated (no Worksheet S-10 figure and no Medicaid day count). Two of them filed
+- 871 hospitals' interest is an estimate (long-term debt × the 4.29% median reported rate, or 4.24% for 2023 reports).
+- 1,146 hospitals' loan principal is an estimate, and probably a low one (see "Loan principal" in the
+  [rules](#rules-applied-before-the-formulas)). Another 2,233 use short-term notes in its place.
+- 577 of the 4,408 hospitals still open get no stressed headroom:
+  - 531 have no baseline headroom. 476 of them have no usable interest figure and no usable
+    long-term debt to estimate it from. The other 55 have no balance sheet of their own, unusable debt
+    fields or an income statement too incomplete to give EBIDA.
+  - 46 have a baseline but cannot be stressed, almost all because their Medicaid revenue
+    cannot be estimated (no Worksheet S-10 figure and no Medicaid day count). One of them filed
     negative patient revenue.
+- 141 hospitals' figures come from their 2023 report, because the latest one cannot be used (see
+  [When the latest report cannot be used](#when-the-latest-report-cannot-be-used)).

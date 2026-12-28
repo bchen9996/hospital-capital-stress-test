@@ -529,7 +529,7 @@ def test_phase2_applies_one_principal_share_to_every_year() -> None:
     share, note = phase2["principal_share"]({2022: report, 2023: report}, m)
     assert share == 0.04 and "config.yaml" in note
     frames, _ = phase2["earlier_years"]({2022: report, 2023: report}, m, share)
-    assert [frame["existing_debt_service"].iloc[0] for frame in frames] == [240.0, 240.0]  # interest 200 + principal 40
+    assert [frames[year]["existing_debt_service"].iloc[0] for year in (2022, 2023)] == [240.0, 240.0]  # interest 200 + principal 40
     assert {"principal_due", "principal_source"} <= set(phase2["OUTPUT"])
 
 

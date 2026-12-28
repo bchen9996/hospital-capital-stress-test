@@ -1,23 +1,23 @@
 # Phase 3 stress test summary
 
-4442 hospitals in scope. The 50 that closed, merged or left Medicare are left out of this summary. Of the other 4392, 3690 have every input needed.
+4458 hospitals in scope. The 50 that closed, merged or left Medicare are left out of this summary. Of the other 4408, 3831 have every input needed.
 
 ## Headroom (extra annual payment the hospital could carry)
 
 | measure      |   hospitals with a value |   negative |   median ($M) |   25th pct ($M) |   75th pct ($M) |
 |:-------------|-------------------------:|-----------:|--------------:|----------------:|----------------:|
-| baseline     |                     3751 |        946 |          4.68 |           -0.03 |           22.18 |
-| medicaid_cut |                     3690 |       1061 |          3.57 |           -0.57 |           19.29 |
-| volume_drop  |                     3690 |       1687 |          0.51 |           -3.9  |            8.19 |
-| labor_shock  |                     3690 |       1169 |          3.03 |           -0.94 |           17.69 |
-| combined     |                     3690 |       2172 |         -1.03 |           -8.81 |            3.74 |
-| stressed     |                     3690 |       2172 |         -1.03 |           -8.81 |            3.74 |
+| baseline     |                     3877 |        979 |          4.73 |           -0.03 |           22.56 |
+| medicaid_cut |                     3831 |       1104 |          3.6  |           -0.58 |           19.39 |
+| volume_drop  |                     3831 |       1749 |          0.5  |           -3.91 |            8.29 |
+| labor_shock  |                     3831 |       1212 |          3.08 |           -0.94 |           17.75 |
+| combined     |                     3831 |       2253 |         -1.02 |           -8.77 |            3.92 |
+| stressed     |                     3831 |       2253 |         -1.02 |           -8.77 |            3.92 |
 
 ## Which case sets stressed headroom
 
 | lowest-headroom case   |   hospitals |
 |:-----------------------|------------:|
-| combined               |        3690 |
+| combined               |        3831 |
 
 ## Affordable principal at stressed headroom
 
@@ -25,12 +25,12 @@ Rates and terms come from config.yaml. Each is labelled sourced (with its date) 
 
 | capital type                                        | rate incl. fees   |   term (years) | basis                                             |   median principal, hospitals with positive stressed headroom ($M) |
 |:----------------------------------------------------|:------------------|---------------:|:--------------------------------------------------|-------------------------------------------------------------------:|
-| USDA Community Facilities loan                      | 4.75%             |             40 | rate sourced, term sourced (as of 2026-10-01)     |                                                              120.4 |
-| CDFI / New Markets Tax Credit loan                  | 5.00%             |             20 | rate placeholder, term placeholder                |                                                               84.5 |
-| HUD Section 242 insured mortgage                    | 6.20%             |             25 | rate placeholder, term sourced (as of 2025-06-26) |                                                               85   |
-| Bank loan                                           | 7.25%             |             10 | rate sourced, term placeholder (as of 2026-12-10) |                                                               47.1 |
-| Tax-exempt municipal bonds                          | 5.44%             |             30 | rate sourced, term sourced (as of 2026-11-30)     |                                                               99.1 |
-| Sale-leaseback / REIT (rent treated as the payment) | 7.05%             |             20 | rate sourced, term sourced (as of 2026-08-26)     |                                                               71.5 |
+| USDA Community Facilities loan                      | 4.75%             |             40 | rate sourced, term sourced (as of 2026-10-01)     |                                                              123.6 |
+| CDFI / New Markets Tax Credit loan                  | 5.00%             |             20 | rate placeholder, term placeholder                |                                                               86.7 |
+| HUD Section 242 insured mortgage                    | 6.20%             |             25 | rate placeholder, term sourced (as of 2025-06-26) |                                                               87.3 |
+| Bank loan                                           | 7.25%             |             10 | rate sourced, term placeholder (as of 2026-12-10) |                                                               48.3 |
+| Tax-exempt municipal bonds                          | 5.44%             |             30 | rate sourced, term sourced (as of 2026-11-30)     |                                                              101.8 |
+| Sale-leaseback / REIT (rent treated as the payment) | 7.05%             |             20 | rate sourced, term sourced (as of 2026-08-26)     |                                                               73.4 |
 
 - **USDA Community Facilities loan:** USDA Rural Development Community Facilities direct loan rates for Oct 1 - Dec 31, 2026: market 4.750% (intermediate 4.625%, poverty 4.500%; the market tier is used as the cautious choice). Term: up to 40 years, or less if the facility's useful life or state law is shorter.
 - **CDFI / New Markets Tax Credit loan:** No public rate or term. The CDFI Fund reports that almost all NMTC investments carry below-market rates (about 98%) and interest-only periods (about 97%); the tax credit's compliance period is 7 years. Real NMTC deals do not fit a level-payment loan.
@@ -44,53 +44,53 @@ Rates and terms come from config.yaml. Each is labelled sourced (with its date) 
 | state   |   hospitals |   with_headroom |   negative_baseline |   negative_stressed |   median stressed ($M) |
 |:--------|------------:|----------------:|--------------------:|--------------------:|-----------------------:|
 | AK      |          21 |              12 |                   2 |                   8 |                  -5.03 |
-| AL      |          83 |              74 |                  38 |                  56 |                  -2.8  |
-| AR      |          74 |              63 |                  27 |                  51 |                  -1.82 |
-| AZ      |          79 |              64 |                   5 |                  24 |                   1.46 |
-| CA      |         309 |             239 |                  77 |                 175 |                 -10.5  |
-| CO      |          82 |              75 |                  19 |                  49 |                  -2.45 |
-| CT      |          26 |              18 |                   6 |                  16 |                 -16.04 |
+| AL      |          83 |              75 |                  39 |                  57 |                  -2.88 |
+| AR      |          75 |              67 |                  30 |                  55 |                  -2.01 |
+| AZ      |          81 |              67 |                   7 |                  27 |                   1.19 |
+| CA      |         310 |             248 |                  80 |                 182 |                 -10.32 |
+| CO      |          82 |              76 |                  19 |                  50 |                  -2.55 |
+| CT      |          26 |              22 |                   8 |                  20 |                 -15.29 |
 | DC      |           5 |               4 |                   1 |                   2 |                   2.37 |
 | DE      |           6 |               6 |                   0 |                   4 |                  -1.41 |
-| FL      |         178 |             117 |                  21 |                  47 |                   4.63 |
-| GA      |         127 |             112 |                  21 |                  53 |                   0.45 |
+| FL      |         178 |             122 |                  20 |                  47 |                   4.84 |
+| GA      |         127 |             113 |                  21 |                  53 |                   0.52 |
 | HI      |          20 |              18 |                   2 |                   6 |                   3.21 |
-| IA      |         111 |             106 |                  10 |                  44 |                   0.95 |
-| ID      |          43 |              41 |                  13 |                  32 |                  -2.05 |
-| IL      |         169 |             150 |                  46 |                  83 |                  -1.95 |
-| IN      |         110 |             101 |                  27 |                  53 |                  -0.45 |
-| KS      |         129 |             114 |                  48 |                  94 |                  -1.27 |
-| KY      |          88 |              73 |                   7 |                  28 |                   2.47 |
+| IA      |         111 |             107 |                   9 |                  45 |                   0.9  |
+| ID      |          43 |              42 |                  14 |                  33 |                  -2.12 |
+| IL      |         169 |             152 |                  47 |                  85 |                  -1.95 |
+| IN      |         111 |             102 |                  27 |                  53 |                  -0.4  |
+| KS      |         129 |             119 |                  51 |                  99 |                  -1.18 |
+| KY      |          89 |              75 |                   8 |                  29 |                   2.47 |
 | LA      |         110 |              93 |                  24 |                  55 |                  -0.84 |
-| MA      |          56 |              48 |                  23 |                  38 |                 -23.33 |
-| MD      |          43 |              34 |                   4 |                  24 |                  -7.61 |
+| MA      |          56 |              53 |                  23 |                  42 |                 -20.41 |
+| MD      |          43 |              36 |                   4 |                  25 |                  -7.61 |
 | ME      |          31 |              29 |                   7 |                  24 |                  -4.65 |
-| MI      |         126 |             100 |                  21 |                  66 |                  -2.33 |
-| MN      |         122 |             107 |                  18 |                  67 |                  -0.96 |
-| MO      |          98 |              88 |                  28 |                  59 |                  -1.95 |
-| MS      |          91 |              78 |                  24 |                  50 |                  -0.88 |
+| MI      |         126 |             112 |                  23 |                  70 |                  -2.26 |
+| MN      |         122 |             111 |                  18 |                  70 |                  -0.96 |
+| MO      |          98 |              90 |                  29 |                  60 |                  -1.95 |
+| MS      |          91 |              80 |                  26 |                  52 |                  -0.92 |
 | MT      |          61 |              54 |                  14 |                  39 |                  -0.63 |
-| NC      |         100 |              84 |                  11 |                  33 |                   4.03 |
-| ND      |          44 |              35 |                  14 |                  31 |                  -0.98 |
-| NE      |          88 |              80 |                  10 |                  42 |                  -0.06 |
+| NC      |         100 |              89 |                  12 |                  36 |                   3.9  |
+| ND      |          44 |              40 |                  16 |                  34 |                  -0.96 |
+| NE      |          88 |              84 |                  10 |                  44 |                  -0.06 |
 | NH      |          26 |              23 |                   4 |                  10 |                   1.18 |
 | NJ      |          61 |              58 |                  11 |                  34 |                  -7.58 |
-| NM      |          40 |              30 |                   2 |                   6 |                   5.72 |
-| NV      |          34 |              23 |                   3 |                   9 |                   2.84 |
-| NY      |         153 |             137 |                  55 |                 109 |                 -18.79 |
-| OH      |         149 |             128 |                  27 |                  73 |                  -1.67 |
-| OK      |         115 |              99 |                  38 |                  60 |                  -0.54 |
-| OR      |          57 |              38 |                  16 |                  31 |                  -6.74 |
-| PA      |         146 |             131 |                  37 |                  67 |                  -0.57 |
+| NM      |          40 |              31 |                   2 |                   6 |                   6.19 |
+| NV      |          34 |              25 |                   3 |                  11 |                   0.91 |
+| NY      |         153 |             143 |                  59 |                 115 |                 -18.51 |
+| OH      |         149 |             134 |                  27 |                  74 |                  -0.91 |
+| OK      |         115 |             102 |                  38 |                  62 |                  -0.52 |
+| OR      |          57 |              39 |                  17 |                  32 |                  -6.86 |
+| PA      |         146 |             134 |                  38 |                  70 |                  -0.8  |
 | RI      |          10 |              10 |                   4 |                   7 |                  -8.76 |
-| SC      |          51 |              37 |                   3 |                  15 |                   2.85 |
-| SD      |          58 |              50 |                   7 |                  21 |                   0.33 |
-| TN      |          92 |              80 |                  17 |                  46 |                  -0.69 |
-| TX      |         361 |             284 |                  70 |                 121 |                   0.85 |
+| SC      |          52 |              44 |                   3 |                  18 |                   3.23 |
+| SD      |          58 |              53 |                   7 |                  23 |                   0.32 |
+| TN      |          93 |              83 |                  17 |                  46 |                  -0.48 |
+| TX      |         362 |             297 |                  73 |                 126 |                   0.99 |
 | UT      |          45 |              35 |                   6 |                  13 |                   0.64 |
-| VA      |          72 |              56 |                  13 |                  30 |                  -1.38 |
+| VA      |          79 |              64 |                  13 |                  32 |                  -0.21 |
 | VT      |          14 |              14 |                   4 |                  11 |                  -4.1  |
-| WA      |          85 |              70 |                  25 |                  64 |                  -4.69 |
-| WI      |         122 |             104 |                  15 |                  41 |                   1.29 |
+| WA      |          85 |              72 |                  26 |                  65 |                  -4.69 |
+| WI      |         122 |             105 |                  15 |                  41 |                   1.34 |
 | WV      |          45 |              43 |                  10 |                  33 |                  -2.27 |
-| WY      |          26 |              23 |                  11 |                  18 |                  -2.58 |
+| WY      |          26 |              24 |                  11 |                  18 |                  -2.42 |

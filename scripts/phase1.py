@@ -88,6 +88,12 @@ def load_medicare_status(data: dict, raw_dir: Path) -> pd.DataFrame:
     return certification.read_status(ingest.read_raw_csv(ingest.download(url, raw_dir / url.rsplit("/", 1)[-1])))
 
 
+def reports_filed(year: int, raw_dir: Path) -> pd.DataFrame:
+    """Every report in one year's raw HCRIS, however short, including those the public file leaves out.
+    The file is already unzipped by add_hcris."""
+    return hcris.read_rpt(raw_dir / "hcris" / f"HOSP10_{year}_rpt.csv")[["ccn", "fy_begin", "fy_end"]]
+
+
 def main() -> None:
     cfg = load_config()
     data, q, m = cfg["data"], cfg["quality"], cfg["metrics"]
@@ -124,6 +130,7 @@ def main() -> None:
         "hospitals_history": history,
         "hospital_owners": hospital_owners,
         "medicare_status": medicare_status,
+        "reports_filed": reports_filed(year, raw_dir),
     })
 
     report = "\n".join([

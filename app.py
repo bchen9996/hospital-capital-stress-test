@@ -119,7 +119,7 @@ def show_history(row: pd.Series, history: pd.DataFrame, cfg: dict) -> None:
             st.write(note)
     if matcher.is_closed(row):
         return
-    st.caption(dash.hud_summary(row, cfg["capital_ladder"]) + " Earlier years feed only the HUD/bank rung, "
+    st.caption(dash.hud_summary(row, cfg["capital_ladder"]) + " The other years feed only the HUD/bank rung, "
                "the average that caps non-operating income, the national share that estimates loan principal and the "
                "check for years whose revenue and expenses do not fit.")
 
@@ -136,6 +136,8 @@ def show_hospital(row: pd.Series, details: pd.DataFrame, history: pd.DataFrame, 
         st.caption(f"Data caveats: {row['flags']}")
     if dash.status_notice(row):
         st.warning(dash.status_notice(row))
+    if dash.older_report_notice(row):
+        st.warning(dash.older_report_notice(row))
 
     tiles = [
         ("Operating margin", dash.fmt_pct(row["operating_margin"])),

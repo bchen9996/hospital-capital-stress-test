@@ -13,8 +13,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from hcap import certification as cert  # noqa: E402
+from hcap import fallback  # noqa: E402
 from hcap import history as hist  # noqa: E402
-from hcap import ingest, other_income, prepare, states, systems  # noqa: E402
+from hcap import ingest, other_income, prepare, states, stress, systems  # noqa: E402
 from hcap.config import load_config  # noqa: E402
 
 METRICS = [
@@ -24,7 +25,7 @@ METRICS = [
 SYSTEMS_SHOWN = 40
 OUTPUT = [
     "ccn", "hospital_name", "state", "city", "county", "ccn_facility_type", "hospital_type", "ownership",
-    "star_rating", "rural_urban", "beds", "fy_begin", "fy_end", "period_days",
+    "star_rating", "rural_urban", "beds", "fy_begin", "fy_end", "period_days", "is_full_year",
     "operating_revenue", "operating_expense", "net_income", "depreciation", "interest_expense",
     "cash", "temp_investments", "long_term_debt", "current_portion_ltd", "principal_due", "principal_source",
     "total_fund_balances",
@@ -272,16 +273,123 @@ def year_metrics(selected: pd.DataFrame, m: dict, rate: float | None, share: flo
 
 
 def earlier_years(cleaned: dict[int, pd.DataFrame], m: dict, share: float | None
-                  ) -> tuple[list[pd.DataFrame], dict[int, str]]:
+                  ) -> tuple[dict[int, pd.DataFrame], dict[int, str]]:
     """Each earlier year's cleaned reports, measured by the same rules as the latest, with its own interest rate.
 
-    Returns (one yearly_figures frame per year, the interest-rate note for each year).
+    Returns (metrics per year, the interest-rate note for each year).
     """
-    frames, notes = [], {}
+    frames, notes = {}, {}
     for year, selected in cleaned.items():
         rate, notes[year] = interest_rate(selected, m)
-        frames.append(hist.yearly_figures(year_metrics(selected, m, rate, share), year))
+        frames[year] = year_metrics(selected, m, rate, share)
     return frames, notes
+
+
+def years_back(cleaned: dict[int, pd.DataFrame], latest_year: int, cfg: dict) -> list[int]:
+    """The earlier file years that may stand in for the latest one, newest first (see `older_report` in config)."""
+    return sorted((y for y in cleaned if latest_year - cfg["max_years_back"] <= y < latest_year), reverse=True)
+
+
+def find_missing(cleaned: dict[int, pd.DataFrame], selected: pd.DataFrame, filed: set[str], status: pd.DataFrame,
+                 replaced: dict[str, str], latest_year: int, cfg: dict) -> pd.DataFrame:
+    """Operating hospitals with no usable-length report in the latest year, from their newest older report.
+
+    Adds `file_year`. Their balance sheets are not compared with the latest year's.
+    """
+    found = [cleaned[latest_year - 1].iloc[:0]] if latest_year - 1 in cleaned else []
+    present = set(selected["ccn"])
+    for year in years_back(cleaned, latest_year, cfg) if cfg["add_missing_hospitals"] else []:
+        found.append(fallback.missing_hospitals(cleaned[year], present, filed, status, replaced, latest_year))
+        present |= set(found[-1]["ccn"])
+    if not found:
+        return selected.iloc[:0].assign(file_year=[])
+    return pd.concat(found, ignore_index=True).assign(balance_sheet_group=pd.NA)
+
+
+def short_reports(hospitals: pd.DataFrame, missing: pd.DataFrame, scope: dict, m: dict, rate: float | None,
+                  share: float | None) -> pd.DataFrame:
+    """Metrics from the latest-year reports of find_missing's hospitals, which are too short to use. For the notes only."""
+    reports = clean_year(hospitals[hospitals["ccn"].isin(missing["ccn"])], {**scope, "min_period_days": 1}, m)
+    return year_metrics(reports.assign(income_statement_unusable=False), m, rate, share)
+
+
+def missing_notes(missing: pd.DataFrame, short: pd.DataFrame, not_members: dict[str, str], latest_year: int
+                  ) -> dict[str, str]:
+    """The note for each hospital from find_missing. `not_members` (config) says which ones were sold since."""
+    sold = {ccn: reason for ccn, reason in not_members.items() if "sold it to" in reason}
+    return {row["ccn"]: fallback.added_note(row, fallback.why_missing(row["ccn"], row["fy_end"], short, latest_year),
+                                            sold.get(row["ccn"]))
+            for _, row in missing.iterrows()}
+
+
+def append_missing(selected: pd.DataFrame, missing: pd.DataFrame) -> pd.DataFrame:
+    """The latest year's reports with find_missing's below them."""
+    if missing.empty:
+        return selected.reindex(columns=[*selected.columns, *missing.columns.difference(selected.columns)])
+    return pd.concat([selected, missing.dropna(axis=1, how="all")], ignore_index=True)
+
+
+def with_missing(result: pd.DataFrame, missing: pd.DataFrame, metrics: dict[int, pd.DataFrame],
+                 notes: dict[str, str]) -> pd.DataFrame:
+    """Add find_missing's hospitals to the latest year's metrics. `missing` has been through with_systems."""
+    for year, group in missing.groupby("file_year"):
+        older = fallback.unmarked(metrics[year].reindex(columns=OUTPUT), int(year))
+        rows = fallback.older_rows(older, group, group["ccn"].tolist())
+        result = pd.concat([result, fallback.mark(rows, notes, fallback.ADDED, int(year))], ignore_index=True)
+    return result
+
+
+def stress_tested(df: pd.DataFrame, cfg: dict) -> pd.DataFrame:
+    """The stress test's columns, to see which hospitals have every input it needs. The cap on non-operating income
+    is left out because it never decides whether there is a figure."""
+    st = cfg["stress"]
+    scenarios = {name: stress.Scenario(**shocks) for name, shocks in st["scenarios"].items()}
+    return stress.run(df.assign(recurring_ebida=df["ebida"]), scenarios, st["target_dscr"], st["variable_cost_share"], {})
+
+
+def with_older_reports(result: pd.DataFrame, metrics: dict[int, pd.DataFrame], closed: set[str], latest_year: int,
+                       cfg: dict) -> pd.DataFrame:
+    """Use an older report for hospitals whose latest one cannot be stress-tested, and note who was held back.
+
+    `metrics` is every earlier year's, from earlier_years. `closed` hospitals get no match, so theirs are left alone.
+    """
+    rules = cfg["older_report"]
+    if not rules["use_when_latest_unusable"]:
+        return result
+    latest = stress_tested(result, cfg).set_index("ccn", drop=False)
+    settled = closed | set(result.loc[result["older_report"].notna(), "ccn"])
+    lowest_since = latest["operating_margin"]
+    for year in years_back(metrics, latest_year, rules):
+        reports = stress_tested(metrics[year], cfg).set_index("ccn", drop=False)
+        found = fallback.candidates(latest, reports, settled, lowest_since)
+        found = fallback.safeguards(found, rules)
+        lowest_since = pd.concat([lowest_since, reports["operating_margin"].reindex(latest.index)], axis=1).min(axis=1)
+        held = found["old_number"] | found["worse_since"]
+        used = {ccn: fallback.used_note(latest.loc[ccn], reports.loc[ccn],
+                                        row["filed_ccn"] if row["filed_ccn"] != ccn else None)
+                for ccn, row in found[~held].iterrows()}
+        stopped = {ccn: fallback.held_back_note(reports.loc[ccn], row["newest_margin"],
+                                                row["filed_ccn"] if row["old_number"] else None)
+                   for ccn, row in found[held].iterrows()}
+        older = fallback.unmarked(metrics[year].reindex(columns=OUTPUT), year)
+        result = fallback.mark(fallback.swap(result, older, list(used)), used, fallback.USED, year)
+        result = fallback.mark(result, stopped, fallback.HELD_BACK)
+        settled |= set(found.index)
+    return result
+
+
+def older_report_section(result: pd.DataFrame, latest_year: int) -> str:
+    """Markdown: hospitals whose figures come from an older report, and those a safeguard held back."""
+    text = lambda kind: (lambda t: t.to_markdown(index=False) if len(t) else "_None._")(fallback.table(result, kind))  # noqa: E731
+    count = lambda kind: int((result["older_report"] == kind).sum())  # noqa: E731
+    return "\n\n".join([
+        f"## Figures from an older report\n\nHospitals whose {latest_year} report cannot be used (see `older_report` in "
+        "config.yaml). Every figure for them in this report, except the multi-year ones, is from the older report.",
+        f"### Latest report could not be stress-tested ({count(fallback.USED)})\n\n" + text(fallback.USED),
+        f"### Added: no usable-length report in the latest file ({count(fallback.ADDED)})\n\n" + text(fallback.ADDED),
+        f"### Held back by a safeguard: still cannot be assessed ({count(fallback.HELD_BACK)})\n\n"
+        + text(fallback.HELD_BACK),
+    ])
 
 
 def history_section(result: pd.DataFrame, years: pd.DataFrame, notes: dict[int, str], needed: int) -> str:
@@ -295,10 +403,11 @@ def history_section(result: pd.DataFrame, years: pd.DataFrame, notes: dict[int, 
         "Each earlier CMS file is cleaned by the same rules as the latest. A year is usable when both its "
         "operating margin and its debt service coverage can be calculated. These figures feed only the "
         "HUD/bank rung, the cap on non-operating income (last section), the share that estimates loan "
-        "principal and the check for years whose revenue and expenses do not fit; everything else uses the latest year.\n\nEstimated interest rate, by file year:\n\n" + rates,
+        "principal, the check for years whose revenue and expenses do not fit, and the hospitals listed above whose "
+        "latest report cannot be used; everything else uses the latest year.\n\nEstimated interest rate, by file year:\n\n" + rates,
         "### By file year\n\n" + hist.year_table(years).to_markdown(index=False),
         "### Usable years per hospital\n\nFewer than "
-        f"{needed}: the HUD/bank rung applies HUD's floors to the latest year alone.\n\n" + usable.to_markdown(index=False),
+        f"{needed}: the HUD/bank rung applies HUD's floors to one year alone, the latest that can be used.\n\n" + usable.to_markdown(index=False),
         f"### Operating margin, {first} vs. {last}\n\n" + hist.margin_trend(years, first, last).to_markdown(index=False),
     ])
 
@@ -330,29 +439,43 @@ def main() -> None:
         history = con.execute("SELECT * FROM hospitals_history").df()
         owners = con.execute("SELECT * FROM hospital_owners").df()
         status = con.execute("SELECT * FROM medicare_status").df()
+        filed = set(con.execute("SELECT ccn FROM reports_filed").df()["ccn"]) | set(hospitals["ccn"])
 
+    every_report = hospitals
     replaced, twice = cert.replacements(status, ended["changed_codes"], ended["replaced_by"] or {}), {}
     if ended["drop_replaced_numbers"]:
         hospitals, twice = without_replaced_numbers(hospitals, replaced, scope)
     selected = clean_year(hospitals, scope, m)
-    # Counted nationwide first, so the state filter below cannot hide a system's other hospitals.
-    selected = with_systems(selected, cfg["systems"], owners)
-    # Also nationwide, so a one-state run estimates interest with the same rate.
-    rate, interest_note = interest_rate(selected, m)
     cleaned = {int(year): clean_year(reports, scope, m) for year, reports in history.groupby("file_year")}
+    missing = find_missing(cleaned, selected, filed, status, replaced, latest_year, cfg["older_report"])
+    # Counted nationwide first, so the state filter below cannot hide a system's other hospitals.
+    selected = with_systems(append_missing(selected, missing), cfg["systems"], owners)
     if ended["connect_earlier_years"]:
         cleaned = {year: cert.connect_years(reports, replaced, set(selected["ccn"])) for year, reports in cleaned.items()}
+    # From here the hospitals with no latest report wait on their own, so they cannot move the latest year's rates.
+    from_older = selected["ccn"].isin(missing["ccn"])
+    missing, selected = selected[from_older], selected[~from_older].reset_index(drop=True)
+    # Also nationwide, so a one-state run estimates interest with the same rate.
+    rate, interest_note = interest_rate(selected, m)
     ratios = hist.revenue_to_expenses({**cleaned, latest_year: selected}, m["counted_other_income"],
                                       m["count_other_expenses"])
     spikes = hist.spike_years(ratios, m["spike_ratio"], m["spike_min_ratio"])
     cleaned = hist.drop_spikes({**cleaned, latest_year: selected}, spikes)
     share, principal_note = principal_share(cleaned, m)
     selected = cleaned.pop(latest_year)
-    selected = selected[selected["state"].isin(states.resolve_states(cfg["states"]))].reset_index(drop=True)
-    result = year_metrics(selected, m, rate, share)[OUTPUT]
+    chosen_states = states.resolve_states(cfg["states"])
+    selected = selected[selected["state"].isin(chosen_states)].reset_index(drop=True)
+    result = fallback.unmarked(year_metrics(selected, m, rate, share)[OUTPUT], latest_year)
 
     earlier, notes = earlier_years(cleaned, m, share)
-    years = pd.concat([hist.yearly_figures(result, latest_year), *earlier], ignore_index=True)
+    years = pd.concat([hist.yearly_figures(result, latest_year),
+                       *[hist.yearly_figures(df, year) for year, df in earlier.items()]], ignore_index=True)
+    missing = missing[missing["state"].isin(chosen_states)]
+    short = short_reports(every_report, missing, scope, m, rate, share)
+    result = with_missing(result, missing, earlier,
+                          missing_notes(missing, short, cfg["systems"]["not_members"] or {}, latest_year))
+    closed = set(status.loc[status["status_code"].isin(ended["closed_codes"]), "ccn"]) if ended["no_match_when_closed"] else set()
+    result = with_older_reports(result, earlier, closed, latest_year, cfg)
     years = years[years["ccn"].isin(result["ccn"])].reset_index(drop=True)
     result = result.merge(hist.multi_year_summary(years, latest_year, needed), on="ccn", how="left")
     result["usable_years"] = result["usable_years"].fillna(0).astype(int)
@@ -372,12 +495,14 @@ def main() -> None:
                 interest_note, principal_note, m) + "\n\n"
         + spike_section(ratios, spikes, hist.sudden_drops(ratios.mask(spikes), m["spike_ratio"]), result, m) + "\n\n"
         + status_section(result, years, twice) + "\n\n"
+        + older_report_section(result, latest_year) + "\n\n"
         + history_section(result, years, {**notes, latest_year: interest_note}, needed) + "\n\n"
         + cap_section(result, years, cap_years), encoding="utf-8")
     print(f"Estimated interest uses {interest_note}.")
     print(f"Missing loan principal is {principal_note}.")
     print(f"{len(hospitals)} reports -> {len(result)} hospitals in scope; "
-          f"{int((result['usable_years'] >= needed).sum())} have {needed} usable years. Wrote tables 'metrics' and "
+          f"{int((result['usable_years'] >= needed).sum())} have {needed} usable years, and "
+          f"{int(result['older_report'].isin([fallback.USED, fallback.ADDED]).sum())} use an older report. Wrote tables 'metrics' and "
           "'metrics_history', reports/phase2_metrics.csv and reports/phase2_summary.md")
 
 

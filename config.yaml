@@ -89,6 +89,25 @@ medicare_status:
     # Sold, and still open: https://wearememorial.com/2025/01/memorial-health-system-completes-acquisition-of-merit-health-biloxi/
     "250007": "250175"  # MEMORIAL HOSPITAL BILOXI (MS), formerly MERIT HEALTH BILOXI
 
+# What to do when a hospital's latest report (data.cost_report_year) cannot be used. An older report replaces it
+# whole, and the hospital carries a note saying so. Rerun phases 2-4 after a change.
+older_report:
+  # ASSUMPTION: a report one year older is still worth showing. 0 turns off everything below. 2 would add reports
+  # from the 2022 file, whose figures are three to four years old.
+  max_years_back: 1
+  # A hospital whose latest report leaves out something the stress test needs, usually interest, uses the older one.
+  use_when_latest_unusable: true
+  # ...but not if its newest operating margin is negative and lower than the older one, so that an older, better year
+  # never hides newer bad news. Brockton Hospital (MA) would get bonds on its 2023 report; its margin has since
+  # fallen from -18% to -28%.
+  not_when_newest_margin_is_worse: true
+  # ...and not if the older report was filed under an earlier Medicare number. Most such hospitals became critical
+  # access or Rural Emergency Hospitals, so the older figures describe a different kind of hospital.
+  not_from_an_old_number: true
+  # An operating hospital with no report of scope.min_period_days in the latest file is added from its older one.
+  # Operating = CMS lists its number as active, and it filed something in the latest year or had nothing due.
+  add_missing_hospitals: true
+
 # Which hospitals are analysed (Phase 2 onward).
 scope:
   # CMS "CCN Facility Type": STH = short-term acute, CAH = critical access.
@@ -239,6 +258,10 @@ systems:
   # independents that AHRQ's 2023 hospital linkage file ties to a system (a lead only, never the proof).
   # Unclear cases are left out, and so stay independent: see "Health systems" in the README.
   confirmed_members:
+    "030037": HONORHEALTH  # TEMPE ST. LUKES HOSPITAL (AZ): https://www.beckershospitalreview.com/hospital-transactions-and-valuation/honorhealth-acquires-3-steward-arizona-hospitals-6-things-to-know/
+    "030121": HONORHEALTH  # MOUNTAIN VISTA MEDICAL CENTER (AZ): https://www.beckershospitalreview.com/hospital-transactions-and-valuation/honorhealth-acquires-3-steward-arizona-hospitals-6-things-to-know/
+    "110001": Vitruvian Health  # HAMILTON MEDICAL CENTER (GA): https://vitruvianhealth.com/https-vitruvianhealth-com-vitruvian-health-formerly-hamilton-health-completes-acquisition-tennova-healthcare-cleveland/
+    "440185": Vitruvian Health  # SKYRIDGE MEDICAL CENTER (TN), now Bradley Medical Center: https://vitruvianhealth.com/https-vitruvianhealth-com-vitruvian-health-formerly-hamilton-health-completes-acquisition-tennova-healthcare-cleveland/
     "341322": ADVENTHEALTH  # ST LUKES HOSPITAL (NC): https://info.ncdhhs.gov/dhsr/coneed/reviews/2024/jun/4467-Polk-St-Luke-Hospital-943469-No-Review-CORRECTED.pdf
     "050608": ADVENTIST HEALTH  # DELANO REGIONAL MED. CTR. (CA): https://oag.ca.gov/system/files/media/drmc-public-notice-and-request-for-2nd-amendment.pdf
     "050002": ALAMEDA HEALTH SYSTEM  # ST ROSE HOSPITAL (CA): https://www.alamedahealthsystem.org/st-rose-hospital-news-2024/
@@ -404,8 +427,11 @@ systems:
     "511319": WVUHS  # JEFFERSON MEMORIAL HOSPITAL (WV): https://hscrc.maryland.gov/Documents/Strong%20als%20Folder/Audited%20Financials%20-%20ar-rev/FY%202024/Garrett%20Regional%20WVUHS%20Financial%20Statements%20FY%202024.pdf
   # Hand-checked the other way: hospitals whose home office (or owner on record) is not a parent, because a public
   # source shows only management, shared services or an affiliation, or that the tie ended before 2025.
-  # Neither their home office nor their owners are used. CCN (keep the quotes) -> reason, with the source after it.
+  # Neither their home office nor their owners are used. A hospital one system sold to another is listed here and,
+  # with its new system, in confirmed_members. CCN (keep the quotes) -> reason, with the source after it.
   not_members:
+    "030037": Steward sold it to HonorHealth in October 2024  # TEMPE ST. LUKES HOSPITAL (AZ): https://www.beckershospitalreview.com/hospital-transactions-and-valuation/honorhealth-acquires-3-steward-arizona-hospitals-6-things-to-know/
+    "030121": Steward sold it to HonorHealth in October 2024  # MOUNTAIN VISTA MEDICAL CENTER (AZ): https://www.beckershospitalreview.com/hospital-transactions-and-valuation/honorhealth-acquires-3-steward-arizona-hospitals-6-things-to-know/
     "031320": Owned and run by the San Carlos Apache Tribe, not the Indian Health Service  # SAN CARLOS APACHE HEALTHCARE CORP (AZ): https://ihs.gov/newsroom/pressreleases/2015pressreleases/sancarlosapachehealthcenter
     "140077": Its parent is Southern Illinois Healthcare Foundation, a health center group, not Southern Illinois Healthcare  # TOUCHETTE REGIONAL HOSPITAL (IL): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202613139349305826_public.xml
     "141324": Independent, Deaconess provides management services  # FERRELL HOSPITAL (IL): https://ferrellhosp.org/about-us
@@ -427,6 +453,7 @@ systems:
     "281302": Owned by Pawnee County, CHI Health is a network partner  # PAWNEE COUNTY MEMORIAL HOSPITAL (NE): https://mscnews.net/local-news/836212/pawnee-county-hospital-board-appointments-confirmed
     "281304": Owned by Thayer County, CHI Health is a network partner  # THAYER COUNTY HEALTH SERVICES (NE): https://www.thayercountyhealth.com/our-history/
     "281305": Owned by the county, Regional West has a joint operating agreement  # KIMBALL COUNTY HOSPITAL (NE): https://kimballhealth.org/about-us/
+    "440185": Community Health Systems sold it to Vitruvian Health in August 2024  # SKYRIDGE MEDICAL CENTER (TN): https://vitruvianhealth.com/https-vitruvianhealth-com-vitruvian-health-formerly-hamilton-health-completes-acquisition-tennova-healthcare-cleveland/
     "300034": GraniteOne Health ended before 2025 (HCA bought the hospital on February 1, 2025)  # CATHOLIC MEDICAL CENTER (NH): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202522279349303467_public.xml
     "301309": GraniteOne Health ended before 2025  # MONADNOCK COMMUNITY HOSPITAL (NH): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202532259349303103_public.xml
     "301312": GraniteOne Health ended before 2025  # HUGGINS HOSPITAL (NH): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202542209349300309_public.xml
@@ -487,6 +514,7 @@ systems:
     UMASS MEMORIAL: UMass Memorial Health
     EMORY: Emory Healthcare
     # Owners in CMS's ownership records whose hospitals would otherwise show under several names.
+    DEACONESS HEALTH SYSTEM: DEACONESS HEALTH SYSTEM
     REGENTS OF THE UNIVERSITY OF MICHIGAN: University of Michigan Health
     THOMAS JEFFERSON UNIVERSITY: Jefferson Health
     JEFFERSON HEALTH CORPORATION: Jefferson Health
