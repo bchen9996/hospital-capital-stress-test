@@ -36,8 +36,10 @@ data:
   # files a month. January 2025 falls inside the fiscal years the 2024 cost reports cover. Use the same month for both.
   owners_url: "https://data.cms.gov/sites/default/files/2026-06/f12912ed-0e27-4061-ab20-8fd5d8058b29/Hospital_All_Owners_2025.01.02.csv"
   enrollments_url: "https://data.cms.gov/sites/default/files/2025-01/0ef8ef0d-bf93-4b00-a542-a4e2853947cc/Hospital_Enrollments_2025.01.02.csv"
-  # CMS "Hospital General Information" (Care Compare), dataset xubh-q36u.
-  hgi_url: "https://data.cms.gov/provider-data/sites/default/files/resources/893c372430d9d71a1c52737d01239d47_1785189955/Hospital_General_Information.csv"
+  # CMS "Hospital General Information" (Care Compare), dataset xubh-q36u. This address always gives the current
+  # version: CMS removes each dated file when it posts the next, so a dated link stops working. A later download may
+  # show newer star ratings. The file supplies descriptions and addresses, no dollar figures.
+  hgi_url: "https://data.cms.gov/provider-data/api/1/datastore/query/xubh-q36u/0/download?format=csv"
 
 # Which hospitals are analysed (Phase 2 onward).
 scope:
@@ -616,8 +618,9 @@ location:
   # city takes the population of the town or township it sits in. Elsewhere townships are
   # weak or statistical units and are not used.
   township_states: [CT, ME, MA, MI, MN, NH, NJ, NY, PA, RI, VT, WI]
-  # CDFI Fund NMTC Low-Income Community eligibility by 2020 census tract (2016-2020 ACS).
-  nmtc_tracts_url: "https://www.cdfifund.gov/system/files?file=2026-09/NMTC_LIC_Eligibility_Dataset_9_3_2026.xlsx"
+  # CDFI Fund NMTC Low-Income Community eligibility by 2020 census tract (2016-2020 ACS). If this link stops working,
+  # the current file is listed at https://www.cdfifund.gov/documents/geographic-reports
+  nmtc_tracts_url: "https://www.cdfifund.gov/system/files/2026-09/NMTC_LIC_Eligibility_Dataset_9_3_2026.xlsx"
 
 # Capital ladder rules (Phase 4). These are SCREENS, not eligibility decisions: passing one
 # means the hospital looks like a candidate, nothing more. Each value is labelled SOURCED

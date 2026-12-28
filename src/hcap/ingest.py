@@ -10,15 +10,21 @@ from hcap import columns
 
 
 def download(url: str, dest: Path, force: bool = False) -> Path:
-    """Download `url` to `dest` unless it already exists. Returns `dest`."""
+    """Download `url` to `dest` unless it already exists. Returns `dest`.
+
+    The file gets its real name only once it is complete, so an interrupted download is never
+    mistaken for a finished one on the next run.
+    """
     if dest.exists() and not force:
         return dest
     dest.parent.mkdir(parents=True, exist_ok=True)
+    partial = dest.with_name(dest.name + ".part")
     with requests.get(url, timeout=120, stream=True) as resp:
         resp.raise_for_status()
-        with open(dest, "wb") as fh:
+        with open(partial, "wb") as fh:
             for chunk in resp.iter_content(chunk_size=1 << 20):
                 fh.write(chunk)
+    partial.replace(dest)
     return dest
 
 

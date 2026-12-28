@@ -1,6 +1,6 @@
 # Phase 1 data quality report: all states, cost report file 2024
 
-6109 cost reports for 6026 hospitals (CCNs), every facility type. 5253 matched to Hospital General Information; 6107 matched to raw HCRIS, of which 4339 are the same version of the report.
+6109 cost reports for 6026 hospitals (CCNs), every facility type. 5244 matched to Hospital General Information; 6107 matched to raw HCRIS, of which 4339 are the same version of the report.
 
 ## Reports by state (55)
 
@@ -9,44 +9,44 @@ All facility types. Phase 2 narrows to the in-scope types and the states in conf
 | state   |   reports |   hospitals |   matched_care_compare |   matched_hcris |
 |:--------|----------:|------------:|-----------------------:|----------------:|
 | AK      |        24 |          24 |                     23 |              24 |
-| AL      |       116 |         114 |                     93 |             116 |
-| AR      |       109 |         108 |                     86 |             109 |
+| AL      |       116 |         114 |                     91 |             116 |
+| AR      |       109 |         108 |                     83 |             109 |
 | AZ      |       125 |         124 |                    103 |             125 |
-| CA      |       413 |         404 |                    369 |             412 |
+| CA      |       413 |         404 |                    370 |             412 |
 | CO      |       113 |         109 |                     96 |             113 |
 | CT      |        40 |          40 |                     35 |              40 |
 | DC      |        13 |          12 |                     10 |              13 |
 | DE      |        15 |          15 |                     11 |              15 |
-| FL      |       271 |         269 |                    209 |             271 |
+| FL      |       271 |         269 |                    211 |             271 |
 | GA      |       166 |         163 |                    143 |             166 |
 | GU      |         2 |           2 |                      2 |               2 |
 | HI      |        25 |          25 |                     22 |              25 |
 | IA      |       124 |         122 |                    118 |             124 |
 | ID      |        52 |          52 |                     46 |              52 |
-| IL      |       205 |         205 |                    188 |             205 |
-| IN      |       170 |         169 |                    145 |             170 |
+| IL      |       205 |         205 |                    187 |             205 |
+| IN      |       170 |         169 |                    142 |             170 |
 | KS      |       154 |         150 |                    140 |             154 |
 | KY      |       121 |         118 |                     99 |             121 |
 | LA      |       202 |         201 |                    158 |             202 |
-| MA      |       101 |         100 |                     82 |             101 |
+| MA      |       101 |         100 |                     83 |             101 |
 | MD      |        59 |          57 |                     55 |              59 |
 | ME      |        39 |          39 |                     34 |              39 |
-| MI      |       158 |         158 |                    143 |             158 |
+| MI      |       158 |         158 |                    142 |             158 |
 | MN      |       141 |         139 |                    135 |             141 |
-| MO      |       135 |         134 |                    116 |             135 |
+| MO      |       135 |         134 |                    115 |             135 |
 | MP      |         1 |           1 |                      1 |               1 |
 | MS      |       116 |         113 |                    105 |             116 |
-| MT      |        64 |          64 |                     62 |              64 |
+| MT      |        64 |          64 |                     61 |              64 |
 | NC      |       127 |         125 |                    116 |             127 |
-| ND      |        50 |          50 |                     46 |              50 |
-| NE      |        98 |          97 |                     93 |              98 |
+| ND      |        50 |          50 |                     45 |              50 |
+| NE      |        98 |          97 |                     91 |              98 |
 | NH      |        30 |          30 |                     27 |              30 |
-| NJ      |        93 |          93 |                     77 |              93 |
+| NJ      |        93 |          93 |                     78 |              93 |
 | NM      |        52 |          52 |                     44 |              52 |
 | NV      |        56 |          53 |                     45 |              56 |
-| NY      |       187 |         187 |                    176 |             187 |
-| OH      |       232 |         224 |                    193 |             232 |
-| OK      |       153 |         149 |                    135 |             153 |
+| NY      |       187 |         187 |                    177 |             187 |
+| OH      |       232 |         224 |                    194 |             232 |
+| OK      |       153 |         149 |                    132 |             153 |
 | OR      |        61 |          61 |                     60 |              61 |
 | PA      |       214 |         213 |                    178 |             214 |
 | PR      |        62 |          61 |                     58 |              62 |
@@ -54,7 +54,7 @@ All facility types. Phase 2 narrows to the in-scope types and the states in conf
 | SC      |        84 |          84 |                     62 |              84 |
 | SD      |        62 |          62 |                     58 |              62 |
 | TN      |       141 |         140 |                    116 |             141 |
-| TX      |       584 |         574 |                    451 |             583 |
+| TX      |       584 |         574 |                    453 |             583 |
 | UT      |        58 |          58 |                     50 |              58 |
 | VA      |       105 |         105 |                     90 |             105 |
 | VI      |         2 |           2 |                      2 |               2 |
@@ -169,8 +169,8 @@ Blank cells are left blank. A blank may mean zero or may mean not reported; the 
 | days_medicaid          |      1081 |          17.7 |
 | days_total             |       135 |           2.2 |
 | medicaid_net_revenue   |      1735 |          28.4 |
-| star_rating            |      3020 |          49.4 |
-| hospital_type          |       856 |          14   |
+| star_rating            |      3027 |          49.5 |
+| hospital_type          |       865 |          14.2 |
 
 ## Negative values where none should exist (2111)
 
@@ -4481,7 +4481,7 @@ Outside 360-371 days.
 | 521355 | THEDACARE-BERLIN                     | CAH                 | 2024-01-01 00:00:00 | 2024-06-30 00:00:00 |           182 | False               |
 | 521355 | THEDACARE-BERLIN                     | CAH                 | 2024-07-01 00:00:00 | 2025-06-30 00:00:00 |           365 | True                |
 
-## No match in Hospital General Information (856)
+## No match in Hospital General Information (865)
 
 These have no hospital type, star rating, or Care Compare address.
 
@@ -4491,8 +4491,10 @@ These have no hospital type, star rating, or Care Compare address.
 | 010018 | CALLAHAN EYE FOUNDATION HOSP         | STH                 |
 | 010059 | LAWRENCE MEDICAL CENTER              | STH                 |
 | 010069 | MEDICAL CENTER BARBOUR               | STH                 |
+| 010073 | CLAY COUNTY HOSPITAL                 | STH                 |
 | 010102 | JOHN PAUL JONES HOSPITAL             | STH                 |
 | 010120 | MONROE COUNTY HOSPITAL               | STH                 |
+| 010125 | LAKELAND COMMUNITY HOSPITAL          | STH                 |
 | 010175 | EAMC-LANIER                          | STH                 |
 | 012006 | INFIRMARY LTAC HOSPITAL              | LTCH                |
 | 012008 | SSH - BIRMINGHAM                     | LTCH                |
@@ -4535,6 +4537,9 @@ These have no hospital type, star rating, or Care Compare address.
 | 033046 | CLEARSKY REHABILIATION HOSPITAL OF W | RH                  |
 | 040015 | MENA MEDICAL CENTER                  | STH                 |
 | 040067 | MAGNOLIA REGIONAL HEALTH SYSTEM  INC | STH                 |
+| 040072 | BHMC- STUTTGART                      | STH                 |
+| 040153 | SW ARKANSAS REGIONAL MEDICAL CENTER  | STH                 |
+| 040153 | WADLEY MEDICAL CENTER AT HOPE        | STH                 |
 | 041316 | SMC MEDICAL CENTER                   | CAH                 |
 | 042004 | ARKANSAS EXTENDED CARE HOSP-HOT SPRI | LTCH                |
 | 042006 | SSH - FORT SMITH                     | LTCH                |
@@ -4557,11 +4562,10 @@ These have no hospital type, star rating, or Care Compare address.
 | 043038 | JEFFERSON REGIONAL REHABILITATION AN | RH                  |
 | 044013 | BHC PINNACLE POINTE HOSPITAL LLC     | PH                  |
 | 050125 | REGIONAL MEDICAL CENTER OF SAN JOSE  | STH                 |
-| 050146 | CITY OF HOPE NATIONAL MEDICAL CTR    | STH                 |
 | 050435 | FALLBROOK DISTRICT HOSPITAL          | STH                 |
 | 050589 | UCI HEALTH - PLACENTIA LINDA         | STH                 |
 | 050589 | UCI HEALTH - PLACENTIA LINDA         | STH                 |
-| 050660 | USC NORRIS CANCER HOSPITAL           | STH                 |
+| 050785 | DOCS SURGICAL HOSPITAL               | STH                 |
 | 051990 | SUNLAND HOME FOUNDATION              | RNMHC               |
 | 051991 | BROADVIEW  INC.                      | RNMHC               |
 | 051993 | ARDEN WOOD  INC.                     | RNMHC               |
@@ -4631,9 +4635,7 @@ These have no hospital type, star rating, or Care Compare address.
 | 093025 | NATIONAL REHABILITATION HOSPITAL     | RH                  |
 | 100047 | BAYFRONT HEALTH PUNTA GORDA          | STH                 |
 | 100048 | JAY HOSPITAL                         | STH                 |
-| 100079 | UNIVERSITY OF MIAMI HOSP & CLINICS   | STH                 |
 | 100092 | ROCKLEDGE REGIONAL MEDICAL CENTER    | STH                 |
-| 100271 | MOFFITT CANCER CENTER                | STH                 |
 | 102001 | SSH - MIAMI                          | LTCH                |
 | 102003 | SSH -ORLANDO                         | LTCH                |
 | 102009 | KINDRED HOSPITAL BAY AREA ST. PETERS | LTCH                |
@@ -4723,6 +4725,7 @@ These have no hospital type, star rating, or Care Compare address.
 | 133027 | REHABILITATION HOSPITAL OF THE NORTH | RH                  |
 | 133028 | SAINT ALPHONSUS REGIONAL REHABILITAT | RH                  |
 | 134018 | STATE HOSPITAL WEST                  | PH                  |
+| 140001 | GRAHAM HOSPITAL ASSOCIATION          | STH                 |
 | 140147 | RICHLAND MEMORIAL HOSPITAL           | STH                 |
 | 140310 | RUSH SPECIALTY HOSPITAL              | STH                 |
 | 142006 | KINDRED HOSPITAL SYCAMORE            | LTCH                |
@@ -4740,15 +4743,18 @@ These have no hospital type, star rating, or Care Compare address.
 | 143031 | ENCOMPASS HEALTH REHABILITATION INST | RH                  |
 | 143032 | THE QUAD CITIES REHABILITATION INSTI | RH                  |
 | 144039 | GARFIELD PARK HOSPITAL               | PH                  |
+| 150158 | IU HEALTH WEST HOSPITAL              | STH                 |
+| 150161 | IU HEALTH NORTH HOSPITAL             | STH                 |
 | 150191 | FRANCISCAN BEACON HOSPITAL           | STH                 |
+| 150193 | FRANCISCAN HEALTH ORTHOPEDIC CARMEL  | STH                 |
 | 152007 | KINDRED HOSPITAL INDIANAPOLIS        | LTCH                |
 | 152013 | KINDRED HOSPITAL INDIANAPOLIS NORTH  | LTCH                |
 | 152014 | SSH - EVANSVILLE  LLC.               | LTCH                |
 | 152020 | ASCENSION ST VINCENT SETON SPECIALTY | LTCH                |
 | 152024 | RH OF NORTHWEST INDIANA  LLC         | LTCH                |
 | 152025 | CENTRAL INDIANA-AMG SPECIALTY HOSPIT | LTCH                |
-| 152028 | VIBRA HOSPITAL OF NORTHWEST INDIANA  | LTCH                |
 | 152028 | NW INDIANA-AMG SPECIALTY HOSPITAL    | LTCH                |
+| 152028 | VIBRA HOSPITAL OF NORTHWEST INDIANA  | LTCH                |
 | 153025 | ENCOMPASS HEALTH DEACONESS REHABILIT | RH                  |
 | 153028 | REHABILITATION HOSPITAL OF INDIANA   | RH                  |
 | 153030 | REHABILITATION HOSPITAL OF FT WAYNE  | RH                  |
@@ -4772,6 +4778,7 @@ These have no hospital type, star rating, or Care Compare address.
 | 163026 | EASTERN IOWA REHABILITATION HOSPITAL | RH                  |
 | 163027 | UNIVERSITY OF IOWA HEALTH NETWORK RE | RH                  |
 | 170075 | MERCY HOSPITAL  INC.                 | STH                 |
+| 170204 | ROCK REGIONAL HOSPITAL               | STH                 |
 | 171342 | RUSH COUNTY MEMORIAL HOSPITAL        | CAH                 |
 | 172004 | HIGHCREST HOSPITAL AT OVERLAND PARK  | LTCH                |
 | 172005 | SSH - KANSAS CITY                    | LTCH                |
@@ -4784,7 +4791,6 @@ These have no hospital type, star rating, or Care Compare address.
 | 173034 | JOHNSON COUNTY REHABILITATION HOSPIT | RH                  |
 | 173035 | CLEARSKY REHABILITIATION HOSPITAL OF | RH                  |
 | 174016 | PRAIRIE VIEW  INC.                   | PH                  |
-| 174025 | ANEW HEALTH                          | PH                  |
 | 180095 | CRITTENDEN COMMUNITY HOSPITAL LLC    | STH                 |
 | 180139 | KENTUCKY RIVER MEDICAL CENTER        | STH                 |
 | 181332 | FLEMING COUNTY HOSPITAL              | CAH                 |
@@ -4856,7 +4862,6 @@ These have no hospital type, star rating, or Care Compare address.
 | 212003 | DEERS HEAD CENTER                    | LTCH                |
 | 213028 | ENCOMPASS HEALTH REHABILITATION HOSP | RH                  |
 | 213029 | ADVENTIST REHAB. HOSPT. OF MD        | RH                  |
-| 220162 | DANA-FARBER CANCER INSTITUTE         | STH                 |
 | 221990 | CHESTNUT HILL BENEVOLENT ASSOCIATION | RNMHC               |
 | 222000 | SPAULDING HOSPITAL CAMBRIDGE         | LTCH                |
 | 222002 | PAM SPECIALTY HOSPITAL OF STOUGHTON  | LTCH                |
@@ -4876,6 +4881,7 @@ These have no hospital type, star rating, or Care Compare address.
 | 223032 | REHAB HOSPITAL OF CAPE & ISLANDS     | RH                  |
 | 223034 | SPAULDING REHABILITATION HOSPITAL    | RH                  |
 | 230013 | PONTIAC GENERAL HOSPITAL             | STH                 |
+| 230055 | DICKINSON COUNTY HEALTHCARE SYSTEM   | STH                 |
 | 232012 | SSH - FLINT  INC                     | LTCH                |
 | 232019 | VIBRA HOSPITAL SOUTHEASTERN MICHIGAN | LTCH                |
 | 232020 | MCLAREN BAY SPECIAL CARE             | LTCH                |
@@ -4908,6 +4914,7 @@ These have no hospital type, star rating, or Care Compare address.
 | 252014 | NORTH MISSISSIPPI SPECIALTY HOSPITAL | LTCH                |
 | 253027 | ENCOMPASS HEALTH REHABILITATION HOSP | RH                  |
 | 260050 | MOSAIC MEDICAL CENTER - MARYVILLE    | STH                 |
+| 260070 | PEMISCOT COUNTY MEMORIAL HOSPITAL    | STH                 |
 | 260176 | ST. LUKES DES PERES HOSPITAL         | STH                 |
 | 262010 | KINDRED HOSPITAL ST. ANTHONY         | LTCH                |
 | 262013 | SSH - ST LOUIS INC.                  | LTCH                |
@@ -4926,8 +4933,11 @@ These have no hospital type, star rating, or Care Compare address.
 | 263034 | MERCY REHABILITATION HOSPITAL ST. LO | RH                  |
 | 264028 | HAWTHORN CHILDRENS PSYCH. CTR.       | PH                  |
 | 264030 | SIGNATURE PSYCH HOSPITAL             | PH                  |
+| 271310 | GARFIELD CO. HEALTH CENTER           | CAH                 |
 | 272001 | ADVANCED CARE HOSPITAL OF MONTANA    | LTCH                |
 | 273025 | REHABILITATION HOSPITAL OF MONTANA   | RH                  |
+| 281310 | GARDEN COUNTY HEALTH SERVICES        | CAH                 |
+| 281310 | REGIONAL WEST GARDEN COUNTY HOSPITAL | CAH                 |
 | 281330 | WARREN MEMORIAL HOSPITAL             | CAH                 |
 | 282000 | MADONNA REHABILITATION LTC HOSPITAL  | LTCH                |
 | 282001 | SSH - OMAHA  INC.                    | LTCH                |
@@ -4962,7 +4972,6 @@ These have no hospital type, star rating, or Care Compare address.
 | 313035 | ENCOMPASS HEALTH REHABILITATION HOSP | RH                  |
 | 313036 | ENCOMPASS HEALTH REHABILITATION HOSP | RH                  |
 | 313038 | ATLANTIC REHABILITATION INSTITUTE    | RH                  |
-| 314021 | HAMPTON HOSPITAL                     | PH                  |
 | 322002 | KINDRED HOSPITAL ALBUQUERQUE         | LTCH                |
 | 322003 | ALBUQUERQUE - AMG SPECIALTY HOSPITAL | LTCH                |
 | 322004 | ADVANCED CARE HOSPITAL OF SOUTHERN N | LTCH                |
@@ -4973,9 +4982,8 @@ These have no hospital type, star rating, or Care Compare address.
 | 323033 | CLEARSKY REHAB HOSPITAL OF RIO RANCH | RH                  |
 | 330008 | WYOMING COUNTY COMMUNITY HOSPITAL    | STH                 |
 | 330144 | IRA DAVENPORT MEMORIAL HOSPITAL  INC | STH                 |
-| 330154 | MEMORIAL HOSPITAL FOR CANCER AND ALL | STH                 |
+| 330166 | WESTFIELD MEMORIAL HOSPITAL          | STH                 |
 | 330211 | CLAXTON HEPBURN MEDICAL CENTER       | STH                 |
-| 330354 | ROSWELL PARK CANCER INSTITUTE        | STH                 |
 | 330410 | TERENCE CARDINAL COOKE HEALTH CARE   | STH                 |
 | 331307 | CLIFTON-FINE HOSPITAL                | CAH                 |
 | 331990 | HIGH RIDGE HOUSE                     | RNMHC               |
@@ -4993,12 +5001,12 @@ These have no hospital type, star rating, or Care Compare address.
 | 343025 | CAREPARTNERS REHAB HOSPITAL          | RH                  |
 | 343026 | CAROLINAS REHABILITATION             | RH                  |
 | 343027 | NOVANT HEALTH REHABILITATION HOSPITA | RH                  |
+| 351308 | NELSON COUNTY HEALTH SYSTEM-HOSPITAL | CAH                 |
 | 352004 | VIBRA HOSPITAL OF FARGO  LLC         | LTCH                |
 | 352005 | VIBRA HOSPITAL OF CENTRAL DAKOTAS  L | LTCH                |
 | 353026 | PAM REHABILITATION HOSPITAL OF FARGO | RH                  |
 | 353027 | ALTRU REHABILITATION HOSPITAL        | RH                  |
 | 360044 | WAYNE HOSPITAL COMPANY               | STH                 |
-| 360242 | ARTHUR G JAMES CANCER HOSPITAL       | STH                 |
 | 362004 | DANIEL DRAKE CENTER FOR POST-ACUTE C | LTCH                |
 | 362015 | GRACE HOSPITAL                       | LTCH                |
 | 362016 | SSH -NE OHIO                         | LTCH                |
@@ -5036,6 +5044,9 @@ These have no hospital type, star rating, or Care Compare address.
 | 364067 | BLUESTONE CHILD AND ADOLESCENT PSYCH | PH                  |
 | 364068 | HUBER HEIGHTS HOLDINGS LLC           | PH                  |
 | 364069 | HICKORY BEHAVIORAL CENTER AT CAMBRID | PH                  |
+| 370245 | CLINTON REGIONAL HOSPITAL            | STH                 |
+| 370245 | CLINTON REGIONAL HOSPITAL            | STH                 |
+| 370246 | CARRUS LAKESIDE HOSPITAL             | STH                 |
 | 372004 | PAM SPECIALTY HOSP OF OKLAHOMA CITY  | LTCH                |
 | 372005 | OKC-AMG SPECIALTY HOSPITAL           | LTCH                |
 | 372007 | SSH - TULSA / MIDTOWN LLC            | LTCH                |
@@ -5056,7 +5067,7 @@ These have no hospital type, star rating, or Care Compare address.
 | 374017 | WILLOW CREST HOSPITAL                | PH                  |
 | 382004 | VIBRA SPECIALTY HOSP PORTLAND        | LTCH                |
 | 390104 | UPMC KANE                            | STH                 |
-| 390196 | AMERICAN ONCOLOGIC HOSPIAL           | STH                 |
+| 390146 | WARREN GENERAL HOSPITAL              | STH                 |
 | 390326 | ST LUKE HOSPITAL ANDERSON CAMPUS     | STH                 |
 | 390337 | GEISINGER MEDICAL CENTER MUNCY       | STH                 |
 | 392025 | POST ACUTE MEDICAL AT NANTICOKE      | LTCH                |
@@ -5149,13 +5160,11 @@ These have no hospital type, star rating, or Care Compare address.
 | 443038 | SAINT THOMAS REHABILITATION HOSPITAL | RH                  |
 | 443039 | PATRICIA NEAL REHABILITATION HOSPITA | RH                  |
 | 444033 | COMPASS INTERVENTION CENTER          | PH                  |
-| 450076 | UT MD ANDERSON CANCER CENTER         | STH                 |
 | 450143 | ASCENSION SETON SMITHVILLE           | STH                 |
 | 450271 | MEDICAL CITY DECATUR                 | STH                 |
 | 450411 | EASTLAND MEMORIAL HOSPITAL           | STH                 |
 | 450498 | STEPHENS MEMORIAL HOSPITAL           | STH                 |
 | 450827 | KELL WEST REGIONAL HOSPITAL          | STH                 |
-| 451397 | BAYLOR SCOTT & WHITE WMC - BRENHAM   | CAH                 |
 | 451990 | THE LEAVES  INC.                     | RNMHC               |
 | 452016 | KINDRED HOSPITAL SAN ANTONIO         | LTCH                |
 | 452018 | TX HLTH SPECIALTY HOSP FORT WORTH    | LTCH                |
@@ -5246,7 +5255,7 @@ These have no hospital type, star rating, or Care Compare address.
 | 493033 | ENCOMPASS HEALTH REHABILITATION HOSP | RH                  |
 | 493034 | REHABILITATION HOSPITAL OF BRISTOL   | RH                  |
 | 493036 | SHELTERING ARMS INSTITUTE            | RH                  |
-| 500138 | FRED HUTCHINSON CANCER CENTER        | STH                 |
+| 501311 | EAST ADAMS RURAL HOSPITAL            | CAH                 |
 | 501992 | SUNRISE HAVEN                        | RNMHC               |
 | 502002 | KINDRED HOSPITAL FIRST HILL          | LTCH                |
 | 503025 | ST. LUKES REHABILITATION INST.       | RH                  |

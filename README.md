@@ -41,6 +41,12 @@ later runs make no geocoding calls.
 (Avast, for example) is inspecting HTTPS traffic with its own certificate, which Windows trusts
 but Python does not. Run `pip install pip-system-certs` in the same environment so Python uses
 the Windows certificate store. Do not turn certificate checking off.
+
+**If a download fails with `404 Client Error`,** the agency has moved or replaced that file. Find the new address on the
+agency's site and change the link in `config.yaml`. The cost report and ownership links point to one dated version on
+purpose, because a newer version would change the financial results. The raw HCRIS links are not dated: CMS updates those
+files in place, so a fresh setup may read later versions of some reports.
+
 ## Layout
 
 | Path | What it is |
@@ -70,7 +76,11 @@ the Windows certificate store. Do not turn certificate checking off.
   They are used only for HUD Section 242's three-year test, the average that caps non-operating
   income, the share that estimates loan principal, the check for years whose revenue and expenses do not fit,
   and the multi-year figures in the Phase 2 report and the dashboard. Every other figure comes from the 2024 file.
-- **CMS Hospital General Information** (Care Compare): hospital type, ownership, star rating, address.
+- **CMS Hospital General Information** (Care Compare), the version CMS modified on October 26, 2026: hospital type,
+  ownership, star rating, address. No dollar figure comes from it. CMS removes the old file each time it posts a new one,
+  so the link in `config.yaml` always gives the current version, and a fresh setup later on may show newer star ratings.
+  Hospitals CMS no longer lists have no rating. To refresh the file, delete
+  `data/raw/Hospital_General_Information.csv` and rerun phases 1 to 4.
 - **CMS Hospital All Owners and Hospital Enrollments**, January 2025 (data.cms.gov): each hospital's legal entity
   and owners, as reported to Medicare. Used only to find health-system members (see [Health systems](#health-systems)).
 
@@ -731,7 +741,9 @@ gives quotes the source of the threshold it used.
   or spelling differences. The town matters only for the USDA rung. 3 of the 247 have USDA as their
   primary match: Westlake TX, Bethesda OH, and Mountainview MT (a spelling difference). Check the town on
   the first two.
-- **NMTC low-income tracts:** the CDFI Fund's eligibility dataset (2016-2020 ACS, 2020 tracts).
+- **NMTC low-income tracts:** the CDFI Fund's eligibility dataset (2016-2020 ACS, 2020 tracts), dated September 3, 2026.
+  If its link in `config.yaml` stops working, the current file is on the CDFI Fund's
+  [Geographic-Based Reports page](https://www.cdfifund.gov/documents/geographic-reports).
 - **Connecticut tracts:** in 2022 the Census Bureau replaced the state's counties with planning regions. The geocoder
   returns the new codes and the CDFI Fund's file uses the old ones, so Connecticut tracts are matched on their last six
   digits. Those did not change: they agree for all 879 tracts in
