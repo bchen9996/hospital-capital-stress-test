@@ -1,5 +1,7 @@
 """Every rate, term and threshold in config.yaml says where it comes from."""
 
+import re
+
 from hcap import other_income, stress
 from hcap.config import load_config
 
@@ -104,3 +106,20 @@ def test_missing_principal_setting_is_measured_or_a_small_share() -> None:
     share = m["estimated_principal_share"]
     assert share == "median_observed" or 0 < share < 0.5
     assert 0.1 <= m["max_believable_interest_rate"] <= 1
+
+
+def test_ownership_files_are_from_the_same_month() -> None:
+    months = [re.search(r"_(\d{4}\.\d{2})\.\d{2}\.csv$", CFG["data"][key]).group(1) for key in ("owners_url", "enrollments_url")]
+    assert months[0] == months[1]
+
+
+def test_ownership_settings_need_a_majority() -> None:
+    assert isinstance(CFG["systems"]["use_ownership_records"], bool)
+    assert 50 <= CFG["systems"]["min_ownership_percent"] < 100
+
+
+def test_hand_checked_members_have_quoted_ccns_and_a_system() -> None:
+    # An unquoted 010033 would be read as a different number (octal), and never match a hospital.
+    for ccn, system in (CFG["systems"]["confirmed_members"] or {}).items():
+        assert isinstance(ccn, str) and re.fullmatch(r"\d{6}", ccn), ccn
+        assert isinstance(system, str) and system.strip()

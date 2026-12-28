@@ -1,7 +1,9 @@
 """Health-system membership from the home office on Worksheet S-2 (chain number and name)."""
 
 import pandas as pd
+import pytest
 
+from hcap import owners as own
 from hcap import systems
 
 CHAIN_ALIASES = {"HB1812": "Mercy", "HB1815": "Mercy"}
@@ -100,19 +102,22 @@ def shared(names: list[str | None], shared_flags: list[bool], groups: list[int |
         "ccn": [str(i) for i in range(len(names))], "hospital_name": [f"HOSPITAL {i}" for i in range(len(names))],
         "state": "GA", "system_name": pd.Series(names, dtype=object), "balance_sheet_group": groups,
         "shared_balance_sheet": shared_flags, "excluded_sharers": None, "net_patient_revenue": [None, 90.0, 20.0, 500.0][:len(names)]})
-    return systems.add_shared_balance_sheets(df.assign(system_member=df["system_name"].notna()))
+    member = df["system_name"].notna()
+    source = pd.Series(systems.HOME_OFFICE, index=df.index, dtype=object).where(member)
+    return systems.add_shared_balance_sheets(df.assign(system_member=member, system_source=source))
 
 
 def test_hospitals_sharing_a_balance_sheet_become_one_system_named_after_the_largest() -> None:
     out = shared([None] * 4, [True, True, True, False], [0, 0, 0, None])
     assert out["system_name"].tolist()[:3] == ["HOSPITAL 1 group"] * 3 and pd.isna(out["system_name"].iloc[3])
-    assert out["system_member"].tolist() == [True, True, True, False] == out["system_from_balance_sheet"].tolist()
+    assert out["system_member"].tolist() == [True, True, True, False]
+    assert out["system_source"].tolist()[:3] == [systems.BALANCE_SHEET] * 3 and pd.isna(out["system_source"].iloc[3])
 
 
 def test_shared_balance_sheet_keeps_a_known_system_and_extends_it() -> None:
     out = shared(["Acme", None, "Bond", "Bond"], [True] * 4, [0, 0, 2, 2])
     assert out["system_name"].tolist() == ["Acme", "Acme", "Bond", "Bond"]
-    assert out["system_from_balance_sheet"].tolist() == [False, True, False, False]
+    assert out["system_source"].tolist() == [systems.HOME_OFFICE, systems.BALANCE_SHEET] + [systems.HOME_OFFICE] * 2
 
 
 def test_shared_balance_sheet_table_lists_each_group_once() -> None:
@@ -120,3 +125,86 @@ def test_shared_balance_sheet_table_lists_each_group_once() -> None:
     assert table["hospitals"].tolist() == [2, 2]
     assert table["names"].iloc[0] == "HOSPITAL 2 (GA); HOSPITAL 3 (GA)"  # no pipes: they would break the Markdown table
     assert table["system_known_only_from_this"].tolist() == ["no", "yes"]
+
+
+def owner_table(*rows: tuple[int, str, str, float | None]) -> pd.DataFrame:
+    """Phase 1's hospital_owners from (hospital number, owner ID, owner name, percent). No percent = legal entity."""
+    df = pd.DataFrame(rows, columns=["ccn", "owner_id", "owner_name", "ownership_percent"])
+    return df.assign(ccn=[f"{n:06d}" for n in df["ccn"]],
+                     relation=[own.LEGAL_ENTITY if pd.isna(p) else own.OWNER for p in df["ownership_percent"]])
+
+
+def link(offices_filed: list[tuple[str | None, str | None]], *rows: tuple[int, str, str, float | None]) -> pd.DataFrame:
+    return systems.add_owner_links(assign(offices_filed), owner_table(*rows), 50, 2, NAME_ALIASES)
+
+
+def test_a_shared_majority_owner_or_legal_entity_makes_a_system() -> None:
+    out = link([(None, None)] * 5, (0, "p", "PARENT INC", 100), (1, "p", "PARENT INC", 51),
+               (2, "e", "TWO CAMPUS INC", None), (3, "e", "TWO CAMPUS INC", None), (4, "z", "ALONE INC", None))
+    assert out["system_name"].tolist()[:4] == ["PARENT INC"] * 2 + ["TWO CAMPUS INC"] * 2
+    assert out["system_source"].tolist()[:4] == [systems.OWNERSHIP] * 4
+    assert not out["system_member"].iloc[4] and pd.isna(out["linking_owner"].iloc[4])
+
+
+def test_an_owner_can_be_another_hospitals_legal_entity() -> None:
+    out = link([(None, None)] * 2, (0, "p", "BIG HOSPITAL INC", None), (1, "q", "SMALL INC", None),
+               (1, "p", "BIG HOSPITAL INC", 100))
+    assert out["system_name"].tolist() == ["BIG HOSPITAL INC"] * 2
+
+
+def test_half_or_unknown_ownership_does_not_link() -> None:
+    owners = owner_table((0, "p", "PARENT INC", 100), (1, "p", "PARENT INC", 50))
+    owners.loc[2] = ["000002", "p", "PARENT INC", float("nan"), own.OWNER]
+    out = systems.add_owner_links(assign([(None, None)] * 3), owners, 50, 2, {})
+    assert not out["system_member"].any()
+
+
+def test_an_owner_whose_other_hospital_is_out_of_scope_does_not_link() -> None:
+    out = link([(None, None)], (0, "p", "PARENT INC", 100), (77, "p", "PARENT INC", 100))
+    assert not out["system_member"].any()
+
+
+def test_owner_links_leave_existing_members_alone_and_use_the_name_most_of_them_have() -> None:
+    acme = [("ACME", "HB0001"), ("ACME", "HB0001")]
+    out = link([*acme, (None, None)], *[(i, "p", "ACME HOLDINGS LLC", 100) for i in range(3)])
+    assert out["system_name"].tolist() == ["ACME"] * 3
+    assert out["system_source"].tolist() == [systems.HOME_OFFICE] * 2 + [systems.OWNERSHIP]
+    assert out["linking_owner"].isna().tolist() == [True, True, False]
+    # a university that owns half of ACME's hospitals is not ACME
+    out = link([*acme, (None, None)], (0, "p", "STATE UNIVERSITY", 51), (2, "p", "STATE UNIVERSITY", 51))
+    assert out["system_name"].tolist() == ["ACME", "ACME", "STATE UNIVERSITY"]
+    # an alias covers owner names too, and wins
+    out = link([*acme, (None, None)], *[(i, "p", "HCA HOLDINGS", 100) for i in range(3)])
+    assert out["system_name"].tolist() == ["ACME", "ACME", "HCA Healthcare"]
+
+
+@pytest.mark.parametrize("name", [None, "", "---"])
+def test_an_owner_without_a_usable_name_still_links(name: str | None) -> None:
+    out = link([(None, None)] * 2, (0, "p", name, 100), (1, "p", name, 100))
+    assert out["system_name"].tolist() == ["Unnamed owner"] * 2
+
+
+def test_two_owners_with_as_many_hospitals_are_ranked_by_name() -> None:
+    out = link([(None, None)] * 2, *[(i, o, n, 100) for i in range(2) for o, n in (("1", "ZETA"), ("2", "ALPHA"))])
+    assert out["system_name"].tolist() == ["ALPHA"] * 2
+
+
+def test_a_hospital_is_named_after_the_owner_with_the_most_hospitals() -> None:
+    out = link([(None, None)] * 3, *[(i, "top", "TOP INC", 100) for i in range(3)],
+               *[(i, "mid", "A MIDDLE INC", 100) for i in range(2)])
+    assert out["system_name"].tolist() == ["TOP INC"] * 3
+
+
+def test_confirmed_members_join_only_where_nothing_else_placed_them() -> None:
+    df = assign([("BJC", None), (None, None), (None, None)])
+    out = systems.add_confirmed_members(df, {"000000": "Wrong", "000001": "Right Health", "999999": "Not Here"})
+    assert out["system_name"].tolist()[:2] == ["BJC HealthCare", "Right Health"]
+    assert out["system_source"].tolist()[:2] == [systems.HOME_OFFICE, systems.CONFIRMED]
+    assert out["system_member"].tolist() == [True, True, False]
+    assert systems.add_confirmed_members(df, {})["system_member"].tolist() == [True, False, False]
+
+
+def test_added_members_table_lists_only_members_found_without_a_home_office() -> None:
+    out = link([("BJC", None), (None, None), (None, None)], (1, "p", "PARENT INC", 90), (2, "p", "PARENT INC", 90))
+    table = systems.added_members_table(out.assign(hospital_name=["A", "B", "C"], state="GA"))
+    assert table[["system_name", "hospitals", "names"]].values.tolist() == [["PARENT INC", 2, "B (GA); C (GA)"]]

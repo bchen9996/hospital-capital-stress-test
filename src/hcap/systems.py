@@ -1,6 +1,6 @@
 """Which hospitals belong to a multi-hospital health system.
 
-Source: Worksheet S-2 of each hospital's cost report, which gives the home office's
+First source: Worksheet S-2 of each hospital's cost report, which gives the home office's
 CMS chain number and its name. The chain number groups spelling variants of the same
 home office ("HCA", "HCA INC", "HCA HEALTHCARE" all file under 44H070). Large systems
 use regional home offices, each with its own number, so aliases in config.yaml merge
@@ -11,8 +11,11 @@ A hospital is a SYSTEM MEMBER when an alias names its system, or when at least
 cleaned home office name. A home office used by one hospital only (for example its own
 holding company) does not make it a member.
 
-Hospitals that file the same balance sheet are one organization, so they are members too,
-even when none of them names a home office (see add_shared_balance_sheets).
+Many system hospitals name no home office. Three more steps look for them, each touching only
+hospitals the steps before it left out, and `system_source` records which one it was:
+add_owner_links (the same legal entity or majority owner in Medicare's ownership records),
+add_confirmed_members (a hand-checked list in config.yaml) and add_shared_balance_sheets
+(hospitals that file the same balance sheet are one organization).
 
 Counts are meant to be taken over every in-scope hospital in the country, before any
 state filter, so a system with one hospital in the chosen states is still recognised.
@@ -21,6 +24,11 @@ state filter, so a system with one hospital in the chosen states is still recogn
 import re
 
 import pandas as pd
+
+from hcap import owners as own
+
+HOME_OFFICE, OWNERSHIP, CONFIRMED, BALANCE_SHEET = (
+    "home office", "ownership records", "checked by hand", "shared balance sheet")
 
 
 def clean_name(name: str | None) -> str | None:
@@ -80,7 +88,8 @@ def display_names(groups: pd.Series, names: pd.Series, aliased: pd.Series) -> pd
     counts = counts.sort_values(["group", "n", "name"], ascending=[True, False, True])
     common = counts.drop_duplicates("group").set_index("group")["name"]
     fallback = groups.str.removeprefix("chain ").radd("Home office ")
-    return groups.where(aliased, groups.map(common).fillna(fallback))
+    known = groups.map(common)
+    return groups.where(aliased, known.where(known.notna(), fallback))
 
 
 def assign_systems(
@@ -90,7 +99,7 @@ def assign_systems(
     ignore_names: list[str],
     min_hospitals: int,
 ) -> pd.DataFrame:
-    """Add `system_name` (blank unless a member) and `system_member` (bool) to each hospital.
+    """Add `system_name` (blank unless a member), `system_member` (bool) and `system_source` to each hospital.
 
     `df` needs `home_office_name` and `home_office_chain`. Pass every in-scope hospital
     nationwide so the counts are complete; filter to states afterwards. A name containing
@@ -110,7 +119,81 @@ def assign_systems(
     shared_name = names.map(names.value_counts()).fillna(0) >= min_hospitals
     out["system_member"] = groups.notna() & (aliased | shared_chain | shared_name)
     out["system_name"] = display_names(groups, names, aliased).where(out["system_member"])
+    out["system_source"] = pd.Series(HOME_OFFICE, index=out.index, dtype=object).where(out["system_member"])
     return out
+
+
+def add_members(df: pd.DataFrame, names: pd.Series, source: str) -> pd.DataFrame:
+    """Make hospitals members of the systems in `names` (indexed like `df`, blank for none), unless they already are."""
+    out = df.copy()
+    new = names.notna() & ~out["system_member"]
+    out.loc[new, "system_name"] = names[new]
+    out.loc[new, "system_member"] = True
+    out.loc[new, "system_source"] = source
+    return out
+
+
+def controlling_organizations(
+    df: pd.DataFrame, owners: pd.DataFrame, min_percent: float, min_hospitals: int
+) -> pd.DataFrame:
+    """Organizations that control several of the hospitals in `df`: one row per hospital and organization.
+
+    `owners` is owners.hospital_owners. An organization controls a hospital when it is the hospital's legal
+    entity or owns more than `min_percent` of it, directly or indirectly. Only organizations with at least
+    `min_hospitals` are returned; `hospitals` counts them.
+    """
+    controls = (owners["relation"] == own.LEGAL_ENTITY) | (owners["ownership_percent"] > min_percent)
+    links = owners[controls & owners["ccn"].isin(df["ccn"])].drop_duplicates(["ccn", "owner_id"])
+    links = links.assign(hospitals=links.groupby("owner_id")["ccn"].transform("size"))
+    return links[links["hospitals"] >= min_hospitals]
+
+
+def owner_display_name(
+    filed: str | None, known: pd.Series, system_sizes: pd.Series, name_aliases: dict[str, str]
+) -> str:
+    """Name to show for an organization that owns several hospitals. `filed` is its own name; `known` holds the
+    system name each of its hospitals already has (blank for none); `system_sizes` counts each system's hospitals.
+
+    An alias wins. Next is the system most common among its hospitals, if the organization owns more than half of
+    that system. (The University of Chicago owns four AdventHealth hospitals, but AdventHealth is far larger, so
+    it is not the university's system.) Otherwise, `filed`.
+    """
+    alias = name_alias(filed, name_aliases)
+    counts = known.value_counts()
+    if alias is None and len(counts) and counts.iloc[0] * 2 > system_sizes[counts.index[0]]:
+        return counts.index[0]
+    return alias or (filed if clean_name(filed) else "Unnamed owner")
+
+
+def owner_system_names(links: pd.DataFrame, known: pd.Series, name_aliases: dict[str, str]) -> pd.Series:
+    """owner_display_name for each organization in `links`, by owner ID. `known` is each hospital's system by ccn."""
+    sizes = known.value_counts()
+    names = {owner_id: owner_display_name(group["owner_name"].iloc[0], group["ccn"].map(known), sizes, name_aliases)
+             for owner_id, group in links.groupby("owner_id")}
+    return pd.Series(names, dtype=object)
+
+
+def add_owner_links(
+    df: pd.DataFrame, owners: pd.DataFrame, min_percent: float, min_hospitals: int, name_aliases: dict[str, str]
+) -> pd.DataFrame:
+    """Make a hospital a member when an organization that controls it also controls another hospital in `df`.
+
+    `df` has been through assign_systems and holds every in-scope hospital nationwide. A hospital controlled by
+    several such organizations is named after the one with the most hospitals. Adds `linking_owner`: that
+    organization's name, for the hospitals this step made members.
+    """
+    links = controlling_organizations(df, owners, min_percent, min_hospitals)
+    named = owner_system_names(links, df.set_index("ccn")["system_name"], name_aliases or {})
+    widest = links.sort_values(["ccn", "hospitals", "owner_name", "owner_id"], ascending=[True, False, True, True])
+    widest = widest.drop_duplicates("ccn").set_index("ccn")
+    out = add_members(df, df["ccn"].map(widest["owner_id"].map(named)), OWNERSHIP)
+    out["linking_owner"] = df["ccn"].map(widest["owner_name"]).where(out["system_source"] == OWNERSHIP)
+    return out
+
+
+def add_confirmed_members(df: pd.DataFrame, confirmed: dict[str, str]) -> pd.DataFrame:
+    """Make the hospitals on the hand-checked list (ccn -> system) members, unless they already are."""
+    return add_members(df, df["ccn"].map(confirmed or {}), CONFIRMED)
 
 
 def largest_hospital_group(group: pd.DataFrame) -> str:
@@ -125,20 +208,14 @@ def largest_hospital_group(group: pd.DataFrame) -> str:
 def add_shared_balance_sheets(df: pd.DataFrame) -> pd.DataFrame:
     """Make hospitals that share a balance sheet members of one system, where they are not members already.
 
-    `df` has been through assign_systems and prepare.drop_shared_balance_sheet. Adds
-    `system_from_balance_sheet`: True only where this rule, not a home office, made the hospital a member.
-    A hospital that shares only with excluded facility types is not made a member: that is not a second hospital
-    of the kind this tool covers.
+    `df` has been through assign_systems and prepare.drop_shared_balance_sheet. A hospital that shares only
+    with excluded facility types is not made a member: that is not a second hospital of the kind this tool covers.
     """
-    out = df.copy()
-    out["system_from_balance_sheet"] = False
+    names = pd.Series(None, index=df.index, dtype=object)
     for _, group in df[df["shared_balance_sheet"]].groupby("balance_sheet_group"):
-        new = group.index[~group["system_member"]]
-        if len(group) < 2 or new.empty:
-            continue
-        out.loc[new, "system_name"] = largest_hospital_group(group)
-        out.loc[new, ["system_member", "system_from_balance_sheet"]] = True
-    return out
+        if len(group) > 1:
+            names[group.index] = largest_hospital_group(group)
+    return add_members(df, names, BALANCE_SHEET)
 
 
 def shared_balance_sheet_table(df: pd.DataFrame) -> pd.DataFrame:
@@ -150,8 +227,17 @@ def shared_balance_sheet_table(df: pd.DataFrame) -> pd.DataFrame:
                            excluded=shared["excluded_sharers"].fillna(""))
     table = shared.groupby(["system_name", "balance_sheet_group"]).agg(
         hospitals=("ccn", "size"), names=("label", "; ".join), also_filed_by_excluded_hospital=("excluded", "first"),
-        system_known_only_from_this=("system_from_balance_sheet", lambda x: "yes" if x.any() else "no"))
+        system_known_only_from_this=("system_source", lambda x: "yes" if (x == BALANCE_SHEET).any() else "no"))
     return table.reset_index().drop(columns="balance_sheet_group")
+
+
+def added_members_table(df: pd.DataFrame) -> pd.DataFrame:
+    """Hospitals their home office did not place in a system, but their owners or the hand-checked list did."""
+    added = df[df["system_source"].isin([OWNERSHIP, CONFIRMED])].sort_values(["system_name", "state", "hospital_name"])
+    label = added["hospital_name"] + " (" + added["state"] + ")"
+    table = added.assign(label=label).groupby(["system_name", "system_source"]).agg(
+        hospitals=("ccn", "size"), names=("label", "; ".join))
+    return table.reset_index()
 
 
 def review_table(df: pd.DataFrame) -> pd.DataFrame:

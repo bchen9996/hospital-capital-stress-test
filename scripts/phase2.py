@@ -30,7 +30,7 @@ OUTPUT = [
     "accumulated_depreciation", "total_fixed_assets", "salaries", "medicaid_net_revenue", "total_patient_revenue",
     "net_patient_revenue", "other_income", "other_expenses", "total_expenses", "interest_source",
     *other_income.COLUMNS.values(), "uncounted_government_income",
-    "home_office_name", "home_office_chain", "system_name", "system_member", "system_from_balance_sheet",
+    "home_office_name", "home_office_chain", "system_name", "system_member", "system_source", "linking_owner",
     "shared_balance_sheet",
     *METRICS, "debt_service_coverage", "flags",
 ]
@@ -73,11 +73,12 @@ def principal_section(result: pd.DataFrame, note: str) -> str:
             + f"\n\nReported = short-term notes and loans. Where they are zero, principal is {note}.")
 
 
-def summary(result: pd.DataFrame, review: pd.DataFrame, shared: pd.DataFrame, interest_note: str,
+def summary(result: pd.DataFrame, review: pd.DataFrame, shared: pd.DataFrame, added: pd.DataFrame, interest_note: str,
             principal_note: str, counted: list[str]) -> str:
     """Markdown summary: coverage and spread of each metric, systems, states, and flag counts.
 
-    `shared` lists the groups of hospitals that filed one balance sheet.
+    `shared` lists the groups of hospitals that filed one balance sheet, and `added` the system members found
+    from ownership records or by hand.
     `interest_note` says which rate estimated missing interest, and where it came from; `principal_note`
     says how missing loan principal was estimated (from principal_share).
     `counted` lists the kinds of other income that count as operating revenue.
@@ -102,7 +103,9 @@ def summary(result: pd.DataFrame, review: pd.DataFrame, shared: pd.DataFrame, in
         "## Where interest expense came from\n\n" + sources.to_markdown(index=False)
         + f"\n\nEstimated interest = long-term debt x {interest_note}.",
         principal_section(result, principal_note),
-        "## Health systems (home office on Worksheet S-2)\n\n"
+        "## Health systems\n\n" + source_counts(result).to_markdown(index=False) + "\n\n"
+        "Home office: named on Worksheet S-2. Ownership records: same legal entity or majority owner in Medicare's "
+        "enrollment files. Checked by hand: `systems.confirmed_members` in config.yaml.\n\n"
         "Membership is counted over every in-scope hospital nationwide. Independents include hospitals "
         "whose home office is only their own holding company. "
         f"Largest {SYSTEMS_SHOWN} systems; {len(rest)} smaller systems with {int(rest['hospitals'].sum())} "
@@ -111,6 +114,9 @@ def summary(result: pd.DataFrame, review: pd.DataFrame, shared: pd.DataFrame, in
         "Expected where an alias merges regional home offices (for example Mercy). Elsewhere it can mean "
         "a shared name is grouping unrelated hospitals, or a chain number was mistyped.\n\n"
         + (review.to_markdown(index=False) if len(review) else "_None._"),
+        "## System members their home office did not place\n\n"
+        "Most name none. Found from ownership records or the hand-checked list. Read this for wrong links.\n\n"
+        + (added.to_markdown(index=False) if len(added) else "_None._"),
         "## Hospitals that filed the same balance sheet\n\n"
         "Several large balance sheet figures agree, apart from rounding (see "
         "`metrics.shared_balance_sheet_is_missing` in config.yaml), so the figures cover all of them. Every line "
@@ -143,15 +149,28 @@ def clean_year(reports: pd.DataFrame, scope: dict, m: dict) -> pd.DataFrame:
     return prepare.annualize(selected, m["days_in_year"])
 
 
-def with_systems(selected: pd.DataFrame, sys_cfg: dict) -> pd.DataFrame:
-    """Health-system membership, from home offices and then from shared balance sheets.
+def with_systems(selected: pd.DataFrame, sys_cfg: dict, owners: pd.DataFrame) -> pd.DataFrame:
+    """Health-system membership: from home offices, then ownership records, the hand-checked list and
+    shared balance sheets. Each step only adds hospitals that the ones before it left out.
 
-    `selected` must be every in-scope hospital nationwide, so a state filter cannot hide a system's
-    other hospitals.
+    `owners` is Phase 1's hospital_owners table. `selected` must be every in-scope hospital nationwide,
+    so a state filter cannot hide a system's other hospitals.
     """
     assigned = systems.assign_systems(selected, sys_cfg["chain_aliases"], sys_cfg["name_aliases"],
                                       sys_cfg["ignore_names"], sys_cfg["min_hospitals"])
+    if sys_cfg["use_ownership_records"]:
+        assigned = systems.add_owner_links(assigned, owners, sys_cfg["min_ownership_percent"],
+                                           sys_cfg["min_hospitals"], sys_cfg["name_aliases"])
+    else:
+        assigned = assigned.assign(linking_owner=None)
+    assigned = systems.add_confirmed_members(assigned, sys_cfg["confirmed_members"])
     return systems.add_shared_balance_sheets(assigned)
+
+
+def source_counts(result: pd.DataFrame) -> pd.DataFrame:
+    """Hospitals by how their health system is known."""
+    return (result["system_source"].fillna("(independent)").value_counts()
+            .rename_axis("system known from").reset_index(name="hospitals"))
 
 
 def interest_rate(selected: pd.DataFrame, m: dict) -> tuple[float | None, str]:
@@ -241,10 +260,11 @@ def main() -> None:
     with duckdb.connect(str(ROOT / data["db_path"]), read_only=True) as con:
         hospitals = con.execute("SELECT * FROM hospitals").df()
         history = con.execute("SELECT * FROM hospitals_history").df()
+        owners = con.execute("SELECT * FROM hospital_owners").df()
 
     selected = clean_year(hospitals, scope, m)
     # Counted nationwide first, so the state filter below cannot hide a system's other hospitals.
-    selected = with_systems(selected, cfg["systems"])
+    selected = with_systems(selected, cfg["systems"], owners)
     # Also nationwide, so a one-state run estimates interest with the same rate.
     rate, interest_note = interest_rate(selected, m)
     cleaned = {int(year): clean_year(reports, scope, m) for year, reports in history.groupby("file_year")}
@@ -266,8 +286,8 @@ def main() -> None:
     report_dir = ROOT / data["report_dir"]
     result.merge(hist.wide_columns(years), on="ccn", how="left").to_csv(report_dir / "phase2_metrics.csv", index=False)
     (report_dir / "phase2_summary.md").write_text(
-        summary(result, systems.review_table(result), systems.shared_balance_sheet_table(selected), interest_note,
-                principal_note, m["counted_other_income"]) + "\n\n"
+        summary(result, systems.review_table(result), systems.shared_balance_sheet_table(selected),
+                systems.added_members_table(result), interest_note, principal_note, m["counted_other_income"]) + "\n\n"
         + history_section(result, years, {**notes, latest_year: interest_note}, needed) + "\n\n"
         + cap_section(result, years, cap_years), encoding="utf-8")
     print(f"Estimated interest uses {interest_note}.")

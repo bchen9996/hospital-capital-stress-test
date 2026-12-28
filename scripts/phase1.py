@@ -11,7 +11,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from hcap import hcris, ingest, other_income, quality  # noqa: E402
+from hcap import hcris, ingest, other_income, owners, quality  # noqa: E402
 from hcap.config import load_config  # noqa: E402
 
 
@@ -73,6 +73,13 @@ def load_earlier_years(earlier: dict, hgi: pd.DataFrame, raw_dir: Path, q: dict,
     return pd.concat(frames, ignore_index=True)
 
 
+def load_owners(data: dict, raw_dir: Path) -> pd.DataFrame:
+    """Download the CMS ownership and enrollment files, and list the organizations behind several hospitals."""
+    files = [ingest.read_raw_csv(ingest.download(data[key], raw_dir / "ownership" / data[key].rsplit("/", 1)[-1]))
+             for key in ("owners_url", "enrollments_url")]
+    return owners.hospital_owners(*files)
+
+
 def main() -> None:
     cfg = load_config()
     data, q, income_labels = cfg["data"], cfg["quality"], cfg["metrics"]["other_income_labels"]
@@ -98,6 +105,7 @@ def main() -> None:
     # Earlier years feed only HUD's three-year test, the cap on non-operating income, the share that
     # estimates loan principal, and the reports.
     history = load_earlier_years(data.get("earlier_years") or {}, hgi, raw_dir, q, prefer_hcris, income_labels)
+    hospital_owners = load_owners(data, raw_dir)
     every_year = pd.concat([hospitals.assign(file_year=year), history], ignore_index=True)
 
     ingest.write_duckdb(ROOT / data["db_path"], {
@@ -105,6 +113,7 @@ def main() -> None:
         "hgi_raw": hgi_raw,
         "hospitals": hospitals,
         "hospitals_history": history,
+        "hospital_owners": hospital_owners,
     })
 
     report = "\n".join([
@@ -135,6 +144,10 @@ def main() -> None:
         section("Hospitals with more than one report", quality.duplicate_ccn(hospitals)),
         section("No match in Hospital General Information", quality.unmatched_hgi(hospitals),
                 "These have no hospital type, star rating, or Care Compare address."),
+        section("Ownership records", quality.owner_coverage(hospitals, hospital_owners),
+                "From CMS's Hospital All Owners and Hospital Enrollments files. Any size of stake counts here; "
+                "Phase 2 applies the majority test, to find system hospitals their home office did not place. "
+                "Hospitals report their own owners, and some report none."),
         section("Every year loaded",
                 quality.year_coverage(every_year),
                 "The earlier files are read and matched to raw HCRIS the same way as the latest. They feed "

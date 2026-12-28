@@ -3,6 +3,7 @@
 import pandas as pd
 
 from hcap import other_income
+from hcap import owners as own
 
 ID_COLS = ["ccn", "hospital_name", "ccn_facility_type"]
 
@@ -116,6 +117,16 @@ def year_coverage(df: pd.DataFrame) -> pd.DataFrame:
 def unmatched_hgi(df: pd.DataFrame) -> pd.DataFrame:
     """Cost reports with no row in Hospital General Information."""
     return df.loc[~df["hgi_matched"], ID_COLS].sort_values("ccn").reset_index(drop=True)
+
+
+def owner_coverage(df: pd.DataFrame, owners: pd.DataFrame) -> pd.DataFrame:
+    """How many hospitals (CCNs) share a legal entity, or an organization as an owner, with another one."""
+    ccns = df["ccn"].drop_duplicates()
+    same_entity = owners.loc[owners["relation"] == own.LEGAL_ENTITY, "ccn"]
+    owned = owners.loc[owners["relation"] == own.OWNER, "ccn"]
+    return pd.DataFrame([{"hospitals": len(ccns),
+                          "whose legal entity is behind another hospital too": int(ccns.isin(same_entity).sum()),
+                          "with an owner that is behind another hospital too": int(ccns.isin(owned).sum())}])
 
 
 def other_income_by_year(df: pd.DataFrame) -> pd.DataFrame:

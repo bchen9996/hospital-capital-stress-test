@@ -356,7 +356,8 @@ def test_balance_sheet_shared_with_an_excluded_hospital_is_caught_without_making
          "shared_balance_sheet_smallest_figure": 1000, "shared_balance_sheet_rounding": 2})
     assert cleaned["ccn"].tolist() == ["1", "3"] and cleaned["notes_payable"].isna().tolist() == [True, False]
     out = phase2["with_systems"](cleaned, {"chain_aliases": {}, "name_aliases": {}, "ignore_names": [],
-                                           "min_hospitals": 2})
+                                           "min_hospitals": 2, "use_ownership_records": False,
+                                           "confirmed_members": {}}, pd.DataFrame())
     assert not out["system_member"].any()
     table = systems.shared_balance_sheet_table(out)
     assert table[["system_name", "also_filed_by_excluded_hospital"]].values.tolist() == [["(independent)", "MIND (PH)"]]
@@ -366,11 +367,27 @@ def test_phase2_joins_shared_balance_sheets_into_systems_and_reports_it() -> Non
     phase2 = runpy.run_path(str(Path(__file__).parents[1] / "scripts" / "phase2.py"))
     hospitals = _drop_shared(_campuses()).assign(
         ccn=["1", "2", "3"], hospital_name=["A", "B", "C"], home_office_name=[None, None, "SOLO"], home_office_chain=None)
-    sys_cfg = {"chain_aliases": {}, "name_aliases": {}, "ignore_names": [], "min_hospitals": 2}
-    out = phase2["with_systems"](hospitals, sys_cfg)
-    assert out["system_member"].tolist() == [True, True, False] == out["system_from_balance_sheet"].tolist()
+    sys_cfg = {"chain_aliases": {}, "name_aliases": {}, "ignore_names": [], "min_hospitals": 2,
+               "use_ownership_records": False, "confirmed_members": {}}
+    out = phase2["with_systems"](hospitals, sys_cfg, pd.DataFrame())
+    assert out["system_member"].tolist() == [True, True, False]
+    assert out["system_source"].tolist()[:2] == ["shared balance sheet"] * 2
     # the matcher's reason and the dashboard's notes read these two columns
-    assert {"system_from_balance_sheet", "shared_balance_sheet"} <= set(phase2["OUTPUT"])
+    assert {"system_source", "shared_balance_sheet"} <= set(phase2["OUTPUT"])
+
+
+def test_phase2_uses_ownership_records_only_when_told_to() -> None:
+    phase2 = runpy.run_path(str(Path(__file__).parents[1] / "scripts" / "phase2.py"))
+    hospitals = _campuses().assign(ccn=["1", "2", "3"], hospital_name=["A", "B", "C"], home_office_name=None,
+                                   home_office_chain=None, shared_balance_sheet=False, balance_sheet_group=pd.NA)
+    owners = pd.DataFrame({"ccn": ["1", "2"], "owner_id": "p", "owner_name": "PARENT INC", "relation": "owner",
+                           "ownership_percent": 100.0})
+    sys_cfg = {"chain_aliases": {}, "name_aliases": {}, "ignore_names": [], "min_hospitals": 2,
+               "min_ownership_percent": 50, "confirmed_members": {"3": "By Hand"}}
+    on = phase2["with_systems"](hospitals, {**sys_cfg, "use_ownership_records": True}, owners)
+    off = phase2["with_systems"](hospitals, {**sys_cfg, "use_ownership_records": False}, owners)
+    assert on["system_name"].tolist() == ["PARENT INC", "PARENT INC", "By Hand"]
+    assert off["system_member"].tolist() == [False, False, True] and off["linking_owner"].isna().all()
 
 
 def test_phase2_still_runs_with_the_shared_balance_sheet_rule_off() -> None:
@@ -385,8 +402,9 @@ def test_phase2_still_runs_with_the_shared_balance_sheet_rule_off() -> None:
                                    {"blank_lines_are_zero_when_statement_filed": True, "days_in_year": 365,
                                     "shared_balance_sheet_is_missing": False})
     out = phase2["with_systems"](cleaned, {"chain_aliases": {}, "name_aliases": {}, "ignore_names": [],
-                                           "min_hospitals": 2})
-    assert not out["system_member"].any() and not out["system_from_balance_sheet"].any()
+                                           "min_hospitals": 2, "use_ownership_records": False,
+                                           "confirmed_members": {}}, pd.DataFrame())
+    assert not out["system_member"].any() and out["system_source"].isna().all()
     assert systems.shared_balance_sheet_table(out).empty
 
 

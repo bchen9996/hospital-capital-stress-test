@@ -17,6 +17,8 @@ from typing import Any, Mapping
 
 import pandas as pd
 
+from hcap import systems
+
 # The ladder, from least to most financial strength required.
 LADDER: dict[str, str] = {
     "grants_affiliation": "Grants / affiliation / Rural Emergency Hospital conversion",
@@ -460,10 +462,19 @@ def standalone_match(row: Row, cfg: dict) -> dict[str, Any]:
     }
 
 
+SYSTEM_KNOWN_FROM: dict[str, str] = {
+    systems.HOME_OFFICE: "which its cost report names as its home office",
+    systems.OWNERSHIP: "because Medicare's ownership records show the same legal entity or majority owner "
+                       "behind it and at least one other hospital",
+    systems.CONFIRMED: "which public sources show owns or controls it (checked by hand, because its cost report "
+                       "does not say so)",
+    systems.BALANCE_SHEET: "because it filed the same balance sheet as the other hospitals in the group",
+}
+
+
 def system_reason(row: Row) -> str:
     """Why a system member's primary match is system-level financing, and how its system is known."""
-    known = ("because it filed the same balance sheet as the other hospitals in the group"
-             if row.get("system_from_balance_sheet") else "which its cost report names as its home office")
+    known = SYSTEM_KNOWN_FROM[row.get("system_source") or systems.HOME_OFFICE]
     return (f"Part of {row['system_name']}, {known}. Health systems usually "
             "borrow centrally for their hospitals (often through an obligated group), so the system's "
             "finances, not this hospital's own figures, decide what capital it can get. Debt and interest "

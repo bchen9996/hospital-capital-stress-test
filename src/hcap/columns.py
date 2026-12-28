@@ -83,3 +83,21 @@ HGI: dict[str, str] = {
 
 # Interest expense and accumulated depreciation are not in the public-use file.
 # They are read from raw HCRIS; the cell definitions live in hcris.py.
+
+# --- Hospital Enrollments and Hospital All Owners (PECOS) ---------------------
+# Read from the 2025-01-02 files. An ID is a PECOS Associate Control ID: one per organization or person.
+ENROLLMENTS: dict[str, str] = {
+    "enrollment_id": "ENROLLMENT ID",
+    "ccn": "CCN",
+    "owner_id": "ASSOCIATE ID",
+    "owner_name": "ORGANIZATION NAME",
+}
+OWNERS: dict[str, str] = {
+    "enrollment_id": "ENROLLMENT ID",
+    "owner_id": "ASSOCIATE ID - OWNER",
+    "owner_type": "TYPE - OWNER",  # O = organization, I = individual
+    "role": "ROLE TEXT - OWNER",
+    "owner_name": "ORGANIZATION NAME - OWNER",
+    "ownership_percent": "PERCENTAGE OWNERSHIP",
+}
+OWNERSHIP_ROLES = ["5% OR GREATER DIRECT OWNERSHIP INTEREST", "5% OR GREATER INDIRECT OWNERSHIP INTEREST"]

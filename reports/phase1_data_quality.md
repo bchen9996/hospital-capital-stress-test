@@ -5344,6 +5344,14 @@ These have no hospital type, star rating, or Care Compare address.
 | 743027 | CLEARSKY REHABILITATION HOSPITAL OF  | RH                  |
 | 743028 | EXALT HEALTH REHAB CONROE            | RH                  |
 
+## Ownership records (1)
+
+From CMS's Hospital All Owners and Hospital Enrollments files. Any size of stake counts here; Phase 2 applies the majority test, to find system hospitals their home office did not place. Hospitals report their own owners, and some report none.
+
+|   hospitals |   whose legal entity is behind another hospital too |   with an owner that is behind another hospital too |
+|------------:|----------------------------------------------------:|----------------------------------------------------:|
+|        6026 |                                                3451 |                                                3546 |
+
 ## Every year loaded (3)
 
 The earlier files are read and matched to raw HCRIS the same way as the latest. They feed only HUD Section 242's three-year test, the cap on non-operating income, the share that estimates loan principal and the three-year figures in the reports.

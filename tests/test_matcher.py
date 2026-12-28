@@ -5,7 +5,7 @@ import re
 import pandas as pd
 import pytest
 
-from hcap import matcher
+from hcap import matcher, systems
 
 CFG = {
     "usda": {"max_town_population": 20000, "source": "usda-law-cite"},
@@ -407,6 +407,14 @@ def test_system_reason_does_not_mention_the_cap() -> None:
 def test_system_known_from_a_shared_balance_sheet_does_not_claim_a_home_office() -> None:
     row = hospital(system_member=True, system_name="BIG HOSPITAL group")
     named = matcher.match_hospital(row, SYSTEM_CFG)["primary_reason"]
-    shared = matcher.match_hospital({**row, "system_from_balance_sheet": True}, SYSTEM_CFG)["primary_reason"]
+    shared = matcher.match_hospital({**row, "system_source": "shared balance sheet"}, SYSTEM_CFG)["primary_reason"]
     assert "names as its home office" in named and "balance sheet" not in named
     assert "filed the same balance sheet" in shared and "home office" not in shared
+
+
+def test_system_known_from_owners_or_by_hand_says_so() -> None:
+    row = hospital(system_member=True, system_name="ACME")
+    owned = matcher.match_hospital({**row, "system_source": systems.OWNERSHIP}, SYSTEM_CFG)["primary_reason"]
+    by_hand = matcher.match_hospital({**row, "system_source": systems.CONFIRMED}, SYSTEM_CFG)["primary_reason"]
+    assert "Medicare's ownership records" in owned and "home office" not in owned
+    assert "public sources" in by_hand and "checked by hand" in by_hand
