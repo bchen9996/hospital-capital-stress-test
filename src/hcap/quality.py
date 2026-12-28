@@ -129,6 +129,14 @@ def owner_coverage(df: pd.DataFrame, owners: pd.DataFrame) -> pd.DataFrame:
                           "with an owner that is behind another hospital too": int(ccns.isin(owned).sum())}])
 
 
+def ended_numbers(df: pd.DataFrame, status: pd.DataFrame) -> pd.DataFrame:
+    """Hospitals (CCNs) with a report this year, by CMS's status code, and how many name another number.
+    For an active hospital, that is often its old number."""
+    rows = df[["ccn"]].drop_duplicates().merge(status, on="ccn", how="left")
+    return (rows.assign(status_code=rows["status_code"].fillna("not in the file"))
+            .groupby("status_code").agg(hospitals=("ccn", "size"), names_another_number=("new_ccn", "count")).reset_index())
+
+
 def billions_by_year(df: pd.DataFrame, columns: dict[str, str], total: str, difference: pd.Series) -> pd.DataFrame:
     """Per file year: billions in each group and in `total`, and reports whose lines miss the total by over $1."""
     billions = {group: df[column] / 1e9 for group, column in columns.items()}

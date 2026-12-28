@@ -12,6 +12,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from hcap import certification as cert  # noqa: E402
 from hcap import history as hist  # noqa: E402
 from hcap import ingest, other_income, prepare, states, systems  # noqa: E402
 from hcap.config import load_config  # noqa: E402
@@ -199,6 +200,41 @@ def with_systems(selected: pd.DataFrame, sys_cfg: dict, owners: pd.DataFrame) ->
     return systems.add_shared_balance_sheets(assigned)
 
 
+def without_replaced_numbers(hospitals: pd.DataFrame, replaced: dict[str, str], scope: dict
+                             ) -> tuple[pd.DataFrame, dict[str, str]]:
+    """The latest year's reports without those filed under an old Medicare number, where the hospital also has a
+    usable report under its new one. Returns (reports, old number -> new number for the ones dropped)."""
+    usable = prepare.select_reports(hospitals, scope["min_period_days"])
+    twice = cert.counted_twice(usable.loc[usable["ccn_facility_type"].isin(scope["facility_types"]), "ccn"], replaced)
+    return hospitals[~hospitals["ccn"].isin(list(twice))].reset_index(drop=True), twice
+
+
+def with_medicare_status(result: pd.DataFrame, status: pd.DataFrame, cfg: dict) -> pd.DataFrame:
+    """Add whether each hospital's Medicare number has ended. A rule turned off in config marks nobody."""
+    return cert.add_status(result, status, cfg["closed_codes"] if cfg["no_match_when_closed"] else [],
+                           cfg["changed_codes"] if cfg["note_changed_numbers"] else [], cfg["replaced_by"] or {})
+
+
+def status_section(result: pd.DataFrame, years: pd.DataFrame, twice: dict[str, str]) -> str:
+    """Markdown: hospitals whose Medicare number has ended, double counts dropped, and earlier years connected."""
+    moved = years[years["filed_ccn"] != years["ccn"]]
+    names = result.set_index("ccn")["hospital_name"]
+    connected = moved.sort_values(["ccn", "file_year"]).groupby("ccn").agg(
+        old_number=("filed_ccn", lambda s: ", ".join(s.unique())), years=("file_year", lambda s: ", ".join(map(str, s))))
+    connected.insert(0, "hospital_name", connected.index.map(names))
+    dropped = pd.DataFrame({"old number": list(twice), "kept": list(twice.values()),
+                            "hospital_name": [names.get(new) for new in twice.values()]})
+    text = lambda table: table.to_markdown(index=False) if len(table) else "_None._"  # noqa: E731
+    return "\n\n".join([
+        "## Medicare numbers that have ended\n\nFrom CMS's Provider of Services file (see `medicare_status` in "
+        "config.yaml).",
+        "### Closed, merged or out of Medicare: no match\n\n" + text(cert.status_table(result, cert.CLOSED)),
+        "### Changed number or status: match kept, with a note\n\n" + text(cert.status_table(result, cert.CHANGED)),
+        "### Reports under both numbers: only the new one kept\n\n" + text(dropped),
+        "### Earlier years filed under an old number\n\n" + text(connected.reset_index()),
+    ])
+
+
 def source_counts(result: pd.DataFrame) -> pd.DataFrame:
     """Hospitals by how their health system is known."""
     return (result["system_source"].fillna("(independent)").value_counts()
@@ -287,19 +323,25 @@ def cap_section(result: pd.DataFrame, years: pd.DataFrame, average_years: int) -
 
 def main() -> None:
     cfg = load_config()
-    data, scope, m = cfg["data"], cfg["scope"], cfg["metrics"]
+    data, scope, m, ended = cfg["data"], cfg["scope"], cfg["metrics"], cfg["medicare_status"]
     latest_year, needed = data["cost_report_year"], cfg["capital_ladder"]["hud_bank"]["years"]
     with duckdb.connect(str(ROOT / data["db_path"]), read_only=True) as con:
         hospitals = con.execute("SELECT * FROM hospitals").df()
         history = con.execute("SELECT * FROM hospitals_history").df()
         owners = con.execute("SELECT * FROM hospital_owners").df()
+        status = con.execute("SELECT * FROM medicare_status").df()
 
+    replaced, twice = cert.replacements(status, ended["changed_codes"], ended["replaced_by"] or {}), {}
+    if ended["drop_replaced_numbers"]:
+        hospitals, twice = without_replaced_numbers(hospitals, replaced, scope)
     selected = clean_year(hospitals, scope, m)
     # Counted nationwide first, so the state filter below cannot hide a system's other hospitals.
     selected = with_systems(selected, cfg["systems"], owners)
     # Also nationwide, so a one-state run estimates interest with the same rate.
     rate, interest_note = interest_rate(selected, m)
     cleaned = {int(year): clean_year(reports, scope, m) for year, reports in history.groupby("file_year")}
+    if ended["connect_earlier_years"]:
+        cleaned = {year: cert.connect_years(reports, replaced, set(selected["ccn"])) for year, reports in cleaned.items()}
     ratios = hist.revenue_to_expenses({**cleaned, latest_year: selected}, m["counted_other_income"],
                                       m["count_other_expenses"])
     spikes = hist.spike_years(ratios, m["spike_ratio"], m["spike_min_ratio"])
@@ -318,6 +360,7 @@ def main() -> None:
     cap_years = cfg["stress"]["non_operating_income_average_years"]
     average = hist.average_non_operating_income(years, latest_year, cap_years) if cap_years else None
     result = prepare.cap_non_operating_income(result, average, cap_years)
+    result = with_medicare_status(result, status, ended)
 
     ingest.write_duckdb(ROOT / data["db_path"], {"metrics": result, "metrics_history": years})
     report_dir = ROOT / data["report_dir"]
@@ -328,6 +371,7 @@ def main() -> None:
                 systems.rejected_members_table(result, cfg["systems"]["not_members"]),
                 interest_note, principal_note, m) + "\n\n"
         + spike_section(ratios, spikes, hist.sudden_drops(ratios.mask(spikes), m["spike_ratio"]), result, m) + "\n\n"
+        + status_section(result, years, twice) + "\n\n"
         + history_section(result, years, {**notes, latest_year: interest_note}, needed) + "\n\n"
         + cap_section(result, years, cap_years), encoding="utf-8")
     print(f"Estimated interest uses {interest_note}.")

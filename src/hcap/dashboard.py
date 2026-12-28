@@ -2,7 +2,7 @@
 
 import pandas as pd
 
-from hcap import matcher, stress
+from hcap import certification, matcher, stress
 from hcap.stress import Scenario
 
 DISCLAIMER = (
@@ -10,7 +10,7 @@ DISCLAIMER = (
     "Based on public data that may be 1–2 years old."
 )
 
-# Diverging scale: red = negative headroom, blue = positive, grey = cannot assess.
+# Diverging scale: red = negative headroom, blue = positive, grey = cannot assess, or closed.
 BAND_COLORS = ["#b3261e", "#eb9a93", "#7fb0ea", "#1c5cab"]
 NO_DATA_COLOR = "#8c8c88"
 # Dot outline: dark ring for hospitals in a multi-hospital system, white for independents.
@@ -66,6 +66,36 @@ def band_color(margin: float | None, bands: list[float]) -> str:
     if margin is None or pd.isna(margin):
         return NO_DATA_COLOR
     return BAND_COLORS[sum(margin >= edge for edge in bands)]
+
+
+def dot_color(row: pd.Series, bands: list[float]) -> str:
+    """Map colour for one hospital: its headroom band, or grey if it closed, merged or left Medicare."""
+    return NO_DATA_COLOR if matcher.is_closed(row) else band_color(row["headroom_stressed_margin"], bands)
+
+
+CLOSED_TILE = "Closed, merged, etc."  # longer names are cut off in the row of counts
+
+
+def headline_counts(hospitals: pd.DataFrame) -> dict[str, int]:
+    """The numbers at the top of the page. Closed hospitals count only in the total and in their own number."""
+    closed = hospitals["primary_match"] == matcher.CLOSED
+    still_open = hospitals[~closed]
+    headroom = still_open["headroom_stressed"]
+    return {
+        "Hospitals": len(hospitals),
+        "In a health system": int(still_open["system_member"].fillna(False).astype(bool).sum()),
+        "Positive under stress": int((headroom > 0).sum()),
+        "Negative under stress": int((headroom <= 0).sum()),
+        "Cannot assess": int(headroom.isna().sum()),
+        CLOSED_TILE: int(closed.sum()),
+    }
+
+
+def status_notice(row: pd.Series) -> str:
+    """A warning for a hospital whose Medicare number has ended, or '' for any other."""
+    if matcher.is_closed(row):
+        return f"**{matcher.CLOSED_LABEL}.** Its past figures are shown below for reference only."
+    return row["medicare_note"] if row.get("medicare_status") == certification.CHANGED else ""
 
 
 def map_bounds(hospitals: pd.DataFrame) -> list[list[float]] | None:
@@ -211,6 +241,16 @@ def history_table(years: pd.DataFrame) -> pd.DataFrame:
     })
 
 
+def old_number_note(years: pd.DataFrame) -> str:
+    """A sentence naming the years filed under an earlier Medicare number, else ''."""
+    moved = years[years["filed_ccn"] != years["ccn"]].sort_values("file_year")
+    if moved.empty:
+        return ""
+    dates = " and ".join(f"{pd.Timestamp(d):%b %Y}" for d in moved["fy_end"])
+    return (f"Filed under an earlier Medicare number, {' and '.join(moved['filed_ccn'].unique())}: "
+            f"the year{'s' if len(moved) > 1 else ''} ending {dates}.")
+
+
 def unusable_years_note(years: pd.DataFrame) -> str:
     """A sentence naming the year left out because its revenue and expenses do not fit, else ''. There is at most
     one, because a spike year is far above every other year."""
@@ -246,7 +286,7 @@ TABLE_COLUMNS = {
     "headroom_baseline": "Baseline headroom ($)", "headroom_stressed": "Stressed headroom ($)",
     "headroom_stressed_margin": "Stressed headroom / revenue", "primary_label": "Primary match",
     "standalone_label": "If it stood alone", "alternates": "Other rungs it fits", "flags": "Data caveats",
-    "ccn": "CCN",
+    "medicare_note": "Medicare number note", "ccn": "CCN",
 }
 
 

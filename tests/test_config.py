@@ -79,6 +79,17 @@ def test_bond_rung_has_a_sourced_typical_debt_load() -> None:
     assert bonds["typical_debt_source"].strip()
 
 
+def test_medicare_status_codes_do_not_overlap_and_pairs_are_quoted() -> None:
+    ended = CFG["medicare_status"]
+    closed, changed = set(ended["closed_codes"]), set(ended["changed_codes"])
+    assert closed and changed and not closed & changed and "00" not in closed | changed  # 00 = active
+    assert all(isinstance(code, str) and re.fullmatch(r"\d{2}", code) for code in closed | changed)
+    for old, new in (ended["replaced_by"] or {}).items():
+        assert re.fullmatch(r"\d{6}", old) and re.fullmatch(r"\d{6}", new) and old != new
+    for switch in ["no_match_when_closed", "note_changed_numbers", "drop_replaced_numbers", "connect_earlier_years"]:
+        assert isinstance(ended[switch], bool)
+
+
 def test_hud_fee_is_part_of_the_all_in_rate() -> None:
     hud = CFG["capital_types"]["hud_242"]
     assert stress.all_in_rate(hud) == hud["annual_rate"] + hud["annual_fee"]

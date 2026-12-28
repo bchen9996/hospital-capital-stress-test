@@ -11,7 +11,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from hcap import hcris, ingest, other_income, owners, quality  # noqa: E402
+from hcap import certification, hcris, ingest, other_income, owners, quality  # noqa: E402
 from hcap.config import load_config  # noqa: E402
 
 
@@ -82,6 +82,12 @@ def load_owners(data: dict, raw_dir: Path) -> pd.DataFrame:
     return owners.hospital_owners(*files)
 
 
+def load_medicare_status(data: dict, raw_dir: Path) -> pd.DataFrame:
+    """Download CMS's Provider of Services file and keep each hospital number's status and replacement."""
+    url = data["provider_of_services_url"]
+    return certification.read_status(ingest.read_raw_csv(ingest.download(url, raw_dir / url.rsplit("/", 1)[-1])))
+
+
 def main() -> None:
     cfg = load_config()
     data, q, m = cfg["data"], cfg["quality"], cfg["metrics"]
@@ -108,6 +114,7 @@ def main() -> None:
     # estimates loan principal, the check for years whose revenue and expenses do not fit, and the reports.
     history = load_earlier_years(data.get("earlier_years") or {}, hgi, raw_dir, q, prefer_hcris, m)
     hospital_owners = load_owners(data, raw_dir)
+    medicare_status = load_medicare_status(data, raw_dir)
     every_year = pd.concat([hospitals.assign(file_year=year), history], ignore_index=True)
 
     ingest.write_duckdb(ROOT / data["db_path"], {
@@ -116,6 +123,7 @@ def main() -> None:
         "hospitals": hospitals,
         "hospitals_history": history,
         "hospital_owners": hospital_owners,
+        "medicare_status": medicare_status,
     })
 
     report = "\n".join([
@@ -150,6 +158,10 @@ def main() -> None:
                 "From CMS's Hospital All Owners and Hospital Enrollments files. Any size of stake counts here; "
                 "Phase 2 applies the majority test, to find system hospitals their home office did not place. "
                 "Hospitals report their own owners, and some report none."),
+        section("Medicare numbers that have ended", quality.ended_numbers(hospitals, medicare_status),
+                "From CMS's Provider of Services file, by status code: 00 active; 01 merger or closure; 02-04 left "
+                "voluntarily; 05-06 removed by CMS; 07 status change, usually to a new number. Phase 2 uses these to "
+                "drop double counts and connect earlier years, and Phase 4 to give closed hospitals no match."),
         section("Every year loaded",
                 quality.year_coverage(every_year),
                 "The earlier files are read and matched to raw HCRIS the same way as the latest. They feed "

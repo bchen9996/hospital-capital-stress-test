@@ -61,9 +61,15 @@ def match_by_state(matches: pd.DataFrame, order: list[str]) -> pd.DataFrame:
     return table.reindex(columns=[c for c in order if c in table.columns]).reset_index()
 
 
+def with_headroom(matches: pd.DataFrame) -> pd.DataFrame:
+    """Hospitals the rungs were tested on: headroom figures known, and not closed, merged or out of Medicare."""
+    known = matches["headroom_baseline"].notna() & matches["headroom_stressed"].notna()
+    return matches[known & (matches["primary_match"] != matcher.CLOSED)]
+
+
 def hud_table(matches: pd.DataFrame, cfg: dict) -> pd.DataFrame:
     """Hospitals with headroom figures on HUD Section 242's tests: years tested, each test, each exception."""
-    assessed = matches[matches["headroom_baseline"].notna() & matches["headroom_stressed"].notna()]
+    assessed = with_headroom(matches)
     rows = []
     for _, row in assessed.iterrows():
         test = matcher.hud_test(row, cfg)
@@ -93,7 +99,7 @@ def hud_table(matches: pd.DataFrame, cfg: dict) -> pd.DataFrame:
 
 def bond_table(matches: pd.DataFrame, cfg: dict) -> pd.DataFrame:
     """Hospitals with headroom figures on the bond rung, by which debt payments coverage is tested against."""
-    assessed = matches[matches["headroom_baseline"].notna() & matches["headroom_stressed"].notna()]
+    assessed = with_headroom(matches)
     tests = pd.DataFrame({
         "tested against": ["typical debt load" if matcher.uses_typical_debt(row, cfg) else "its own debt payments"
                            for _, row in assessed.iterrows()],
@@ -136,9 +142,11 @@ def summary(matches: pd.DataFrame, ladder_cfg: dict, cap: pd.DataFrame, moved: i
     """
     order = list(matcher.LABELS.values())
     members = int((matches["primary_match"] == matcher.SYSTEM_LEVEL).sum())
+    closed = int((matches["primary_match"] == matcher.CLOSED).sum())
     return "\n\n".join([
         f"# Phase 4 capital match summary\n\n{len(matches)} hospitals in {matches['state'].nunique()} states "
         f"(incl. DC), {members} of them in a multi-hospital system (primary match: system-level financing). "
+        f"{closed} closed, merged or left Medicare and get no match. "
         "Each rung is a screen, not an eligibility decision. Thresholds come from config.yaml, where each is "
         "labelled SOURCED or PLACEHOLDER (see the README's 'Where the numbers come from').",
         "## Matches by rung\n\n" + rung_table(matches, order).to_markdown(index=False),

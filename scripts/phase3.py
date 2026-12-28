@@ -12,7 +12,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from hcap import ingest, stress  # noqa: E402
+from hcap import certification, ingest, stress  # noqa: E402
 from hcap.config import load_config  # noqa: E402
 
 
@@ -28,7 +28,10 @@ def by_state(result: pd.DataFrame) -> pd.DataFrame:
 
 
 def summary(result: pd.DataFrame, scenario_names: list[str], capital_types: dict[str, dict]) -> str:
-    """Markdown summary of headroom by scenario and principal by capital type."""
+    """Markdown summary of headroom by scenario and principal by capital type. Leaves out hospitals that closed,
+    merged or left Medicare: they stay in the stress table, but cannot borrow."""
+    closed = result["medicare_status"] == certification.CLOSED
+    result = result[~closed]
     cols = ["headroom_baseline", *[f"headroom_{n}" for n in scenario_names], "headroom_stressed"]
     rows = [{
         "measure": c.removeprefix("headroom_"),
@@ -48,7 +51,8 @@ def summary(result: pd.DataFrame, scenario_names: list[str], capital_types: dict
     } for k, t in capital_types.items()])
     sources = "\n".join(f"- **{t['label']}:** {t['source']}" for t in capital_types.values())
     return "\n\n".join([
-        f"# Phase 3 stress test summary\n\n{len(result)} hospitals in scope; "
+        f"# Phase 3 stress test summary\n\n{len(closed)} hospitals in scope. The {int(closed.sum())} that closed, merged "
+        f"or left Medicare are left out of this summary. Of the other {len(result)}, "
         f"{int(result['headroom_stressed'].notna().sum())} have every input needed.",
         "## Headroom (extra annual payment the hospital could carry)\n\n" + pd.DataFrame(rows).to_markdown(index=False),
         "## Which case sets stressed headroom\n\n" + binding.to_markdown(index=False),

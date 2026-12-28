@@ -17,7 +17,7 @@ from typing import Any, Mapping
 
 import pandas as pd
 
-from hcap import systems
+from hcap import certification, systems
 
 # The ladder, from least to most financial strength required.
 LADDER: dict[str, str] = {
@@ -32,7 +32,10 @@ CANNOT_ASSESS = "cannot_assess"
 CANNOT_ASSESS_LABEL = "Cannot assess"
 SYSTEM_LEVEL = "system_level"
 SYSTEM_LEVEL_LABEL = "System-level financing"
-LABELS: dict[str, str] = {SYSTEM_LEVEL: SYSTEM_LEVEL_LABEL, **LADDER, CANNOT_ASSESS: CANNOT_ASSESS_LABEL}
+CLOSED = "closed_or_merged"
+CLOSED_LABEL = "Closed, merged or out of Medicare"
+LABELS: dict[str, str] = {SYSTEM_LEVEL: SYSTEM_LEVEL_LABEL, **LADDER, CANNOT_ASSESS: CANNOT_ASSESS_LABEL,
+                          CLOSED: CLOSED_LABEL}
 
 SALE_LEASEBACK_WARNING = (
     "WARNING: a sale-leaseback gives up ownership of the buildings in exchange for a long lease "
@@ -488,12 +491,21 @@ def is_system_member(row: Row) -> bool:
     return bool(member) and not pd.isna(member)
 
 
+def is_closed(row: Row) -> bool:
+    """True for a hospital that closed, merged or left Medicare (see certification.py)."""
+    return row.get("medicare_status") == certification.CLOSED
+
+
 def match_hospital(row: Row, cfg: dict) -> dict[str, Any]:
     """Primary match, alternates and reasons for one hospital.
 
-    Independents: the standalone ladder result. System members (when config says so):
-    primary is system-level financing; the standalone result is kept alongside.
+    A hospital that closed, merged or left Medicare gets no match at all. Independents: the standalone
+    ladder result. System members (when config says so): primary is system-level financing; the standalone result is kept alongside.
     """
+    if is_closed(row):
+        reason = row["medicare_note"]
+        return {"primary": CLOSED, "primary_reason": reason, "alternates": [], "verdicts": [],
+                "standalone": CLOSED, "standalone_reason": reason}
     alone = standalone_match(row, cfg)
     result = {**alone, "standalone": alone["primary"], "standalone_reason": alone["primary_reason"]}
     if is_system_member(row) and cfg["system_members"]["primary_is_system_level"]:

@@ -85,13 +85,13 @@ def draw_map(hospitals: pd.DataFrame, cfg: dict, state: str) -> str | None:
         folium.CircleMarker(
             location=[row["latitude"], row["longitude"]], radius=8,
             weight=3 if row["system_member"] else 2, color=dash.ring_color(row["system_member"]),
-            fill=True, fill_color=dash.band_color(row["headroom_stressed_margin"], bands), fill_opacity=0.95,
+            fill=True, fill_color=dash.dot_color(row, bands), fill_opacity=0.95,
             tooltip=row["label"],
             popup=folium.Popup(
                 f"<b>{row['label']}</b>{system}<br>Stressed headroom: {dash.fmt_money(row['headroom_stressed'])} a year"
                 f"<br>Primary match: {row['primary_label']}", max_width=320),
         ).add_to(fmap)
-    chips = [*zip(dash.BAND_COLORS, dash.band_labels(bands)), (dash.NO_DATA_COLOR, "cannot assess")]
+    chips = [*zip(dash.BAND_COLORS, dash.band_labels(bands)), (dash.NO_DATA_COLOR, "cannot assess, or closed")]
     legend = " &nbsp; ".join(
         f"<span style='display:inline-block;width:12px;height:12px;border-radius:50%;background:{c};"
         f"margin-right:4px;vertical-align:middle'></span>{text}" for c, text in chips)
@@ -115,6 +115,10 @@ def show_history(row: pd.Series, history: pd.DataFrame, cfg: dict) -> None:
         st.dataframe(dash.history_table(years), hide_index=True, use_container_width=True)
         if note := dash.unusable_years_note(years):
             st.write(note)
+        if note := dash.old_number_note(years):
+            st.write(note)
+    if matcher.is_closed(row):
+        return
     st.caption(dash.hud_summary(row, cfg["capital_ladder"]) + " Earlier years feed only the HUD/bank rung, "
                "the average that caps non-operating income, the national share that estimates loan principal and the "
                "check for years whose revenue and expenses do not fit.")
@@ -130,6 +134,8 @@ def show_hospital(row: pd.Series, details: pd.DataFrame, history: pd.DataFrame, 
                f"{stars} · fiscal year ending {pd.Timestamp(row['fy_end']):%b %Y}")
     if row["flags"]:
         st.caption(f"Data caveats: {row['flags']}")
+    if dash.status_notice(row):
+        st.warning(dash.status_notice(row))
 
     tiles = [
         ("Operating margin", dash.fmt_pct(row["operating_margin"])),
@@ -160,10 +166,12 @@ def show_hospital(row: pd.Series, details: pd.DataFrame, history: pd.DataFrame, 
             if dash.cash_flow_note(row):
                 st.caption(dash.plain_dollars(dash.cash_flow_note(row)))
             st.dataframe(dash.scenario_table(row), hide_index=True, use_container_width=True)
-            st.caption("Headroom is the extra annual debt or rent payment the hospital could carry. "
+            could = "could have carried on these past figures" if matcher.is_closed(row) else "could carry"
+            st.caption(f"Headroom is the extra annual debt or rent payment the hospital {could}. "
                        f"Stressed headroom (the lowest): {dash.fmt_money(row['headroom_stressed'])} a year.")
-            st.markdown("**What that payment could borrow**")
-            st.dataframe(dash.principal_table(row, cfg["capital_types"]), hide_index=True, use_container_width=True)
+            if not matcher.is_closed(row):
+                st.markdown("**What that payment could borrow**")
+                st.dataframe(dash.principal_table(row, cfg["capital_types"]), hide_index=True, use_container_width=True)
     with right:
         st.markdown("**Capital match**")
         st.info(f"**Primary: {row['primary_label']}**\n\n{dash.plain_dollars(row['primary_reason'])}")
@@ -182,7 +190,9 @@ def show_hospital(row: pd.Series, details: pd.DataFrame, history: pd.DataFrame, 
             st.warning(row["sale_leaseback_warning"])
         with st.expander("Why each rung of the ladder does or does not fit"):
             if mine.empty:
-                st.write("No rung was tested because headroom could not be calculated.")
+                st.write("No rung was tested because this hospital closed, merged or left Medicare."
+                         if matcher.is_closed(row) else
+                         "No rung was tested because headroom could not be calculated.")
             for rung, item in mine.iterrows():
                 mark = {True: "✅ Fits", False: "❌ Does not fit"}.get(item["qualifies"], "❔ Unknown")
                 st.markdown(f"**{item['label']}** — {mark}  \n{dash.plain_dollars(item['reason'])}")
@@ -212,14 +222,8 @@ def main() -> None:
     hospitals = hospitals.sort_values("label").reset_index(drop=True)
 
     st.title(f"Hospital capital stress test: {states.name(state) or state}")
-    assessed = hospitals["headroom_stressed"].notna()
-    for column, (name, value) in zip(st.columns(5), [
-        ("Hospitals", len(hospitals)),
-        ("In a health system", int(hospitals["system_member"].fillna(False).astype(bool).sum())),
-        ("Positive under stress", int((hospitals["headroom_stressed"] > 0).sum())),
-        ("Negative under stress", int((hospitals["headroom_stressed"] <= 0).sum())),
-        ("Cannot assess", int((~assessed).sum())),
-    ]):
+    counts = dash.headline_counts(hospitals)
+    for column, (name, value) in zip(st.columns(len(counts)), counts.items()):
         column.metric(name, value)
 
     clicked = draw_map(hospitals, cfg, state)

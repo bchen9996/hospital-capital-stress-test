@@ -40,6 +40,54 @@ data:
   # version: CMS removes each dated file when it posts the next, so a dated link stops working. A later download may
   # show newer star ratings. The file supplies descriptions and addresses, no dollar figures.
   hgi_url: "https://data.cms.gov/provider-data/api/1/datastore/query/xubh-q36u/0/download?format=csv"
+  # CMS "Provider of Services File - Quality Improvement and Evaluation System", third quarter of 2026 (CMS dates it
+  # July 1, but it runs to late September): which Medicare numbers have ended, when, why, and what replaced them (see
+  # medicare_status). A newer file catches later closures: CMS posts one a quarter at
+  # https://data.cms.gov/provider-characteristics/hospitals-and-other-facilities. Delete the saved file, too.
+  provider_of_services_url: "https://data.cms.gov/sites/default/files/2026-10/e5a8afbb-a1f4-4d3b-bdb9-3968e194da0e/Hospital_and_other.DATA.Q3_2026.csv"
+
+# Hospitals whose Medicare number has ended, from data.provider_of_services_url. Rerun phases 2-4 after a change.
+medicare_status:
+  # A hospital that closed, merged or left Medicare gets "Closed, merged or out of Medicare" instead of a match.
+  no_match_when_closed: true
+  # A hospital whose number or status changed keeps its match, with a note saying what changed.
+  note_changed_numbers: true
+  # A hospital with a report under both its old and new number is kept only under the new one.
+  drop_replaced_numbers: true
+  # Earlier years filed under an old number count as the new number's history.
+  connect_earlier_years: true
+  # SOURCED: CMS's status codes (POS File - QIES Data Dictionary). 01 merger or closure; 02-04 left voluntarily;
+  # 05-06 removed by CMS; 07 "provider status change", such as becoming a critical access hospital.
+  closed_codes: ["01", "02", "03", "04", "05", "06"]
+  changed_codes: ["07"]
+  # Checked by hand: old number -> new number, where CMS lists both but does not link them. Quote the numbers. Except
+  # as noted, each pair has the same name and street address, and the new number starts within a week of the old one's
+  # end. A pair whose old number is under closed_codes still gets no match; its note names the new number.
+  replaced_by:
+    "530037": "531317"  # NORTH PLATTE VALLEY MEDICAL CENTER (WY): the new number's first report starts the day after the old one's last
+    # Now a critical access hospital:
+    "100106": "101314"  # DOCTORS MEMORIAL HOSPITAL (FL)
+    "110780": "111338"  # BLUE RIDGE MEDICAL CENTER (GA), which was a Rural Emergency Hospital
+    "160005": "161382"  # ST ANTHONY REGIONAL HOSPITAL (IA)
+    "170145": "171387"  # COFFEYVILLE REGIONAL MEDICAL CENTER (KS)
+    "170166": "171386"  # MORTON COUNTY HOSPITAL (KS)
+    "180106": "181333"  # THE MEDICAL CENTER AT ALBANY (KY)
+    "200037": "201316"  # MAINEHEALTH FRANKLIN HOSPITAL (ME)
+    "320038": "321313"  # REHOBOTH MCKINLEY CHRISTIAN HEALTH CARE SERVICES (NM)
+    # Now a Rural Emergency Hospital:
+    "010073": "010782"  # CLAY COUNTY HOSPITAL (AL)
+    "191303": "190779"  # OUR LADY OF THE LAKE ASSUMPTION COMMUNITY HOSPITAL (LA)
+    "281330": "280779"  # FRIEND COMMUNITY HEALTHCARE SYSTEM (NE)
+    "330166": "330801"  # WESTFIELD MEMORIAL HOSPITAL (NY)
+    "370139": "370779"  # STILLWATER MEDICAL - PERRY (OK)
+    "371324": "370781"  # HARPER COUNTY COMMUNITY HOSPITAL (OK)
+    "451360": "670783"  # CHI ST LUKES HEALTH MEMORIAL SAN AUGUSTINE (TX)
+    "501311": "500779"  # EAST ADAMS RURAL HOSPITAL (WA)
+    # Now a psychiatric hospital:
+    "040164": "044025"  # UNITY HEALTH - JACKSONVILLE (AR): the two numbers overlap by three months
+    "230013": "234048"  # PONTIAC GENERAL HOSPITAL (MI): removed by CMS in November 2024, back under a new number in September 2025
+    # Sold, and still open: https://wearememorial.com/2025/01/memorial-health-system-completes-acquisition-of-merit-health-biloxi/
+    "250007": "250175"  # MEMORIAL HOSPITAL BILOXI (MS), formerly MERIT HEALTH BILOXI
 
 # Which hospitals are analysed (Phase 2 onward).
 scope:

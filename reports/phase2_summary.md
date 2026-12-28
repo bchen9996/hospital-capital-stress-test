@@ -1,19 +1,19 @@
 # Phase 2 metrics summary
 
-4444 hospitals in scope in 51 states (incl. DC); 3064 are in a multi-hospital system.
+4442 hospitals in scope in 51 states (incl. DC); 3063 are in a multi-hospital system.
 
 ## Coverage and spread
 
 |                        |   hospitals with a value |             min |             25% |          50% |          75% |            max |
 |:-----------------------|-------------------------:|----------------:|----------------:|-------------:|-------------:|---------------:|
-| operating_margin       |                     4366 |   -37.993       |    -0.049       |  0.026       |  0.107       |    0.855       |
-| ebida                  |                     3831 |    -3.86625e+09 |     1.41405e+06 |  8.96903e+06 |  3.62117e+07 |    2.20268e+09 |
-| days_cash_on_hand      |                     4234 | -3801.83        |     0.067       | 13.592       | 71.826       | 3438.61        |
-| avg_age_of_plant       |                     4105 |   -47.352       |     7.536       | 12.454       | 18.604       |    9.3267e+06  |
-| debt_to_capitalization |                     3692 |     0           |     0           |  0.022       |  0.286       |   87.684       |
-| existing_debt_service  |                     3826 |     0           | 20573.4         |  1.00438e+06 |  4.99906e+06 |    1.31072e+09 |
-| medicaid_share_days    |                     3947 |     0           |     0.019       |  0.045       |  0.092       |    0.999       |
-| medicare_share_days    |                     4372 |     0.001       |     0.206       |  0.282       |  0.406       |    1           |
+| operating_margin       |                     4364 |   -37.993       |    -0.049       |  0.026       |  0.107       |    0.855       |
+| ebida                  |                     3829 |    -3.86625e+09 |     1.41673e+06 |  8.97216e+06 |  3.62421e+07 |    2.20268e+09 |
+| days_cash_on_hand      |                     4232 | -3801.83        |     0.067       | 13.616       | 71.874       | 3438.61        |
+| avg_age_of_plant       |                     4103 |   -47.352       |     7.539       | 12.455       | 18.605       |    9.3267e+06  |
+| debt_to_capitalization |                     3691 |     0           |     0           |  0.022       |  0.286       |   87.684       |
+| existing_debt_service  |                     3824 |     0           | 20591.1         |  1.00439e+06 |  5.00112e+06 |    1.31073e+09 |
+| medicaid_share_days    |                     3946 |     0           |     0.019       |  0.045       |  0.092       |    0.999       |
+| medicare_share_days    |                     4370 |     0.001       |     0.206       |  0.282       |  0.406       |    1           |
 
 ## What counts as operating revenue
 
@@ -21,16 +21,16 @@ Other income is sorted line by line from Worksheet G-3 (see `metrics.other_incom
 
 | income                      |   $ billions |   hospitals reporting any | in operating revenue   |
 |:----------------------------|-------------:|--------------------------:|:-----------------------|
-| net patient revenue         |       1388.6 |                      4368 | yes                    |
-| other income: operating     |        113.1 |                      4329 | yes                    |
+| net patient revenue         |       1388.6 |                      4366 | yes                    |
+| other income: operating     |        113.1 |                      4327 | yes                    |
 | other income: government    |         19.4 |                       964 | no                     |
-| other income: non-operating |         41.2 |                      3503 | no                     |
+| other income: non-operating |         41.2 |                      3501 | no                     |
 
 Other expenses (line 27) are sorted by label too (`metrics.other_expense_labels`).
 
 | expense                       |   $ billions |   hospitals reporting any | in the operating margin   |
 |:------------------------------|-------------:|--------------------------:|:--------------------------|
-| operating expenses            |       1444.5 |                      4437 | yes                       |
+| operating expenses            |       1444.5 |                      4435 | yes                       |
 | other expenses: operating     |          6.9 |                       861 | yes                       |
 | other expenses: non-operating |          1   |                       650 | no                        |
 
@@ -38,12 +38,12 @@ Other expenses (line 27) are sorted by label too (`metrics.other_expense_labels`
 
 | interest source   |   hospitals |
 |:------------------|------------:|
-| booked            |        2197 |
+| booked            |        2195 |
 | estimated         |         841 |
 | assumed zero      |         834 |
 | missing           |         572 |
 
-Estimated interest = long-term debt x 4.29%, the median of booked interest / long-term debt across 1,484 hospitals.
+Estimated interest = long-term debt x 4.29%, the median of booked interest / long-term debt across 1,483 hospitals.
 
 ## Where loan principal came from
 
@@ -51,28 +51,28 @@ Estimated interest = long-term debt x 4.29%, the median of booked interest / lon
 |:------------------------|------------:|--------------------:|
 | reported                |        2219 |               16    |
 | none                    |         918 |                0    |
-| estimated from debt     |         661 |                1.74 |
-| estimated from interest |         469 |                1.14 |
+| estimated from debt     |         660 |                1.74 |
+| estimated from interest |         468 |                1.14 |
 | missing                 |         177 |                0    |
 
-Reported = short-term notes and loans. Where they are zero, principal is estimated as a share of long-term debt (or of booked interest / the estimated interest rate, if there is no usable debt figure): 3.15%, the median yearly fall in long-term debt across 1,249 comparisons.
+Reported = short-term notes and loans. Where they are zero, principal is estimated as a share of long-term debt (or of booked interest / the estimated interest rate, if there is no usable debt figure): 3.15%, the median yearly fall in long-term debt across 1,258 comparisons.
 
 ## Health systems
 
 | system known from   |   hospitals |
 |:--------------------|------------:|
 | home office         |        2709 |
-| (independent)       |        1380 |
+| (independent)       |        1379 |
 | ownership records   |         192 |
-| checked by hand     |         163 |
+| checked by hand     |         162 |
 
 Home office: named on Worksheet S-2. Ownership records: same legal entity or majority owner in Medicare's enrollment files. Checked by hand: `systems.confirmed_members` in config.yaml.
 
-Membership is counted over every in-scope hospital nationwide. Independents include hospitals whose home office is only their own holding company. Largest 40 systems; 424 smaller systems with 1865 hospitals are not listed.
+Membership is counted over every in-scope hospital nationwide. Independents include hospitals whose home office is only their own holding company. Largest 40 systems; 424 smaller systems with 1864 hospitals are not listed.
 
 | system                         |   hospitals |   debt_service_zero |   interest_estimated |   interest_missing |
 |:-------------------------------|------------:|--------------------:|---------------------:|-------------------:|
-| (independent)                  |        1380 |                 130 |                  196 |                 69 |
+| (independent)                  |        1379 |                 130 |                  196 |                 69 |
 | HCA Healthcare                 |         152 |                   0 |                   35 |                102 |
 | LIFEPOINT HEALTH               |          63 |                   0 |                   12 |                 40 |
 | Community Health Systems       |          56 |                   0 |                   55 |                  1 |
@@ -322,7 +322,7 @@ Most name none. Found from ownership records or the hand-checked list. Read this
 | Erlanger Health                                 | ownership records |           1 | MURPHY MEDICAL CENTER (NC)                                                                                                                                                                                                                                                                                                   |
 | Escambia County Health Care Authority           | checked by hand   |           2 | ATMORE COMMUNITY HOSPITAL (AL); D W MCMILLAN MEMORIAL HOSPITAL (AL)                                                                                                                                                                                                                                                          |
 | FLORIDA HEALTH SCIENCES CENTER INC              | ownership records |           3 | TAMPA GENERAL HOSPITAL (FL); TAMPA GENERAL HOSPITAL CRYSTAL RIVER (FL); TGH BROOKSVILLE (FL)                                                                                                                                                                                                                                 |
-| FORREST COUNTY GENERAL HOSPITAL                 | checked by hand   |           2 | PERRY COUNTY GENERAL HOSPITAL (MS); WALTHALL COUNTY GENERAL HOSPITAL (MS)                                                                                                                                                                                                                                                    |
+| FORREST COUNTY GENERAL HOSPITAL                 | checked by hand   |           1 | WALTHALL COUNTY GENERAL HOSPITAL (MS)                                                                                                                                                                                                                                                                                        |
 | FORREST COUNTY GENERAL HOSPITAL                 | ownership records |           6 | FORREST GENERAL HOSPITAL (MS); HIGHLAND COMMUNITY HOSPITAL (MS); JEFFERSON DAVIS GENERAL HOSPITAL (MS); MARION GENERAL HOSPITAL (MS); PEARL RIVER COUNTY HOSPITAL (MS); PERRY COUNTY GENERAL HOSPITAL (MS)                                                                                                                   |
 | FRANCISCAN MISSIONARIES OF OUR LADY             | checked by hand   |           2 | OUR LADY OF THE ANGELS HOSPITAL MC (LA); ST. FRANCIS MEDICAL CENTER (LA)                                                                                                                                                                                                                                                     |
 | Froedtert ThedaCare Health                      | checked by hand   |           1 | FROEDTERT MEM. LUTHERAN HOSPT. (WI)                                                                                                                                                                                                                                                                                          |
@@ -544,7 +544,7 @@ Several large balance sheet figures agree, apart from rounding (see `metrics.sha
 | MI      |         127 |              101 |                      25 |                66 |                   16 |                 20 |
 | MN      |         123 |               83 |                      18 |                70 |                   22 |                 13 |
 | MO      |          99 |               60 |                      20 |                54 |                   16 |                  9 |
-| MS      |          93 |               53 |                      11 |                41 |                   30 |                 11 |
+| MS      |          92 |               52 |                      11 |                40 |                   30 |                 11 |
 | MT      |          61 |               28 |                       6 |                44 |                    5 |                  6 |
 | NC      |         100 |               83 |                      29 |                38 |                   20 |                 13 |
 | ND      |          44 |               22 |                       3 |                29 |                    4 |                  8 |
@@ -569,30 +569,30 @@ Several large balance sheet figures agree, apart from rounding (see `metrics.sha
 | WA      |          86 |               43 |                      12 |                53 |                   15 |                  6 |
 | WI      |         123 |               97 |                      31 |                52 |                   24 |                 16 |
 | WV      |          46 |               38 |                       6 |                22 |                   16 |                  2 |
-| WY      |          27 |                8 |                       2 |                22 |                    1 |                  2 |
+| WY      |          26 |                8 |                       2 |                21 |                    1 |                  2 |
 
 ## Flags
 
 | flag                                                                                            |   hospitals |
 |:------------------------------------------------------------------------------------------------|------------:|
-| non-operating income capped at its 3-year average in headroom                                   |        1830 |
+| non-operating income capped at its 3-year average in headroom                                   |        1842 |
 | values taken from newer HCRIS version                                                           |        1529 |
 | interest not reported                                                                           |        1368 |
 | interest estimated from long-term debt (median reported rate)                                   |         841 |
 | interest assumed zero (none reported, no debt on balance sheet)                                 |         834 |
-| loan principal estimated from long-term debt (none reported)                                    |         661 |
+| loan principal estimated from long-term debt (none reported)                                    |         660 |
 | interest missing (headroom cannot be calculated)                                                |         572 |
-| negative net assets                                                                             |         533 |
-| loan principal estimated from booked interest (no usable debt figure)                           |         469 |
-| negative cash                                                                                   |         379 |
+| negative net assets                                                                             |         532 |
+| loan principal estimated from booked interest (no usable debt figure)                           |         468 |
+| negative cash                                                                                   |         378 |
 | long-term debt unusable (negative component)                                                    |         212 |
 | no balance sheet                                                                                |         113 |
-| partial year scaled to 12 months                                                                |         110 |
-| non-operating income not capped (fewer than 3 years)                                            |          61 |
+| partial year scaled to 12 months                                                                |         108 |
 | balance sheet is shared with other hospitals, treated as missing                                |          60 |
 | no patient days reported                                                                        |          51 |
 | interest negative, unusable                                                                     |          45 |
 | short-term notes negative, unusable                                                             |          32 |
+| non-operating income not capped (fewer than 3 years)                                            |          18 |
 | net patient revenue zero or negative as filed, treated as missing (stress test cannot be run)   |           6 |
 | revenue and expenses do not fit together, income treated as missing (stress test cannot be run) |           5 |
 | other income not itemised (left out of operating revenue)                                       |           1 |
@@ -612,6 +612,8 @@ Revenue / expenses is more than 2 times every other year's and above 1.5. That y
 | 200033 | EASTERN MAINE MEDICAL CENTER         | ME      |   2022 |                      2.03 |                      1.01 |                      0.92 |
 | 230022 | INSIGHT HOSPITAL AND MEDICAL CENTER  | MI      |   2024 |                      1.04 |                      0.86 |                      3.32 |
 | 240066 | LAKEVIEW MEMORIAL                    | MN      |   2022 |                      2.56 |                      1.05 |                      1.04 |
+| 250780 | JEFFERSON COUNTY HOSPITAL            | MS      |   2023 |                      0.72 |                      1.85 |                           |
+| 321313 | REHOBOTH MCKINLEY CHRISTIAN HOSPITAL | NM      |   2023 |                      0.76 |                      2.45 |                      0.85 |
 | 330045 | HUNTINGTON HOSPITAL                  | NY      |   2024 |                      0.8  |                      0.8  |                      2.79 |
 | 331317 | LEWIS COUNTY GENERAL HOSPITAL        | NY      |   2023 |                      0.91 |                      4    |                      0.99 |
 | 330184 | MONTEFIORE NEW ROCHELLE HOSPITAL     | NY      |   2024 |                      0.79 |                      0.77 |                      2.53 |
@@ -630,7 +632,7 @@ Revenue / expenses is under 1/2 of every other year's. Many are real, such as a 
 |    ccn | hospital_name                        | state   |   year |   revenue / expenses 2022 |   revenue / expenses 2023 |   revenue / expenses 2024 |
 |-------:|:-------------------------------------|:--------|-------:|--------------------------:|--------------------------:|--------------------------:|
 | 100029 | NORTH SHORE MEDICAL CENTER AND FMC   | FL      |   2024 |                      1.06 |                      0.83 |                      0.34 |
-| 110779 | IRWIN COUNTY REH                     | GA      |   2024 |                           |                      1.42 |                      0.35 |
+| 110779 | IRWIN COUNTY REH                     | GA      |   2024 |                      0.81 |                      1.42 |                      0.35 |
 | 140125 | GATEWAY REGIONAL                     | IL      |   2023 |                      0.9  |                      0.18 |                      0.68 |
 | 220126 | STEWARD NORWOOD HOSPITAL             | MA      |   2024 |                      2.32 |                      2.36 |                      0.45 |
 | 250172 | HIGHLAND HILLS MEDICAL CENTER        | MS      |   2022 |                      0.5  |                           |                      1.05 |
@@ -645,6 +647,191 @@ Revenue / expenses is under 1/2 of every other year's. Many are real, such as a 
 | 520041 | DIVINE SAVIOR HOSPITAL               | WI      |   2022 |                      0.24 |                           |                      0.89 |
 | 520087 | GUNDERSEN LUTHERAN MEDICAL CENTER  I | WI      |   2024 |                           |                      1.28 |                      0.52 |
 
+## Medicare numbers that have ended
+
+From CMS's Provider of Services file (see `medicare_status` in config.yaml).
+
+### Closed, merged or out of Medicare: no match
+
+|    ccn | hospital_name                        | state   | number ended   |   now listed as |
+|-------:|:-------------------------------------|:--------|:---------------|----------------:|
+| 050435 | FALLBROOK DISTRICT HOSPITAL          | CA      | 2017-03-15     |                 |
+| 510031 | ST FRANCIS HOSPITAL                  | WV      | 2024-05-01     |                 |
+| 200019 | SOUTHERN MAINE HEALTH CARE           | ME      | 2024-05-31     |          200009 |
+| 450271 | MEDICAL CITY DECATUR                 | TX      | 2024-06-01     |          450634 |
+| 220017 | STEWARD CARNEY HOSPITAL  INC         | MA      | 2024-08-31     |                 |
+| 220098 | NASHOBA VALLEY HOSPITAL              | MA      | 2024-08-31     |                 |
+| 290061 | NORTHERN NEVADA SIERRA MEDICAL CNTR  | NV      | 2024-09-01     |          290032 |
+| 050726 | STANISLAUS SURGICAL                  | CA      | 2024-09-15     |                 |
+| 450200 | WADLEY REGIONAL MEDICAL CENTER       | TX      | 2024-10-31     |                 |
+| 220126 | STEWARD NORWOOD HOSPITAL             | MA      | 2024-11-05     |                 |
+| 230013 | PONTIAC GENERAL HOSPITAL             | MI      | 2024-11-24     |          234048 |
+| 670259 | CAPROCK HOSPITAL                     | TX      | 2024-12-13     |                 |
+| 050785 | DOCS SURGICAL HOSPITAL               | CA      | 2025-01-01     |                 |
+| 250007 | BILOXI REGIONAL MEDICAL CENTER       | MS      | 2025-01-31     |          250175 |
+| 440001 | UNICOI COUNTY HOSPITAL               | TN      | 2025-02-01     |                 |
+| 100047 | BAYFRONT HEALTH PUNTA GORDA          | FL      | 2025-02-28     |                 |
+| 050570 | UCI HEALTH - FOUNTAIN VALLEY         | CA      | 2025-04-01     |          050348 |
+| 050589 | UCI HEALTH - PLACENTIA LINDA         | CA      | 2025-04-01     |          050348 |
+| 090008 | NOT-FOR-PROFIT HOSPITAL CORPORATION  | DC      | 2025-04-15     |                 |
+| 100092 | ROCKLEDGE REGIONAL MEDICAL CENTER    | FL      | 2025-04-22     |                 |
+| 010059 | LAWRENCE MEDICAL CENTER              | AL      | 2025-05-23     |                 |
+| 520215 | MARSHFIELD MEDICAL CENTER - RIVER RE | WI      | 2025-06-01     |                 |
+| 200041 | INLAND HOSPITAL                      | ME      | 2025-06-11     |                 |
+| 390180 | CROZER CHESTER MEDICAL CENTER        | PA      | 2025-06-21     |                 |
+| 390326 | ST LUKE HOSPITAL ANDERSON CAMPUS     | PA      | 2025-06-27     |          390049 |
+| 050551 | UCI HEALTH - LOS ALAMITOS            | CA      | 2025-07-01     |          050348 |
+| 390116 | SUBURBAN COMMUNITY HOSPITAL          | PA      | 2025-07-01     |          390304 |
+| 010018 | CALLAHAN EYE FOUNDATION HOSP         | AL      | 2025-07-31     |                 |
+| 260176 | ST. LUKES DES PERES HOSPITAL         | MO      | 2025-07-31     |                 |
+| 040132 | LEO N LEVI MEMORIAL HOSPITAL         | AR      | 2025-08-01     |                 |
+| 100126 | HCA FLORIDA PASADENA HOSPITAL        | FL      | 2025-08-01     |          100180 |
+| 140082 | LOUIS A. WEISS MEMORIAL HOSPITAL     | IL      | 2025-08-09     |                 |
+| 160153 | MERCYONE SIOUXLAND MEDICAL CENTER    | IA      | 2025-08-31     |          160146 |
+| 670010 | MAYHILL HOSPITAL                     | TX      | 2025-09-01     |                 |
+| 370173 | CLAREMORE INDIAN HOSPITAL            | OK      | 2025-09-30     |                 |
+| 070012 | ROCKVILLE GENERAL HOSPITAL  INC.     | CT      | 2025-10-01     |                 |
+| 240052 | LAKE REGION HEALTHCARE               | MN      | 2025-10-01     |          241379 |
+| 060030 | MCKEE MEDICAL CENTER                 | CO      | 2025-11-05     |                 |
+| 450827 | KELL WEST REGIONAL HOSPITAL          | TX      | 2025-12-02     |                 |
+| 150046 | TERRE HAUTE REGIONAL                 | IN      | 2025-12-13     |                 |
+| 150158 | IU HEALTH WEST HOSPITAL              | IN      | 2025-12-28     |          150056 |
+| 150161 | IU HEALTH NORTH HOSPITAL             | IN      | 2025-12-28     |          150056 |
+| 220049 | MARLBOROUGH HOSPITAL                 | MA      | 2026-01-01     |                 |
+| 170204 | ROCK REGIONAL HOSPITAL               | KS      | 2026-01-07     |                 |
+| 150193 | FRANCISCAN HEALTH ORTHOPEDIC CARMEL  | IN      | 2026-01-31     |                 |
+| 370246 | CARRUS LAKESIDE HOSPITAL             | OK      | 2026-02-15     |                 |
+| 050581 | UCI  HEALTH - LAKEWOOD               | CA      | 2026-03-07     |                 |
+| 420015 | PH BAPTIST EASLEY HOSPITAL           | SC      | 2026-04-01     |          420078 |
+| 420106 | PH BAPTIST PARKRIDGE HOSPITAL        | SC      | 2026-04-01     |                 |
+| 500025 | SWEDISH MEDICAL CENTER CHERRY HILL   | WA      | 2026-06-01     |                 |
+
+### Changed number or status: match kept, with a note
+
+|    ccn | hospital_name                        | state   | number ended   |   now listed as |
+|-------:|:-------------------------------------|:--------|:---------------|----------------:|
+| 251338 | SHARKEY-ISSAQUENA COMM HOSPITAL      | MS      | 2024-04-30     |          250784 |
+| 200037 | FRANKLIN MEMORIAL HOSPITAL           | ME      | 2024-06-30     |          201316 |
+| 331307 | CLIFTON-FINE HOSPITAL                | NY      | 2024-11-11     |          330799 |
+| 040015 | MENA MEDICAL CENTER                  | AR      | 2024-11-12     |          041334 |
+| 200052 | NORTHERN MAINE MEDICAL CENTER        | ME      | 2024-11-20     |          201317 |
+| 010175 | EAMC-LANIER                          | AL      | 2024-11-30     |          010780 |
+| 140310 | RUSH SPECIALTY HOSPITAL              | IL      | 2024-11-30     |          142015 |
+| 530032 | EVANSTON REGIONAL                    | WY      | 2024-12-06     |          531319 |
+| 330144 | IRA DAVENPORT MEMORIAL HOSPITAL  INC | NY      | 2025-01-01     |          330800 |
+| 131308 | CASCADE MEDICAL CENTER               | ID      | 2025-01-10     |          130779 |
+| 430099 | REHAB & CRITICAL CARE HOSPITAL OF BL | SD      | 2025-01-31     |          432003 |
+| 010008 | CRENSHAW COMMUNITY HOSPITAL          | AL      | 2025-02-11     |          011308 |
+| 010062 | WIREGRASS MEDICAL CENTER             | AL      | 2025-03-13     |          011309 |
+| 330211 | CLAXTON HEPBURN MEDICAL CENTER       | NY      | 2025-03-26     |          334068 |
+| 010102 | JOHN PAUL JONES HOSPITAL             | AL      | 2025-03-31     |          010781 |
+| 450498 | STEPHENS MEMORIAL HOSPITAL           | TX      | 2025-04-07     |          671302 |
+| 260070 | PEMISCOT COUNTY MEMORIAL HOSPITAL    | MO      | 2025-05-20     |          260780 |
+| 110781 | TAYLOR REGIONAL HOSPITAL             | GA      | 2025-05-31     |          110256 |
+| 181332 | FLEMING COUNTY HOSPITAL              | KY      | 2025-05-31     |          180780 |
+| 110780 | FANNIN REGIONAL HOSPITAL             | GA      | 2025-06-15     |          111338 |
+| 431317 | LANDMANN-JUNGMAN MEMORIAL HOSPITAL   | SD      | 2025-06-30     |          430779 |
+| 440159 | DELTA MEDICAL CENTER MEMPHIS         | TN      | 2025-07-13     |                 |
+| 040153 | SW ARKANSAS REGIONAL MEDICAL CENTER  | AR      | 2025-08-08     |          041335 |
+| 450143 | ASCENSION SETON SMITHVILLE           | TX      | 2025-08-10     |          671304 |
+| 010120 | MONROE COUNTY HOSPITAL               | AL      | 2025-09-12     |          011310 |
+| 330166 | WESTFIELD MEMORIAL HOSPITAL          | NY      | 2025-09-17     |          330801 |
+| 010125 | LAKELAND COMMUNITY HOSPITAL          | AL      | 2025-11-13     |          011311 |
+| 010073 | CLAY COUNTY HOSPITAL                 | AL      | 2025-11-17     |          010782 |
+| 040067 | MAGNOLIA REGIONAL HEALTH SYSTEM  INC | AR      | 2025-11-24     |          041336 |
+| 450411 | EASTLAND MEMORIAL HOSPITAL           | TX      | 2025-12-01     |          671303 |
+| 230055 | DICKINSON COUNTY HEALTHCARE SYSTEM   | MI      | 2025-12-17     |          231342 |
+| 250043 | NESHOBA COUNTY GENERAL HOSPITAL      | MS      | 2025-12-31     |          251340 |
+| 271310 | GARFIELD CO. HEALTH CENTER           | MT      | 2026-01-04     |          270779 |
+| 390146 | WARREN GENERAL HOSPITAL              | PA      | 2026-01-13     |          391319 |
+| 040072 | BHMC- STUTTGART                      | AR      | 2026-01-25     |          041337 |
+| 281310 | GARDEN COUNTY HEALTH SERVICES        | NE      | 2026-01-31     |          280780 |
+| 140001 | GRAHAM HOSPITAL ASSOCIATION          | IL      | 2026-02-09     |          141356 |
+| 360148 | POMERENE HOSPITAL                    | OH      | 2026-02-20     |          361337 |
+| 370178 | ADAIR COUNTY  HEALTH CENTER          | OK      | 2026-03-04     |          370785 |
+| 501311 | EAST ADAMS RURAL HOSPITAL            | WA      | 2026-03-05     |          500779 |
+| 110073 | DORMINY MEDICAL CENTER               | GA      | 2026-03-17     |          111339 |
+| 010091 | GROVE HILL MEMORIAL HOSPITAL         | AL      | 2026-03-30     |          010783 |
+| 351308 | NELSON COUNTY HEALTH SYSTEM-HOSPITAL | ND      | 2026-04-01     |          350779 |
+| 291309 | BOULDER CITY HOSPITAL                | NV      | 2026-05-01     |          290779 |
+| 451315 | NORTH RUNNELS HOSPITAL DISTRICT      | TX      | 2026-05-28     |          670784 |
+| 380001 | MID-COLUMBIA MEDICAL CENTER          | OR      | 2026-06-10     |          381326 |
+| 040050 | OUACHITA COUNTY MEDICAL CENTER       | AR      | 2026-07-01     |          040784 |
+| 371305 | NOWATA HEALTH CENTER                 | OK      | 2026-07-31     |          370786 |
+| 450658 | FREESTONE MEDICAL CENTER             | TX      | 2026-07-31     |          670785 |
+| 451325 | CONCHO COUNTY HOSPITAL               | TX      | 2026-08-11     |          670786 |
+| 360071 | VAN WERT COUNTY HOSPITAL             | OH      | 2026-08-20     |          361336 |
+| 040164 | UNITY HEALTH - JACKSONVILLE          | AR      | 2026-09-23     |          044025 |
+
+### Reports under both numbers: only the new one kept
+
+|   old number |   kept | hospital_name                      |
+|-------------:|-------:|:-----------------------------------|
+|       251306 | 250783 | PERRY COUNTY GENERAL HOSPITAL      |
+|       530037 | 531317 | NORTH PLATTE VALLEY MEDICAL CENTER |
+
+### Earlier years filed under an old number
+
+|    ccn | hospital_name                        |   old_number | years      |
+|-------:|:-------------------------------------|-------------:|:-----------|
+| 010779 | BULLOCK COUNTY HOSPITAL              |       010110 | 2022, 2023 |
+| 011307 | MEDICAL CENTER BARBOUR               |       010069 | 2022, 2023 |
+| 031320 | SAN CARLOS APACHE HEALTHCARE CORP    |       030077 | 2022       |
+| 040780 | EUREKA SPRINGS HOSPITAL              |       041304 | 2022, 2023 |
+| 040781 | HELENA REGIONAL MEDICAL CENTER       |       040085 | 2022, 2023 |
+| 040782 | SMC MEDICAL CENTER                   |       041316 | 2022, 2023 |
+| 040783 | DEWITT HOSPITAL & NURSING HOME  INC  |       041314 | 2022, 2023 |
+| 041332 | UNITY HEALTH - NEWPORT               |       040163 | 2022       |
+| 101314 | DOCTORS MEMORIAL                     |       100106 | 2022       |
+| 101315 | JAY HOSPITAL                         |       100048 | 2022, 2023 |
+| 110779 | IRWIN COUNTY REH                     |       110130 | 2022       |
+| 110780 | FANNIN REGIONAL HOSPITAL             |       110189 | 2022       |
+| 110781 | TAYLOR REGIONAL HOSPITAL             |       110135 | 2022, 2023 |
+| 141352 | JACKSONVILLE MEMORIAL HOSPITAL       |       140058 | 2022       |
+| 141353 | IROQUOIS MEMORIAL HOSPITAL           |       140167 | 2022, 2023 |
+| 141354 | HSHS GOOD SHEPHERD HOSPITAL          |       140019 | 2022       |
+| 141355 | RICHLAND MEMORIAL HOSPITAL           |       140147 | 2022, 2023 |
+| 161382 | ST. ANTHONY REGIONAL HOSPITAL        |       160005 | 2022, 2023 |
+| 170779 | SOUTH CENTRAL KS REGIONAL MEDICAL CT |       170150 | 2022, 2023 |
+| 170780 | MERCY HOSPITAL  INC.                 |       170075 | 2022, 2023 |
+| 170781 | RUSH COUNTY MEMORIAL HOSPITAL        |       171342 | 2022, 2023 |
+| 171386 | MORTON COUNTY HEALTH SYSTEM          |       170166 | 2022, 2023 |
+| 171387 | COFFEYVILLE REG MEDICAL CENTER  INC. |       170145 | 2022, 2023 |
+| 171388 | BOB WILSON MEMORIAL HOSPITAL         |       170110 | 2022, 2023 |
+| 180779 | CRITTENDEN COMMUNITY HOSPITAL LLC    |       180095 | 2022, 2023 |
+| 181333 | THE MEDICAL CENTER OF ALBANY         |       180106 | 2022       |
+| 190779 | OUR LADY OF THE LAKE ASSUMPTION COM  |       191303 | 2022       |
+| 191327 | WEST CARROLL HEALTH SYSTEMS  LLC     |       190081 | 2022, 2023 |
+| 230779 | STURGIS HOSPITAL  INC.               |       230096 | 2022, 2023 |
+| 240779 | MAHNOMEN HEALTH CENTER               |       241300 | 2022, 2023 |
+| 250780 | JEFFERSON COUNTY HOSPITAL            |       250060 | 2022, 2023 |
+| 250781 | PANOLA MEDICAL CENTER                |       250128 | 2022, 2023 |
+| 250782 | GREENE COUNTY HOSPITAL               |       251329 | 2022, 2023 |
+| 250783 | PERRY COUNTY GENERAL HOSPITAL        |       251306 | 2022, 2023 |
+| 250785 | PROGRESSIVE HEALTH GROUP OF HOUSTON  |       250017 | 2022, 2023 |
+| 260779 | PARKLAND HLTH CTR - BONNE TERRE      |       261315 | 2022, 2023 |
+| 261340 | MOSAIC MEDICAL CENTER - MARYVILLE    |       260050 | 2022, 2023 |
+| 271348 | NORTHERN MONTANA HOSPITAL            |       270032 | 2022       |
+| 280779 | WARREN MEMORIAL HOSPITAL             |       281330 | 2022, 2023 |
+| 320779 | GUADALUPE COUNTY HOSPITAL            |       320067 | 2022       |
+| 321312 | ALTA VISTA REGIONAL HOSPITAL         |       320003 | 2022       |
+| 321313 | REHOBOTH MCKINLEY CHRISTIAN HOSPITAL |       320038 | 2022, 2023 |
+| 331321 | ALICE HYDE MEDICAL CENTER            |       330084 | 2022, 2023 |
+| 331322 | MASSENA MEMORIAL HOSPITAL            |       330223 | 2022, 2023 |
+| 331323 | WYOMING COUNTY COMMUNITY HOSPITAL    |       330008 | 2022, 2023 |
+| 361335 | WAYNE HOSPITAL COMPANY               |       360044 | 2022, 2023 |
+| 370779 | PERRY MEMORIAL HOSPITAL              |       370139 | 2022       |
+| 370780 | BLACKWELL REGIONAL HOSPITAL          |       370030 | 2022       |
+| 370781 | HARPER COUNTY COMMUNITY HOSPITAL     |       371324 | 2022, 2023 |
+| 370783 | ELKVIEW GENERAL HOSPITAL             |       370153 | 2022, 2023 |
+| 440779 | TRISTAR ASHLAND CITY MEDICAL CENTER  |       441311 | 2022       |
+| 451398 | PAMPA REGIONAL MEDICAL CENTER        |       450099 | 2022       |
+| 451399 | BAYLOR COUNTY HOSPITAL DISTRICT      |       450586 | 2022       |
+| 670779 | CROSBYTON CLINIC HOSPITAL            |       451345 | 2022       |
+| 670781 | ANSON GENERAL HOSPITAL               |       450078 | 2022       |
+| 670783 | ST LUKES HEALTH MEMORIAL SAN AUGUST  |       451360 | 2022       |
+| 671300 | GRAHAM REGIONAL MEDICAL CENTER       |       450085 | 2022, 2023 |
+
 ## Multi-year figures (for HUD Section 242's 3-year test)
 
 Each earlier CMS file is cleaned by the same rules as the latest. A year is usable when both its operating margin and its debt service coverage can be calculated. These figures feed only the HUD/bank rung, the cap on non-operating income (last section), the share that estimates loan principal and the check for years whose revenue and expenses do not fit; everything else uses the latest year.
@@ -653,15 +840,15 @@ Estimated interest rate, by file year:
 
 - 2022: 4.00%, the median of booked interest / long-term debt across 1,574 hospitals
 - 2023: 4.24%, the median of booked interest / long-term debt across 1,544 hospitals
-- 2024: 4.29%, the median of booked interest / long-term debt across 1,484 hospitals
+- 2024: 4.29%, the median of booked interest / long-term debt across 1,483 hospitals
 
 ### By file year
 
 |   file_year |   hospitals |   usable |   median_operating_margin |   median_coverage_with_debt |
 |------------:|------------:|---------:|--------------------------:|----------------------------:|
-|        2022 |        4343 |     3712 |                   -0.0028 |                        2.9  |
-|        2023 |        4379 |     3761 |                    0.0172 |                        4.18 |
-|        2024 |        4444 |     3778 |                    0.0264 |                        4.89 |
+|        2022 |        4399 |     3762 |                   -0.004  |                        2.85 |
+|        2023 |        4415 |     3792 |                    0.0162 |                        4.11 |
+|        2024 |        4442 |     3776 |                    0.0264 |                        4.9  |
 
 ### Usable years per hospital
 
@@ -669,17 +856,17 @@ Fewer than 3: the HUD/bank rung applies HUD's floors to the latest year alone.
 
 |   usable years |   hospitals |
 |---------------:|------------:|
-|              3 |        3454 |
-|              2 |         350 |
-|              1 |         189 |
-|              0 |         451 |
+|              3 |        3498 |
+|              2 |         339 |
+|              1 |         158 |
+|              0 |         447 |
 
 ### Operating margin, 2022 vs. 2024
 
 | operating margin   |   hospitals |
 |:-------------------|------------:|
-| improved           |        2308 |
-| worsened           |        1206 |
+| improved           |        2346 |
+| worsened           |        1214 |
 
 ## Non-operating income in headroom
 
@@ -687,9 +874,9 @@ Gifts, investments and similar income count toward headroom only up to the hospi
 
 |   file year |   $ billions, hospitals with every year |
 |------------:|----------------------------------------:|
-|        2022 |                                    13.9 |
-|        2023 |                                    36.3 |
-|        2024 |                                    41.1 |
+|        2022 |                                    14   |
+|        2023 |                                    36.4 |
+|        2024 |                                    41.2 |
 
-- 1,830 hospitals are capped; $15.1B is left out.
-- 114 have no 3-year average, so they are not capped.
+- 1,842 hospitals are capped; $15.1B is left out.
+- 57 have no 3-year average, so they are not capped.

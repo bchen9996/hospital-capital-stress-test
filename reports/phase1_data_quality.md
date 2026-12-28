@@ -5361,6 +5361,20 @@ From CMS's Hospital All Owners and Hospital Enrollments files. Any size of stake
 |------------:|----------------------------------------------------:|----------------------------------------------------:|
 |        6026 |                                                3451 |                                                3546 |
 
+## Medicare numbers that have ended (7)
+
+From CMS's Provider of Services file, by status code: 00 active; 01 merger or closure; 02-04 left voluntarily; 05-06 removed by CMS; 07 status change, usually to a new number. Phase 2 uses these to drop double counts and connect earlier years, and Phase 4 to give closed hospitals no match.
+
+| status_code     |   hospitals |   names_another_number |
+|:----------------|------------:|-----------------------:|
+| 00              |        5826 |                    924 |
+| 01              |         109 |                     30 |
+| 04              |           2 |                      0 |
+| 05              |           4 |                      0 |
+| 06              |           1 |                      0 |
+| 07              |          82 |                     68 |
+| not in the file |           2 |                      0 |
+
 ## Every year loaded (3)
 
 The earlier files are read and matched to raw HCRIS the same way as the latest. They feed only HUD Section 242's three-year test, the cap on non-operating income, the share that estimates loan principal and the three-year figures in the reports.

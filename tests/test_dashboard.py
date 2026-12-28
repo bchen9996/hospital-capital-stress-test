@@ -2,9 +2,11 @@
 
 from pathlib import Path
 
+import duckdb
 import pandas as pd
 import pytest
 
+from hcap import certification, matcher
 from hcap import dashboard as dash
 from hcap.config import load_config
 
@@ -293,3 +295,57 @@ def test_hospital_panel_explains_estimated_principal() -> None:
         picker(app, HOSPITAL_PICKER).set_value(pick).run()
         assert not app.exception
         assert any("Debt service includes an estimated" in c.value for c in app.caption) is expected
+
+
+def closed_and_open() -> pd.DataFrame:
+    """One closed hospital with a headroom figure, and one open hospital."""
+    return pd.DataFrame({
+        "primary_match": [matcher.CLOSED, "usda"], "medicare_status": [certification.CLOSED, None],
+        "medicare_note": ["CMS ended this Medicare number.", None], "system_member": [True, False],
+        "headroom_stressed": [5.0, 5.0], "headroom_stressed_margin": [0.2, 0.2],
+    })
+
+
+def test_a_closed_hospital_is_grey_and_counted_on_its_own() -> None:
+    hospitals = closed_and_open()
+    assert [dash.dot_color(row, BANDS) for _, row in hospitals.iterrows()] == [dash.NO_DATA_COLOR, dash.BAND_COLORS[3]]
+    counts = dash.headline_counts(hospitals)
+    assert (counts["Positive under stress"], counts[dash.CLOSED_TILE], counts["Cannot assess"]) == (1, 1, 0)
+    assert counts["In a health system"] == 0  # the only member is the closed hospital
+    parts = ["Positive under stress", "Negative under stress", "Cannot assess", dash.CLOSED_TILE]
+    assert sum(counts[p] for p in parts) == counts["Hospitals"]
+
+
+def test_status_notice_covers_closed_and_changed_hospitals_only() -> None:
+    closed, still_open = (row for _, row in closed_and_open().iterrows())
+    assert matcher.CLOSED_LABEL in dash.status_notice(closed)
+    assert dash.status_notice(still_open) == ""
+    changed = pd.Series({"medicare_status": certification.CHANGED, "medicare_note": "Now 671302."})
+    assert dash.status_notice(changed) == "Now 671302."
+
+
+def test_old_number_note_names_the_years_filed_under_it() -> None:
+    years = pd.DataFrame({"ccn": ["B"] * 3, "filed_ccn": ["B", "A", "A"], "file_year": [2024, 2023, 2022],
+                          "fy_end": pd.to_datetime(["2024-12-31", "2023-12-31", "2022-12-31"])})
+    note = dash.old_number_note(years)
+    assert "number, A:" in note and "Dec 2022 and Dec 2023" in note and "2024" not in note
+    assert dash.old_number_note(years.head(1)) == ""
+
+
+@needs_db
+def test_a_closed_hospital_page_shows_the_notice_and_no_loan_sizes() -> None:
+    from streamlit.testing.v1 import AppTest
+
+    with duckdb.connect(str(ROOT / load_config()["data"]["db_path"]), read_only=True) as con:
+        found = con.execute("SELECT state, hospital_name, ccn FROM matches WHERE primary_match = ? "
+                            "AND headroom_stressed IS NOT NULL ORDER BY ccn LIMIT 1", [matcher.CLOSED]).fetchone()
+    if found is None:
+        pytest.skip("no closed hospital with headroom figures")
+    state, name, ccn = found
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
+    next(box for box in app.sidebar.selectbox if box.label == "State").set_value(state).run()
+    label = f"{pd.Series([name]).str.title()[0]} ({ccn})"
+    picker(app, HOSPITAL_PICKER).set_value(label).run()
+    assert not app.exception
+    assert any(matcher.CLOSED_LABEL in box.value for box in app.warning)
+    assert not any("could borrow" in text.value for text in app.markdown)

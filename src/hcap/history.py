@@ -18,7 +18,7 @@ import pandas as pd
 from hcap import metrics, other_income, prepare
 
 YEAR_COLUMNS = [
-    "ccn", "file_year", "fy_end", "operating_revenue", "operating_expense", "operating_margin",
+    "ccn", "filed_ccn", "file_year", "fy_end", "operating_revenue", "operating_expense", "operating_margin",
     "ebida", "existing_debt_service", "debt_service_coverage", "interest_source", "uncounted_government_income",
     "other_income_non_operating", "income_statement_unusable",
 ]
@@ -89,10 +89,12 @@ def yearly_figures(df: pd.DataFrame, file_year: int) -> pd.DataFrame:
 
     `df` is a frame from prepare.compute_metrics for that year. Non-operating income is missing,
     not zero, where the report's other income could not be itemised. `operating_expense` here is the
-    expense side of the operating margin (prepare.margin_expenses).
+    expense side of the operating margin (prepare.margin_expenses). `filed_ccn` is the Medicare number the
+    report was filed under, which differs from `ccn` where certification.connect_years swapped it.
     """
     itemised = other_income.itemised_difference(df).abs() <= 1
-    return df.assign(file_year=file_year, operating_expense=df["margin_expenses"],
+    filed = df["filed_ccn"] if "filed_ccn" in df else df["ccn"]
+    return df.assign(file_year=file_year, filed_ccn=filed, operating_expense=df["margin_expenses"],
                      other_income_non_operating=df["other_income_non_operating"].where(itemised))[YEAR_COLUMNS]
 
 

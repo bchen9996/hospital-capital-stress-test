@@ -101,3 +101,16 @@ OWNERS: dict[str, str] = {
     "ownership_percent": "PERCENTAGE OWNERSHIP",
 }
 OWNERSHIP_ROLES = ["5% OR GREATER DIRECT OWNERSHIP INTEREST", "5% OR GREATER INDIRECT OWNERSHIP INTEREST"]
+
+# --- Provider of Services file (Quality Improvement and Evaluation System) -----
+# Read from the 2026-07-01 file. Code meanings are in CMS's layout document (POS File - QIES Data Dictionary).
+PROVIDER_OF_SERVICES: dict[str, str] = {
+    "ccn": "PRVDR_NUM",
+    "cms_name": "FAC_NAME",
+    "category": "PRVDR_CTGRY_CD",
+    "hospital_type_code": "PRVDR_CTGRY_SBTYP_CD",
+    "status_code": "PGM_TRMNTN_CD",  # 00 = active
+    "ended_on": "TRMNTN_EXPRTN_DT",
+    "new_ccn": "CROSS_REF_PROVIDER_NUMBER",
+}
+HOSPITAL_CATEGORY = "01"

@@ -418,3 +418,24 @@ def test_system_known_from_owners_or_by_hand_says_so() -> None:
     by_hand = matcher.match_hospital({**row, "system_source": systems.CONFIRMED}, SYSTEM_CFG)["primary_reason"]
     assert "Medicare's ownership records" in owned and "home office" not in owned
     assert "public sources" in by_hand and "checked by hand" in by_hand
+
+
+def test_a_closed_hospital_gets_no_match_even_in_a_system() -> None:
+    row = hospital(medicare_status="closed", medicare_note="CMS ended this number.", system_member=True, system_name="BIG")
+    out = matcher.match_hospital(row, CFG)
+    assert out["primary"] == out["standalone"] == matcher.CLOSED
+    assert out["primary_reason"] == "CMS ended this number."
+    assert out["alternates"] == [] and out["verdicts"] == []
+
+
+def test_a_changed_number_keeps_its_match() -> None:
+    changed = matcher.match_hospital(hospital(medicare_status="changed", medicare_note="Now 001300."), CFG)
+    assert changed["primary"] == matcher.match_hospital(hospital(), CFG)["primary"]
+    assert not matcher.is_closed(hospital(medicare_status=float("nan")))
+
+
+def test_run_labels_a_closed_hospital_and_lists_no_rungs() -> None:
+    frame = pd.DataFrame([hospital(medicare_status="closed", medicare_note="Ended."), hospital(ccn="000002", medicare_status=None)])
+    matches, details = matcher.run(frame, CFG)
+    assert matches["primary_label"].tolist()[0] == matcher.CLOSED_LABEL
+    assert set(details["ccn"]) == {"000002"}
