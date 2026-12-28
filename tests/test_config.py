@@ -118,6 +118,14 @@ def test_ownership_settings_need_a_majority() -> None:
     assert 50 <= CFG["systems"]["min_ownership_percent"] < 100
 
 
+def test_hospitals_that_are_not_members_have_quoted_ccns_and_a_reason() -> None:
+    rejected = CFG["systems"]["not_members"] or {}
+    for ccn, reason in rejected.items():
+        assert isinstance(ccn, str) and re.fullmatch(r"\d{6}", ccn), ccn
+        assert isinstance(reason, str) and reason.strip() and "|" not in reason  # a pipe would break the report's table
+    assert not set(rejected) & set(CFG["systems"]["confirmed_members"] or {})
+
+
 def test_hand_checked_members_have_quoted_ccns_and_a_system() -> None:
     # An unquoted 010033 would be read as a different number (octal), and never match a hospital.
     for ccn, system in (CFG["systems"]["confirmed_members"] or {}).items():

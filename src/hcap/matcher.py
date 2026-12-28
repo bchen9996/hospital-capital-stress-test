@@ -467,7 +467,7 @@ SYSTEM_KNOWN_FROM: dict[str, str] = {
     systems.OWNERSHIP: "because Medicare's ownership records show the same legal entity or majority owner "
                        "behind it and at least one other hospital",
     systems.CONFIRMED: "which public sources show owns or controls it (checked by hand, because its cost report "
-                       "does not say so)",
+                       "alone does not show it)",
     systems.BALANCE_SHEET: "because it filed the same balance sheet as the other hospitals in the group",
 }
 

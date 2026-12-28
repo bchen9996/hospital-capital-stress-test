@@ -202,7 +202,7 @@ which would understate both shares, Medicaid especially. Not yet confirmed.
   This covers 841 hospitals; 572 still have no usable interest figure.
 - **Loan principal:** many hospitals owe money but report no short-term notes. The tool used to read that as
   repaying nothing, which overstated what they could afford. Now it estimates the principal for 1,130 hospitals
-  (410 of them independent):
+  (399 of them independent):
   - **Long-term debt on the balance sheet (661 hospitals):** principal = long-term debt × 3.15%.
   - **Interest booked, but no usable long-term debt figure (469 hospitals):** the debt is taken to be interest ÷ the
     4.29% rate above, and then the same 3.15% applies.
@@ -218,13 +218,13 @@ which would understate both shares, Medicaid especially. Not yet confirmed.
   - **Why reported notes are kept as they are:** among hospitals with notes whose long-term debt fell by less than 30%,
     the notes were about equal to the fall (median ratio 1.02 to 1.03). Missing or negative notes still leave debt
     service blank.
-  - **Effect:** $2.9B a year of principal is added. 21 primary matches moved to a lower rung, and 61 stand-alone matches did.
+  - **Effect:** $2.9B a year of principal is added. 22 primary matches moved to a lower rung, and 61 stand-alone matches did.
     Hospitals with negative baseline headroom went from 932 to 965. No match changed for a hospital without
     an estimate. In Missouri no primary match changed, and one stand-alone match did (St. Luke's East, a system member).
   - **It is probably still too low.** The share is net of new borrowing: debt rose in about a third of the comparisons.
     So headroom may still be somewhat overstated.
   - **It is one national figure.** It cannot reflect a hospital's own loan terms, such as a new bond that pays only
-    interest at first. Half the share would change 16 primary matches instead of 21, and one and a half times the share 28.
+    interest at first. Half the share would change 15 primary matches instead of 22, and one and a half times the share 29.
   - **Switches:** `metrics.estimate_missing_principal`, `metrics.estimated_principal_share` and
     `metrics.max_believable_interest_rate`.
 - **Shared balance sheets:** some hospitals file one balance sheet for several hospitals together. SGMC Berrien in Georgia
@@ -301,29 +301,54 @@ the home office's CMS **chain number** and its **name**. `src/hcap/systems.py` u
    have the same legal entity, or the same organization as an owner of **more than 50%**, directly or indirectly.
    Hospitals are matched on the owner's ID, as CMS's guidance suggests. It takes the system name most of that
    owner's hospitals already use, otherwise the owner's name.
-   - The 50% cutoff is this tool's assumption. At 80%, 19 fewer hospitals would be members. Counting every stake of
-     5% or more would add 32.
+   - The 50% cutoff is this tool's assumption. At 80%, 18 fewer hospitals would be members. Counting every stake of
+     5% or more would add 26.
    - "Operational/managerial control" does not count. It covers real parents, but also companies that only run a
      hospital under contract.
    - The January 2025 files are used because they fall within the years the 2024 cost reports cover.
    - The files also name directors and shareholders. Those people are dropped as the files are read, and so are
      family trusts and doctors' practices. None is stored in the database or shown.
-5. **Hand-checked list.** `systems.confirmed_members` in `config.yaml` adds 93 hospitals the records miss, such as UMass
-   Memorial Medical Center, each with its source.
-   - 196 hospitals were checked: 96 that CMS links to another only by "control", and the 100 largest that were still
-     independent. Of these, 78 were added.
-   - The other 15 are sister hospitals of those 78, with a source showing the same parent.
-   - A management contract, a loose affiliation or a minority stake was not enough.
+5. **Hand-checked list.** `systems.confirmed_members` in `config.yaml` adds 163 hospitals the records miss, such as UMass
+   Memorial Medical Center, each with its source. It is judged as of January 2025.
+   - First, 196 hospitals were checked: 96 that CMS links to another only by "control", and the 100 largest that were
+     still independent. Of these, 78 were added, plus 15 sister hospitals with a source showing the same parent.
+   - Then 255 independents that a federal list ties to a system were checked (see the cross-check below). That added 64,
+     plus 4 sister hospitals and two Baylor joint ventures (Frisco and Las Colinas) left open the first time.
+   - A management contract, a loose affiliation or a minority stake was not enough. A long-term lease was.
 6. **Shared balance sheets.** Hospitals that filed the same balance sheet are members of one system even if none
    names a home office (see the rule above). The group is then named after its largest hospital.
 7. **Ignored names.** Some hospitals typed their Medicare contractor's name (Palmetto GBA, Novitas,
    WPS, First Coast, National Government Services) as the home office. Those names are treated
    as blank (`systems.ignore_names`).
+8. **Home offices that are not a parent.** `systems.not_members` lists 30 hospitals that name a home office, or have an
+   owner on record, that does not own them. A public source shows only management, shared services or an affiliation,
+   or that the tie ended before 2025. Their home office is treated as blank before hospitals are counted, so 4 more
+   that were left alone in their group became independent too. `reports/phase2_summary.md` lists the 30 with reasons.
 
-3,028 of the 4,444 hospitals are system members: 2,743 through their home office, 192 through ownership
-records and 93 through the hand-checked list. Before steps 4 and 5 there were 2,749. The 279 added since then all
-moved to system-level financing: 104 from grants/affiliation, 56 from HUD/bank, 39 from CDFI/NMTC, 36 from bonds,
-12 from USDA and 32 from "cannot assess". Their stand-alone matches did not change.
+3,064 of the 4,444 hospitals are system members: 2,709 through their home office, 192 through ownership
+records and 163 through the hand-checked list. Without steps 4 and 5 there would be 2,720. The 344 those steps add all
+get system-level financing. On their own figures they would get grants/affiliation (126), HUD/bank (69), CDFI/NMTC (48),
+bonds (43), USDA (15) or "cannot assess" (43).
+
+**Cross-check against a federal list.** The Agency for Healthcare Research and Quality (AHRQ) publishes a
+[file linking hospitals to health systems](https://www.ahrq.gov/chsp/data-resources/compendium.html). Its 2023 file was
+compared with this tool's list.
+- It covered 2,984 of the 3,028 hospitals that were members then, and grouped 2,878 of them (96%) with another hospital
+  in this tool.
+- It was used only to choose which hospitals to check, never as proof, because it counts joint management as well as
+  ownership. The tool does not need the file to run.
+- **255 independents it ties to a system** were checked: 64 looked owned by one, 188 were not and 3 were unclear. 63 of
+  the 64 were added; for Oklahoma Center for Orthopedic & Multi-Specialty Surgery no source gives the size of the
+  owner's stake. One of the unclear ones, Ashtabula County Medical Center in Ohio, was added with its sister hospital,
+  Glenbeigh.
+- **106 members it groups with no other hospital here** were checked: 75 were right, 27 were not and 4 were unclear.
+  26 of the 27 are on the list in step 8, with 4 more found along the way. The other, Delta Medical Center in
+  Memphis, stays a member because its owner, Acadia, has other hospitals here.
+- **Effect:** 70 hospitals joined a system and 34 left one, so 104 primary matches changed. The 70 came from
+  grants/affiliation (24), HUD/bank (13), CDFI/NMTC (11), bonds (8), USDA (3) and "cannot assess" (11). The 34 went to
+  grants/affiliation (11), HUD/bank (8), USDA (7), CDFI/NMTC (5), bonds (2) and "cannot assess" (1). No stand-alone match
+  changed.
+
 Each hospital's `system_source` says how its membership is known. `reports/phase2_summary.md` lists the largest
 40 systems and a **"systems to check"** table: every system whose hospitals file under more than
 one chain number, which is where a wrong grouping would show up.
@@ -335,10 +360,20 @@ Known limits:
   On the hand-checked list, Shands Jacksonville and Overlake borrow through groups of their own, and nothing found
   shows that the State University of New York's three hospitals borrow together.
   Terrebonne General in Louisiana is a member only because its public district also owns a hospital that Ochsner runs.
-- **Some independents surely still belong to a system.** Only 196 were checked by hand.
-- **Unclear cases stay independent.** Ownership could not be settled for Fairfield Memorial (IL), Midwest Surgical (NE),
-  Methodist Hospital for Surgery (TX), EvergreenHealth's two hospitals (WA), Abbeville (SC), Crockett (TX) and two
-  Baylor joint ventures (Frisco and Las Colinas).
+- **Some independents may still belong to a system,** and some members may only be managed by theirs. Independents that
+  neither CMS nor AHRQ ties to another hospital were checked only if they were among the 100 largest. Members that both
+  AHRQ and this tool group together were not rechecked.
+- **AHRQ's file describes 2023**, and 95 hospitals (44 members and 51 independents, as counted before the check) are not
+  in it. Later sales are caught only where a source was found.
+- **Unclear cases stay as they were.**
+  - Still independent: Fairfield Memorial (IL), Midwest Surgical (NE), Methodist Hospital for Surgery (TX),
+    EvergreenHealth's two hospitals (WA), Abbeville (SC), Crockett (TX), Bethesda (OH), Community Memorial (NY), Surgical
+    Hospital of Oklahoma and Oklahoma Center for Orthopedic & Multi-Specialty Surgery.
+  - Still members: Winn Parish (LA), AD Hospital East (TX), Genesis (OH) and Franciscan Healthcare (NE).
+- **Some hand-checked calls are close.** Morrow County (OH) counts because OhioHealth's lease began on January 1, 2025.
+  Carthage and Claxton-Hepburn (NY) count as North Star Health hospitals on the weakest evidence of any added.
+  Slidell Memorial (LA) and Kimball (NE) do not, because they have joint operating agreements but keep their own owners.
+  Catholic Medical Center (NH) does not, because HCA bought it a month later, on February 1, 2025.
 - System names are whatever the home office filed, so one parent can appear under regional
   names (CommonSpirit shows as "COMMONSPIRIT HEALTH FKA CHI", "DIGNITY HEALTH", "CATHOLIC HEALTH
   INITIATIVES" and "COMMONSPIRIT MOUNTAIN REGION"). Membership is unaffected.
@@ -350,14 +385,16 @@ Known limits:
   Health System is grouped with BJC (they combined in 2024), and "Southeast Hospital" is the home
   office of the two Mercy hospitals in Cape Girardeau and Dexter, Missouri.
 
-**Missouri, as a check:** the home office steps give the same 59 system members among Missouri's
-99 hospitals as the earlier Missouri-only method (Mercy 15, BJC 14, SSM 7, HCA 5, CoxHealth 4,
-Mosaic 3, Community Health Systems 3, two each for Citizens Memorial, Freeman, Prime and
-University Health). At the time of that change every Missouri financial figure also matched.
-Ownership records add a 60th: Liberty Hospital, now part of the University of Kansas Health System.
+**Missouri, as a check:** when built, the home office steps gave the same 59 system members among Missouri's
+99 hospitals as the earlier Missouri-only method, and every Missouri financial figure matched. Missouri now has 60:
+- 57 through their home office: Mercy 15, BJC 14, SSM 7, HCA 5, CoxHealth 4, Mosaic 3, Community Health Systems 3, and
+  two each for Freeman, Prime and University Health.
+- Liberty Hospital, now part of the University of Kansas Health System, through ownership records.
+- St. Luke's Hospital in Chesterfield and St. Luke's Des Peres, through the hand-checked list.
+- The two Citizens Memorial hospitals are no longer counted (step 8).
 
-**Why it matters:** system hospitals' debt and interest often sit at the parent. Of the 2,453
-system hospitals with a stressed headroom figure, 682 show zero debt service of their own.
+**Why it matters:** system hospitals' debt and interest often sit at the parent. Of the 2,479
+system hospitals with a stressed headroom figure, 686 show zero debt service of their own.
 
 ### Multi-year figures (for HUD's three-year test)
 
@@ -419,9 +456,9 @@ every scenario, the bond rung and the sale-leaseback rung all start from it.
   counts non-operating income but leaves out unrealized gains, asset sales and extraordinary items. The cost
   report puts dividends and paper gains on one line, so they cannot be told apart. The average is this
   tool's stand-in, not a published rule.
-- **Effect:** 1,830 hospitals are capped, and $15.1B is left out. 76 primary matches are on a lower
-  rung than they would be without the cap: bonds has 64 instead of 87, HUD/bank 201 instead of 216, and grants/affiliation
-  466 instead of 435.
+- **Effect:** 1,830 hospitals are capped, and $15.1B is left out. 75 primary matches are on a lower
+  rung than they would be without the cap: bonds has 58 instead of 80, HUD/bank 196 instead of 211, and grants/affiliation
+  453 instead of 422.
 - **Switch:** `stress.non_operating_income_average_years`. 0 turns the cap off.
 
 What it gets wrong:
@@ -516,7 +553,7 @@ gives quotes the source of the threshold it used.
     shared balance sheets were, leaving 1,388. Estimating missing loan principal took 25 more, leaving
     1,363, and catching shared balance sheets that differ slightly took 2 more, leaving 1,361.
     Comparing with excluded hospitals took 1 more (Upper Chesapeake), leaving 1,360.
-  - Primary matches on this rung went from 152 to 289 (now 201), "if it stood alone" from 624 to 909 (now 880). The new
+  - Primary matches on this rung went from 152 to 289 (now 196), "if it stood alone" from 624 to 909 (now 880). The new
     primary matches came from CDFI/NMTC (76), USDA (40) and grants/affiliation (22), and 1 left.
   - **Government appropriations** are left out, because HUD counts them only at its discretion, when
     they have been received reliably. 147 hospitals fail the margin test but would meet it with them
@@ -558,13 +595,13 @@ gives quotes the source of the threshold it used.
   - When this rule was added, 589 hospitals met the rung (507 after the cap on non-operating income, and 497 now that missing
     loan principal is estimated), against 885 when only existing debt counted. No hospital gained it.
     Of the 296 that lost it, 96 have no debt payments and 200 have payments below the typical load.
-  - Primary matches on this rung went from 201 to 136 when this rule was added (now 64, after the later changes). Of those 65 hospitals, 28 moved to HUD/bank,
+  - Primary matches on this rung went from 201 to 136 when this rule was added (now 58, after the later changes). Of those 65 hospitals, 28 moved to HUD/bank,
     22 to CDFI/NMTC, 5 to USDA and 10 to grants/affiliation.
   - It is strict in one way: Fitch's medians describe an ordinary year, and here they are applied to the
     worst stress scenario. It is lenient in another: Fitch divides by total revenue, which is a little
     larger than net patient revenue.
-- **Positive headroom but no debt rung.** 56 independent hospitals are matched to grants/affiliation
-  even though their baseline headroom is positive. For 5 of them headroom also survives the stress
+- **Positive headroom but no debt rung.** 53 independent hospitals are matched to grants/affiliation
+  even though their baseline headroom is positive. For 4 of them headroom also survives the stress
   test; what they fail is HUD's margin floor. Hospital for Special Surgery in New York is one. Read those matches with care. (Before operating other income counted there were
   29, including Memorial Sloan Kettering, which now passes through HUD's turnaround exception.)
 - **If it stood alone** (`standalone_match`) is the highest rung a hospital qualifies for on its
@@ -574,8 +611,8 @@ gives quotes the source of the threshold it used.
 - **Alternates** are the other rungs it qualifies for. Each rung, met or not, gets a
   plain-English reason in `match_details`.
 - **Cannot assess:** hospitals with no baseline or no stressed headroom figure get no
-  standalone match: 715 of 4,444 hospitals. 575 of them are system members, whose primary
-  match is still system-level, which leaves 140 independent hospitals with no match at all.
+  standalone match: 715 of 4,444 hospitals. 585 of them are system members, whose primary
+  match is still system-level, which leaves 130 independent hospitals with no match at all.
 - **Estimated rent** for rung 6 is the larger of two figures:
   1. 7.05% (an average healthcare property yield) × the net book value of fixed assets;
   2. 5% of net patient revenue. Medical Properties Trust, a hospital landlord, says its rent

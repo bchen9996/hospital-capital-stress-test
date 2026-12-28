@@ -357,7 +357,7 @@ def test_balance_sheet_shared_with_an_excluded_hospital_is_caught_without_making
     assert cleaned["ccn"].tolist() == ["1", "3"] and cleaned["notes_payable"].isna().tolist() == [True, False]
     out = phase2["with_systems"](cleaned, {"chain_aliases": {}, "name_aliases": {}, "ignore_names": [],
                                            "min_hospitals": 2, "use_ownership_records": False,
-                                           "confirmed_members": {}}, pd.DataFrame())
+                                           "confirmed_members": {}, "not_members": {}}, pd.DataFrame())
     assert not out["system_member"].any()
     table = systems.shared_balance_sheet_table(out)
     assert table[["system_name", "also_filed_by_excluded_hospital"]].values.tolist() == [["(independent)", "MIND (PH)"]]
@@ -368,7 +368,7 @@ def test_phase2_joins_shared_balance_sheets_into_systems_and_reports_it() -> Non
     hospitals = _drop_shared(_campuses()).assign(
         ccn=["1", "2", "3"], hospital_name=["A", "B", "C"], home_office_name=[None, None, "SOLO"], home_office_chain=None)
     sys_cfg = {"chain_aliases": {}, "name_aliases": {}, "ignore_names": [], "min_hospitals": 2,
-               "use_ownership_records": False, "confirmed_members": {}}
+               "use_ownership_records": False, "confirmed_members": {}, "not_members": {}}
     out = phase2["with_systems"](hospitals, sys_cfg, pd.DataFrame())
     assert out["system_member"].tolist() == [True, True, False]
     assert out["system_source"].tolist()[:2] == ["shared balance sheet"] * 2
@@ -383,11 +383,30 @@ def test_phase2_uses_ownership_records_only_when_told_to() -> None:
     owners = pd.DataFrame({"ccn": ["1", "2"], "owner_id": "p", "owner_name": "PARENT INC", "relation": "owner",
                            "ownership_percent": 100.0})
     sys_cfg = {"chain_aliases": {}, "name_aliases": {}, "ignore_names": [], "min_hospitals": 2,
-               "min_ownership_percent": 50, "confirmed_members": {"3": "By Hand"}}
+               "min_ownership_percent": 50, "confirmed_members": {"3": "By Hand"},
+               "not_members": {}}
     on = phase2["with_systems"](hospitals, {**sys_cfg, "use_ownership_records": True}, owners)
     off = phase2["with_systems"](hospitals, {**sys_cfg, "use_ownership_records": False}, owners)
     assert on["system_name"].tolist() == ["PARENT INC", "PARENT INC", "By Hand"]
     assert off["system_member"].tolist() == [False, False, True] and off["linking_owner"].isna().all()
+    # PARENT INC is no parent of hospital 1, which leaves hospital 2 as its only one
+    rejected = phase2["with_systems"](
+        hospitals, {**sys_cfg, "use_ownership_records": True, "not_members": {"1": "management only"}}, owners)
+    assert rejected["system_member"].tolist() == [False, False, True]
+
+
+def test_a_hospital_that_is_not_a_member_still_joins_through_a_shared_balance_sheet() -> None:
+    phase2 = runpy.run_path(str(Path(__file__).parents[1] / "scripts" / "phase2.py"))
+    hospitals = _drop_shared(_campuses()).assign(ccn=["1", "2", "3"], hospital_name=["A", "B", "C"], state="GA",
+                                                 home_office_name="ACME", home_office_chain=None)
+    not_members = {"1": "management only", "3": "left in 2023"}
+    out = phase2["with_systems"](hospitals, {
+        "chain_aliases": {}, "name_aliases": {}, "ignore_names": [], "min_hospitals": 2,
+        "use_ownership_records": False, "confirmed_members": {}, "not_members": not_members}, pd.DataFrame())
+    assert out["system_source"].tolist()[:2] == ["shared balance sheet"] * 2 and not out["system_member"].iloc[2]
+    table = systems.rejected_members_table(out, not_members)
+    assert table["why it is not a parent"].tolist() == ["management only", "left in 2023"]
+    assert table["home office filed"].tolist() == ["ACME"] * 2 and table["system now"].iloc[1] == "(independent)"
 
 
 def test_phase2_still_runs_with_the_shared_balance_sheet_rule_off() -> None:
@@ -403,7 +422,7 @@ def test_phase2_still_runs_with_the_shared_balance_sheet_rule_off() -> None:
                                     "shared_balance_sheet_is_missing": False})
     out = phase2["with_systems"](cleaned, {"chain_aliases": {}, "name_aliases": {}, "ignore_names": [],
                                            "min_hospitals": 2, "use_ownership_records": False,
-                                           "confirmed_members": {}}, pd.DataFrame())
+                                           "confirmed_members": {}, "not_members": {}}, pd.DataFrame())
     assert not out["system_member"].any() and out["system_source"].isna().all()
     assert systems.shared_balance_sheet_table(out).empty
 

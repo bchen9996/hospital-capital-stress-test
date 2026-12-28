@@ -251,7 +251,7 @@ def test_capped_hospital_explains_its_cash_flow() -> None:
     from streamlit.testing.v1 import AppTest
 
     app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=60).run()
-    pick = next(o for o in picker(app, HOSPITAL_PICKER).options if o.endswith("(260179)"))  # St. Luke's, capped
+    pick = next(o for o in picker(app, HOSPITAL_PICKER).options if o.endswith("(260141)"))  # capped, independent
     picker(app, HOSPITAL_PICKER).set_value(pick).run()
     assert not app.exception
     assert any(caption.value.startswith("The stress test starts from") for caption in app.caption)

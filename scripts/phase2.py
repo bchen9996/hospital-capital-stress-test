@@ -73,12 +73,12 @@ def principal_section(result: pd.DataFrame, note: str) -> str:
             + f"\n\nReported = short-term notes and loans. Where they are zero, principal is {note}.")
 
 
-def summary(result: pd.DataFrame, review: pd.DataFrame, shared: pd.DataFrame, added: pd.DataFrame, interest_note: str,
-            principal_note: str, counted: list[str]) -> str:
+def summary(result: pd.DataFrame, review: pd.DataFrame, shared: pd.DataFrame, added: pd.DataFrame,
+            rejected: pd.DataFrame, interest_note: str, principal_note: str, counted: list[str]) -> str:
     """Markdown summary: coverage and spread of each metric, systems, states, and flag counts.
 
     `shared` lists the groups of hospitals that filed one balance sheet, and `added` the system members found
-    from ownership records or by hand.
+    from ownership records or by hand. `rejected` lists the hospitals whose home office is not a parent.
     `interest_note` says which rate estimated missing interest, and where it came from; `principal_note`
     says how missing loan principal was estimated (from principal_share).
     `counted` lists the kinds of other income that count as operating revenue.
@@ -117,6 +117,9 @@ def summary(result: pd.DataFrame, review: pd.DataFrame, shared: pd.DataFrame, ad
         "## System members their home office did not place\n\n"
         "Most name none. Found from ownership records or the hand-checked list. Read this for wrong links.\n\n"
         + (added.to_markdown(index=False) if len(added) else "_None._"),
+        "## Home offices that are not a parent\n\n"
+        "Checked by hand: `systems.not_members` in config.yaml, which gives the sources.\n\n"
+        + (rejected.to_markdown(index=False) if len(rejected) else "_None._"),
         "## Hospitals that filed the same balance sheet\n\n"
         "Several large balance sheet figures agree, apart from rounding (see "
         "`metrics.shared_balance_sheet_is_missing` in config.yaml), so the figures cover all of them. Every line "
@@ -151,14 +154,17 @@ def clean_year(reports: pd.DataFrame, scope: dict, m: dict) -> pd.DataFrame:
 
 def with_systems(selected: pd.DataFrame, sys_cfg: dict, owners: pd.DataFrame) -> pd.DataFrame:
     """Health-system membership: from home offices, then ownership records, the hand-checked list and
-    shared balance sheets. Each step only adds hospitals that the ones before it left out.
+    shared balance sheets. Each step only adds hospitals that the ones before it left out. The first two
+    skip the hospitals in `not_members`.
 
     `owners` is Phase 1's hospital_owners table. `selected` must be every in-scope hospital nationwide,
     so a state filter cannot hide a system's other hospitals.
     """
+    rejected = list(sys_cfg["not_members"] or {})
     assigned = systems.assign_systems(selected, sys_cfg["chain_aliases"], sys_cfg["name_aliases"],
-                                      sys_cfg["ignore_names"], sys_cfg["min_hospitals"])
+                                      sys_cfg["ignore_names"], sys_cfg["min_hospitals"], rejected)
     if sys_cfg["use_ownership_records"]:
+        owners = owners[~owners["ccn"].isin(rejected)]
         assigned = systems.add_owner_links(assigned, owners, sys_cfg["min_ownership_percent"],
                                            sys_cfg["min_hospitals"], sys_cfg["name_aliases"])
     else:
@@ -287,7 +293,9 @@ def main() -> None:
     result.merge(hist.wide_columns(years), on="ccn", how="left").to_csv(report_dir / "phase2_metrics.csv", index=False)
     (report_dir / "phase2_summary.md").write_text(
         summary(result, systems.review_table(result), systems.shared_balance_sheet_table(selected),
-                systems.added_members_table(result), interest_note, principal_note, m["counted_other_income"]) + "\n\n"
+                systems.added_members_table(result),
+                systems.rejected_members_table(result, cfg["systems"]["not_members"]),
+                interest_note, principal_note, m["counted_other_income"]) + "\n\n"
         + history_section(result, years, {**notes, latest_year: interest_note}, needed) + "\n\n"
         + cap_section(result, years, cap_years), encoding="utf-8")
     print(f"Estimated interest uses {interest_note}.")

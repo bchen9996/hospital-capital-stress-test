@@ -17,11 +17,15 @@ add_owner_links (the same legal entity or majority owner in Medicare's ownership
 add_confirmed_members (a hand-checked list in config.yaml) and add_shared_balance_sheets
 (hospitals that file the same balance sheet are one organization).
 
+`not_members` in config.yaml lists hospitals whose home office or owner on record turned out not to be a
+parent, such as a management company. The first two steps skip them.
+
 Counts are meant to be taken over every in-scope hospital in the country, before any
 state filter, so a system with one hospital in the chosen states is still recognised.
 """
 
 import re
+from collections.abc import Collection
 
 import pandas as pd
 
@@ -98,6 +102,7 @@ def assign_systems(
     name_aliases: dict[str, str],
     ignore_names: list[str],
     min_hospitals: int,
+    not_members: Collection[str] = (),
 ) -> pd.DataFrame:
     """Add `system_name` (blank unless a member), `system_member` (bool) and `system_source` to each hospital.
 
@@ -105,13 +110,17 @@ def assign_systems(
     nationwide so the counts are complete; filter to states afterwards. A name containing
     an `ignore_names` keyword is treated as blank (some hospitals typed their Medicare
     contractor's name instead of a home office).
+
+    The home office of a hospital in `not_members` (CCNs) is treated as blank too, before anything is counted:
+    a hospital that shared it with that one alone is then not a member either, unless an alias names its system.
     """
     out = df.copy()
+    rejected = out["ccn"].isin(list(not_members))
     chain_aliases = {clean_chain(str(k)): v for k, v in (chain_aliases or {}).items()}
     raw_names = out["home_office_name"].where(
-        ~out["home_office_name"].map(lambda n: is_ignored(n, ignore_names or [])))
+        ~out["home_office_name"].map(lambda n: is_ignored(n, ignore_names or [])) & ~rejected)
     names = raw_names.map(clean_name)
-    chains = out["home_office_chain"].map(clean_chain)
+    chains = out["home_office_chain"].where(~rejected).map(clean_chain)
     keys = [group_key(n, c, chain_aliases, name_aliases or {}) for n, c in zip(raw_names, chains)]
     groups = pd.Series([k for k, _ in keys], index=out.index, dtype=object)
     aliased = pd.Series([a for _, a in keys], index=out.index, dtype=bool)
@@ -238,6 +247,18 @@ def added_members_table(df: pd.DataFrame) -> pd.DataFrame:
     table = added.assign(label=label).groupby(["system_name", "system_source"]).agg(
         hospitals=("ccn", "size"), names=("label", "; ".join))
     return table.reset_index()
+
+
+def rejected_members_table(df: pd.DataFrame, not_members: dict[str, str]) -> pd.DataFrame:
+    """Hospitals on the `not_members` list (ccn -> reason): the home office each filed, why it is not counted, and
+    the system the hospital is in anyway, if another step placed it."""
+    listed = df[df["ccn"].isin(list(not_members or {}))].sort_values(["state", "hospital_name"])
+    return pd.DataFrame({
+        "hospital": listed["hospital_name"] + " (" + listed["state"] + ")",
+        "home office filed": listed["home_office_name"].fillna("(none)"),
+        "why it is not a parent": listed["ccn"].map(not_members or {}),
+        "system now": listed["system_name"].fillna("(independent)"),
+    }).reset_index(drop=True)
 
 
 def review_table(df: pd.DataFrame) -> pd.DataFrame:

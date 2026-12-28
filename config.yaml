@@ -147,37 +147,66 @@ systems:
   # hospital joins a system when it and at least min_hospitals - 1 other in-scope hospitals have the same legal
   # entity, or the same organization as an owner of more than min_ownership_percent (direct or indirect).
   use_ownership_records: true
-  # ASSUMPTION: only a majority owner is a parent. At 80 percent, 19 fewer hospitals would be members; counting
-  # every stake of 5 percent or more would add 32. "Operational/managerial control" is ignored because it also
+  # ASSUMPTION: only a majority owner is a parent. At 80 percent, 18 fewer hospitals would be members; counting
+  # every stake of 5 percent or more would add 26. "Operational/managerial control" is ignored because it also
   # covers companies that only run a hospital under contract.
   min_ownership_percent: 50
   # Hand-checked: hospitals the records miss, where a public source shows that the system owns or controls the
   # hospital and at least one other in-scope hospital. Judged as of early 2025. CCN (keep the quotes) -> system.
-  # Checked: hospitals CMS links to another only by "control", and the 100 largest that were still independent.
+  # Checked: hospitals CMS links to another only by "control", the 100 largest that were still independent, and
+  # independents that AHRQ's 2023 hospital linkage file ties to a system (a lead only, never the proof).
   # Unclear cases are left out, and so stay independent: see "Health systems" in the README.
   confirmed_members:
     "341322": ADVENTHEALTH  # ST LUKES HOSPITAL (NC): https://info.ncdhhs.gov/dhsr/coneed/reviews/2024/jun/4467-Polk-St-Luke-Hospital-943469-No-Review-CORRECTED.pdf
+    "050608": ADVENTIST HEALTH  # DELANO REGIONAL MED. CTR. (CA): https://oag.ca.gov/system/files/media/drmc-public-notice-and-request-for-2nd-amendment.pdf
+    "050002": ALAMEDA HEALTH SYSTEM  # ST ROSE HOSPITAL (CA): https://www.alamedahealthsystem.org/st-rose-hospital-news-2024/
+    "050783": American Advanced Management  # COLUSA MEDICAL CENTER (CA): https://kffhealthnews.org/health-industry/modesto-company-madera-hospital-takeover-newsom-hearing/
+    "051306": American Advanced Management  # GLENN MEDICAL CENTER (CA): https://kffhealthnews.org/health-industry/modesto-company-madera-hospital-takeover-newsom-hearing/
+    "051338": American Advanced Management  # COALINGA REGIONAL MEDICAL CENTER (CA): https://kffhealthnews.org/health-industry/modesto-company-madera-hospital-takeover-newsom-hearing/
+    "340123": AMERICAN HEALTHCARE SYSTEMS CORP INC  # AMERICAN HEALTHCARE SYSTEMS (NC): https://www.theassemblync.com/news/health/healthcare/mike-sarian-randolph-hospital-lawsuits/
+    "450469": AMERICAN HEALTHCARE SYSTEMS CORP INC  # WILSON N JONES REGIONAL MEDICAL CTR (TX): https://elevenflo.com/cases/sherman-grayson-hospital-llc-2498/analysis
     "420011": AnMed  # CANNON MEMORIAL HOSPITAL (SC): https://anmed.org/about/history
     "420027": AnMed  # ANMED HEALTH (SC): https://anmed.org/about/history
     "330090": Arnot Health  # ARNOT-OGDEN MEDICAL CENTER (NY): https://cayugahealth.org/arnot-health-and-cayuga-health-announce-affliation/
     "330144": Arnot Health  # IRA DAVENPORT MEMORIAL HOSPITAL  INC (NY): https://cayugahealth.org/arnot-health-and-cayuga-health-announce-affliation/
+    "360125": Ashtabula County Medical Center  # ASHTABULA COUNTY MEDICAL CENTER (OH): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202523149349304697_public.xml
+    "360245": Ashtabula County Medical Center  # GLENBEIGH HEALTH SOURCES (OH): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202523149349304697_public.xml
+    "450422": BAYLOR SCOTT WHITE HEALTH  # BAYLOR MEDICAL CENTER AT UPTOWN (TX): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202511339349307906_public.xml
+    "450853": BAYLOR SCOTT WHITE HEALTH  # BAYLOR MEDICAL CENTER AT FRISCO (TX): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202511339349307906_public.xml
     "450864": BAYLOR SCOTT WHITE HEALTH  # TEXAS SPINE AND JOINT HOSPITAL (TX): https://tylerpaper.com/?p=774497
+    "450874": BAYLOR SCOTT WHITE HEALTH  # BAYLOR SURGICAL HOSPITAL LAS COLINAS (TX): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202511339349307906_public.xml
+    "670049": BAYLOR SCOTT WHITE HEALTH  # NORTH CENTRAL SURGICAL HOSPITAL (TX): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202511339349307906_public.xml
+    "670060": BAYLOR SCOTT WHITE HEALTH  # BAYLOR SCOTT AND WHITE MC AT SUNNYVA (TX): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202511339349307906_public.xml
+    "670067": BAYLOR SCOTT WHITE HEALTH  # BAYLOR ORTHOPEDIC AND SPINE HOSPITAL (TX): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202511339349307906_public.xml
     "670076": BAYLOR SCOTT WHITE HEALTH  # HERITAGE PARK SURGICAL HOSPITAL (TX): https://fdpclearinghouse.org/file/get?id=4886
     "270012": Benefis Health System  # BENEFIS HOSPITALS  INC. (MT): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202513219349319191_public.xml
     "220031": BMC Health System  # BOSTON MEDICAL CENTER (MA): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202522279349301107_public.xml
     "490024": CARILION CLINIC  # CARILION MEDICAL CENTER (VA): https://fac.procurementexpress.com/audits/310496
     "490042": CARILION CLINIC  # CARILION NEW RIVER VALLEY MED CENTER (VA): https://fac.procurementexpress.com/audits/310496
+    "330307": Cayuga Health System  # CAYUGA MEDICAL CENTER AT ITHACA (NY): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202533219349302678_public.xml
+    "331313": Cayuga Health System  # SCHUYLER HOSPITAL (NY): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202533219349302678_public.xml
     "050351": Cedars-Sinai Health System  # TORRANCE MEMORIAL MEDICAL CENTER (CA): https://www.cedars-sinai.edu/content/dam/cedars-sinai/research/documents/research-admin/audit-fy2023.pdf
     "050438": Cedars-Sinai Health System  # HUNTINGTON HOSPITAL (CA): https://www.cedars-sinai.edu/content/dam/cedars-sinai/research/documents/research-admin/audit-fy2023.pdf
     "050625": Cedars-Sinai Health System  # CEDARS-SINAI MEDICAL CENTER (CA): https://www.cedars-sinai.edu/content/dam/cedars-sinai/research/documents/research-admin/audit-fy2023.pdf
+    "050740": Cedars-Sinai Health System  # CEDARS-SINAI MARINA HOSPITAL (CA): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202441359349310394_public.xml
     "080001": ChristianaCare  # CHRISTIANA CARE HEALTH SYSTEM (DE): https://hscrc.maryland.gov/Documents/Strong%20als%20Folder/Audited%20Financials%20-%20ar-rev/FY%202024/ChristianaCare%20Union%20of%20Cecil%20%20FY2024%20AFS.pdf
     "210032": ChristianaCare  # UNION HOSPITAL OF CECIL COUNTY (MD): https://health.maryland.gov/pharmacy/docs/FormalOrders/U/Union%20Hospital%20of%20Cecil%20County%20Pharmacy%20%20%20%201-29-24.pdf
     "050146": City of Hope  # CITY OF HOPE NATIONAL MEDICAL CTR (CA): https://www.fdpclearinghouse.org/file/get?id=5021
     "500021": COMMONSPIRIT HEALTH  # ST CLARE HOSPITAL (WA): https://doh.wa.gov/sites/default/files/2024-03/CN24-20.pdf
+    "300001": CONCORD REGIONAL HEALTHCARE  # CONCORD HOSPITAL  INC. (NH): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202541819349300929_public.xml
     "310011": Cooper University Health Care  # CAPE REGIONAL MEDICAL CENTER (NJ): https://whyy.org/articles/cooper-health-cape-regional-hospital-new-jersey/
     "310014": Cooper University Health Care  # COOPER UNIVERSITY HOSPITAL (NJ): https://whyy.org/articles/cooper-health-cape-regional-hospital-new-jersey/
+    "301308": Dartmouth Health  # VALLEY REGIONAL HOSPITAL (NH): https://dartmouth-health.org/sites/default/files/2024-08/VRHC-Final.pdf
+    "201305": Down East Community Hospital  # CALAIS COMMUNITY HOSPITAL (ME): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202543179349302674_public.xml
+    "201311": Down East Community Hospital  # DOWN EAST COMMUNITY HOSPITAL (ME): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202543179349302674_public.xml
     "110082": Emory Healthcare  # ST. JOSEPHS OF ATLANTA (GA): https://www.beckershospitalreview.com/hospital-transactions-and-valuation/trinity-health-sells-stake-in-emory-jv-for-300m/
     "110230": Emory Healthcare  # EMORY JOHNS CREEK HOSPITAL (GA): https://www.beckershospitalreview.com/hospital-transactions-and-valuation/trinity-health-sells-stake-in-emory-jv-for-300m/
+    "010099": Escambia County Health Care Authority  # D W MCMILLAN MEMORIAL HOSPITAL (AL): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202502279349300545_public.xml
+    "010169": Escambia County Health Care Authority  # ATMORE COMMUNITY HOSPITAL (AL): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202502279349300545_public.xml
+    "390168": EXCELA HEALTH  # BUTLER MEMORIAL HOSPITAL (PA): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202501349349303525_public.xml
+    "251306": FORREST COUNTY GENERAL HOSPITAL  # PERRY COUNTY GENERAL HOSPITAL (MS): https://www.mshospitaltransparency.com/media/wx5lyw2m/fy24-fgh-audited-financials.pdf
+    "251324": FORREST COUNTY GENERAL HOSPITAL  # WALTHALL COUNTY GENERAL HOSPITAL (MS): https://www.mshospitaltransparency.com/media/wx5lyw2m/fy24-fgh-audited-financials.pdf
+    "190125": FRANCISCAN MISSIONARIES OF OUR LADY  # ST. FRANCIS MEDICAL CENTER (LA): https://lla.la.gov/publicreports.nsf/0/2468fe995fff90fd86258c2100675594/$file/00006b3b.pdf
     "190312": FRANCISCAN MISSIONARIES OF OUR LADY  # OUR LADY OF THE ANGELS HOSPITAL MC (LA): CMS Hospital All Owners, January 2025 (100 percent direct owner)
     "520177": Froedtert ThedaCare Health  # FROEDTERT MEM. LUTHERAN HOSPT. (WI): https://oci.wi.gov/Documents/Companies/FINAcqNHICFINStatmentFroedtert2022-2021.pdf
     "100017": Halifax Health  # HALIFAX MEDICAL CENTER (FL): https://flauditor.gov/pages/specialdistricts_efile%20rpts/2025%20halifax%20hospital%20medical%20center.pdf
@@ -187,33 +216,54 @@ systems:
     "220095": Heywood Healthcare  # HENRY HEYWOOD MEMORIAL HOSPITAL (MA): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202402279349303145_public.xml
     "221303": Heywood Healthcare  # ATHOL MEMORIAL HOSPITAL (MA): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202402279349303145_public.xml
     "140187": HOSPITAL SISTERS HEALTH SYSTEM  # ST. ELIZABETH HOSPITAL (IL): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202411319349304396_public.xml
+    "010061": Huntsville Hospital Health System  # HIGHLANDS MEDICAL CENTER (AL): https://alaleg.gov/files/pdf/eopa/audit_reports/25__151_25-151-CPA-HCA%20of%20the%20City%20of%20Huntsville-24.pdf
     "440102": Huntsville Hospital Health System  # LINCOLN MEDICAL CENTER (TN): http://www.huntsvillehospital.org/community-events/news-publications/item/lincoln-health-system-joins-huntsville-hospital-health-system
+    "010052": Ivy Creek Healthcare  # LAKE MARTIN COMMUNITY HOSPITAL (AL): https://www.wvasfm.org/wvas-local/2023-04-20/elmore-community-hospital-vigil
+    "010097": Ivy Creek Healthcare  # ELMORE COMMUNITY HOSPITAL (AL): https://www.wvasfm.org/wvas-local/2023-04-20/elmore-community-hospital-vigil
     "330005": Kaleida Health  # KALEIDA HEALTH (NY): https://fac.procurementexpress.com/audits/384242
     "330103": Kaleida Health  # UPPER ALLEGHENY HEALTH SYSTEM (NY): https://fac.procurementexpress.com/audits/384242
+    "390198": LECOM Health  # MILLCREEK COMMUNITY HOSPITAL (PA): IRS Form 990 202621349349302417, in https://apps.irs.gov/pub/epostcard/990/xml/2026/2026_TEOS_XML_05B.zip
+    "391308": LECOM Health  # CORRY MEMORIAL HOSPITAL (PA): IRS Form 990 202631349349302028, in https://apps.irs.gov/pub/epostcard/990/xml/2026/2026_TEOS_XML_05B.zip
     "390133": LEHIGH VALLEY HEALTH NETWORK  # LEHIGH VALLEY (PA): https://www.jeffersonhealth.org/content/dam/health2021/documents/financial/tjuh-financial-statements/tjuh-audited-financial-statements-2025.pdf
+    "390185": LEHIGH VALLEY HEALTH NETWORK  # LEHIGH VALLEY HOSPITAL-HAZLETON (PA): IRS Form 990 202631329349303383, in https://apps.irs.gov/pub/epostcard/990/xml/2026/2026_TEOS_XML_05B.zip
     "210023": Luminis Health  # ANNE ARUNDEL MEDICAL CENTER INC. (MD): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202511219349300841_public.xml
     "210051": Luminis Health  # DOCTORS COMMUNITY HOSPITAL (MD): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202511219349300841_public.xml
     "100151": Mayo Clinic  # MAYO CLINIC FLORIDA (FL): https://pdf.guidestar.org/PDF_Images/2022/416/011/2022-416011702-202343189349313034-9.pdf
     "330014": MediSys Health Network  # JAMAICA HOSPITAL MEDICAL CENTER (NY): https://www.health.ny.gov/facilities/public_health_and_health_planning_council/meetings/2023-03-30/docs/jamaica_hospital_medical_center.pdf
     "330193": MediSys Health Network  # FLUSHING HOSPITAL MEDICAL CENTER (NY): https://www.health.ny.gov/facilities/public_health_and_health_planning_council/meetings/2023-03-30/docs/jamaica_hospital_medical_center.pdf
+    "360147": Memorial Health System (Marietta)  # MARIETTA MEMORIAL HOSPITAL (OH): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202612299349301566_public.xml
+    "361319": Memorial Health System (Marietta)  # SELBY GENERAL HOSPITAL (OH): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202642299349300849_public.xml
+    "511304": Memorial Health System (Marietta)  # SISTERSVILLE GENERAL HOSPITAL (WV): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202632299349301608_public.xml
+    "450860": MEMORIAL HERMANN HEALTH SYSTEM  # MEMORIAL HERMANN FIRST COLONY (TX): CMS Hospital All Owners, January 2025, and Form 990 of Memorial Hermann Health System
     "330024": Mount Sinai Health System  # MOUNT SINAI HOSPITAL (NY): https://health.ny.gov/facilities/public_health_and_health_planning_council/meetings/2016-05-19/docs/agenda_addendum.pdf
     "330046": Mount Sinai Health System  # MOUNT SINAI ST. LUKES ROOSEVELT HOSP (NY): https://health.ny.gov/facilities/public_health_and_health_planning_council/meetings/2016-05-19/docs/agenda_addendum.pdf
+    "330100": Mount Sinai Health System  # NEW YORK EYE AND EAR INFIRMARY (NY): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202513199349303051_public.xml
     "330169": Mount Sinai Health System  # MOUNT SINAI HEALTH SYSTEM-BETH ISRAE (NY): https://health.ny.gov/facilities/public_health_and_health_planning_council/meetings/2023-02-09/docs/annual_full_council_agenda.pdf
     "330198": Mount Sinai Health System  # SOUTH NASSAU COMMUNITIES HOSPITAL (NY): https://www.mountsinai.org/about/newsroom/2018/state-committee-approves-mount-sinai-as-south-nassaus-active-parent-jonathan-lamantia
     "500051": MULTICARE HEALTH SYSTEM  # OVERLAKE HOSPITAL MEDICAL CENTER (WA): https://www.oregon.gov/oha/HPA/HP/Form%20A%20Page%20Docs/FA-03%20Q1%202025%20MC%20Financials.pdf
     "330055": NewYork-Presbyterian  # NEWYORK-PRESBYTERIAN/QUEENS (NY): https://www.health.ny.gov/facilities/public_health_and_health_planning_council/meetings/2024-01-25/docs/attachment.pdf
     "330101": NewYork-Presbyterian  # NEW YORK PRESBYTERIAN HOSPITAL (NY): https://www.health.ny.gov/facilities/public_health_and_health_planning_council/meetings/2024-01-25/docs/attachment.pdf
+    "330267": NewYork-Presbyterian  # NEW YORK PRESBYTERIAN HUDSON VALLEY (NY): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202503169349302525_public.xml
+    "330211": North Star Health Alliance  # CLAXTON HEPBURN MEDICAL CENTER (NY): https://www.guidestar.org/profile/150622079
+    "331318": North Star Health Alliance  # CARTHAGE AREA HOSPITAL (NY): https://www.guidestar.org/profile/150622079
     "110029": Northeast Georgia Health System  # NORTHEAST GEORGIA MEDICAL CENTER (GA): https://www.nghs.com/wp-content/uploads/2025/06/ngmc-financial-statement-2024.pdf
     "110041": Northeast Georgia Health System  # NGMC HABERSHAM (GA): https://www.nghs.com/wp-content/uploads/2025/06/nghs-consolidated-financial-statement-2024.pdf
     "110045": Northeast Georgia Health System  # NGMC BARROW (GA): https://www.nghs.com/wp-content/uploads/2025/06/nghs-consolidated-financial-statement-2024.pdf
     "110237": Northeast Georgia Health System  # NGMC LUMPKIN  LLC (GA): https://www.nghs.com/wp-content/uploads/2025/06/ngmc-financial-statement-2024.pdf
+    "361313": OHIOHEALTH  # MORROW COUNTY HOSPITAL (OH): https://morrowcountysentinel.com/?p=50296
     "180004": Owensboro Health  # MUHLENBERG COMMUNITY HOSPITAL (KY): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202440829349300129_public.xml
     "180038": Owensboro Health  # OWENSBORO HEALTH REGIONAL HOSPITAL (KY): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202420829349300072_public.xml
     "180070": Owensboro Health  # OWENSBORO HEALTH TWIN LAKES MEDICAL (KY): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202420829349300072_public.xml
     "450162": PROVIDENCE HEALTH SERVICES  # GRACE MEDICAL CENTER (TX): https://www.chausa.org/news-and-publications/publications/catholic-health-world/archives/june-15-2018/covenant-celebrates-its-centennial
+    "371318": RURAL WELLNESS HEALTHCARE LLC  # FAIRFAX COMMUNITY HOSPITAL (OK): CMS Hospital All Owners, January 2025 (same owner as Stroud and Anadarko)
     "310027": RWJBARNABAS HEALTH  # TRINITAS HOSPITAL (NJ): https://njbiz.com/its-official-trinitas-regional-medical-center-joins-rwjbarnabas-health/
+    "330157": Samaritan Health (Watertown)  # SAMARITAN MEDICAL CENTER (NY): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202513109349303571_public.xml
+    "331307": Samaritan Health (Watertown)  # CLIFTON-FINE HOSPITAL (NY): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202513109349303571_public.xml
     "140018": Sinai Chicago  # MOUNT SINAI HOSPITAL MEDICAL CENTER (IL): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202521359349311472_public.xml
     "140133": Sinai Chicago  # HOLY CROSS HOSPITAL (IL): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202521359349311442_public.xml
+    "440218": ST THOMAS HEALTH SERVICES  # THE CENTER FOR SPINAL SURGERY (TN): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202401359349308490_public.xml
+    "260176": "St. Luke's Hospital (Chesterfield)"  # ST. LUKES DES PERES HOSPITAL (MO): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202531339349307023_public.xml
+    "260179": "St. Luke's Hospital (Chesterfield)"  # ST. LUKES HOSPITAL (MO): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202531339349307023_public.xml
     "050283": Stanford Health Care  # STANFORD HEALTH CARE TRI-VALLEY (CA): https://stanfordhealthcare.org/content/dam/SHC/about-us/bondholder-information/docs/FY25-Annual-Disclosure-Report---with-AFS.pdf
     "050441": Stanford Health Care  # STANFORD HEALTH CARE (CA): https://stanfordhealthcare.org/content/dam/SHC/about-us/bondholder-information/docs/FY25-Annual-Disclosure-Report---with-AFS.pdf
     "330241": State University of New York  # UNIVERSITY HOSPITAL AT SYRACUSE (NY): https://sucf.suny.edu/about/community-impact/health-care
@@ -221,8 +271,25 @@ systems:
     "330393": State University of New York  # STONY BROOK UNIVERSITY HOSPITAL (NY): https://sucf.suny.edu/about/community-impact/health-care
     "180017": T.J. Regional Health  # T.J. SAMSON COMMUNITY HOSPITAL (KY): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202512119349300506_public.xml
     "180149": T.J. Regional Health  # TJ HEALTH COLUMBIA (KY): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202442089349300004_public.xml
+    "011306": Tanner Health System  # TANNER MEDICAL CENTER ALABAMA  INC. (AL): https://www.tanner.org/upload/docs/Community%20Impact/2024%20FS%20-%20Tanner%20(Secured).pdf
+    "110011": Tanner Health System  # TANNER MEDICAL CENTER (GA): https://www.tanner.org/upload/docs/Community%20Impact/2024%20FS%20-%20Tanner%20(Secured).pdf
+    "110015": Tanner Health System  # TANNER MEDICAL CENTER-VILLA RICA (GA): https://www.tanner.org/upload/docs/Community%20Impact/2024%20FS%20-%20Tanner%20(Secured).pdf
+    "111320": Tanner Health System  # HIGGINS GENERAL HOSPITAL (GA): https://www.tanner.org/upload/docs/Community%20Impact/2024%20FS%20-%20Tanner%20(Secured).pdf
+    "030107": TENET HEALTHCARE CORPORATION  # AZ SPINE & JOINT HOSPITAL (AZ): https://www.sec.gov/Archives/edgar/data/70318/000007031825000009/thc-20241231x10kex21.htm
+    "390316": TENET HEALTHCARE CORPORATION  # SURGICAL INSTITUTE OF READING (PA): https://www.sec.gov/Archives/edgar/data/70318/000007031825000009/thc-20241231x10kex21.htm
+    "450774": TENET HEALTHCARE CORPORATION  # TOPS SURGICAL SPECIALTY HOSPITAL (TX): https://www.sec.gov/Archives/edgar/data/70318/000007031825000009/thc-20241231x10kex21.htm
+    "670054": TENET HEALTHCARE CORPORATION  # FOUNDATION SURGICAL OF SAN ANTONIO (TX): https://www.sec.gov/Archives/edgar/data/70318/000007031825000009/thc-20241231x10kex21.htm
+    "190241": "TERREBONNE PARISH HOSPITAL SERVICE DISTRICT #1"  # PHYSICIANS MEDICAL CENTER (LA): CMS Hospital All Owners, January 2025
+    "330277": THE GUTHRIE CLINIC  # CORNING HOSPITAL (NY): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202601319349302735_public.xml
+    "140191": THE UNIVERSITY OF CHICAGO MEDICAL CENTER  # INGALLS MEMORIAL HOSPITAL (IL): https://www.uchicagomedicine.org/forefront/news/uchicago-medicine-ingalls-health-system-complete-merger
+    "080006": TidalHealth  # NANTICOKE MEMORIAL HOSPITAL (DE): https://hscrc.maryland.gov/Documents/Strong%20als%20Folder/Audited%20Financials%20-%20ar-rev/FY%202024/TidalHealth,%20Inc.%20%20FY2024%20AFS.pdf
+    "210019": TidalHealth  # TIDALHEALTH PENINSULA REGIONAL INC (MD): https://hscrc.maryland.gov/Documents/Strong%20als%20Folder/Audited%20Financials%20-%20ar-rev/FY%202024/TidalHealth,%20Inc.%20%20FY2024%20AFS.pdf
     "360046": TriHealth  # MCCULLOUGH-HYDE MEMORIAL HOSPITAL (OH): https://trihealth.com/news/trihealth-acquires-100-percent-membership-interest-of-mccullough-hyde-memorial-hospital
+    "050708": TRINITY HEALTH  # FRESNO SURGICAL HOSPITAL (CA): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202511349349304771_public.xml
+    "430089": TRINITY HEALTH  # SIOUXLAND SURGERY CENTER (SD): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202521359349301937_public.xml and CMS Hospital All Owners, January 2025
+    "010018": UAB Health System  # CALLAHAN EYE FOUNDATION HOSP (AL): https://alison.legislature.state.al.us/files/pdf/eopa/audit_reports/24__201_24-201-CPA-UAB%20Callahan%20Eye%20Hospital%20Auth.-23.pdf
     "010033": UAB Health System  # UNIVERSITY OF ALABAMA HOSPITAL (AL): https://www.dpo.uab.edu/financialaffairs/images/documents/reporting/2024_financial_report.pdf
+    "010114": UAB Health System  # UAB MEDICAL WEST (AL): https://alison.legislature.state.al.us/files/pdf/eopa/audit_reports/26-165_26-165-CPA-Medical%20West%20UAB-25.pdf
     "100001": UF Health  # SHANDS JACKSONVILLE MEDICAL CENTER (FL): https://www.fa.ufl.edu/wp-content/uploads/2025/11/2505-10370-CS_Shands_Jacksonville_HealthCare_Inc_25-24_vF_Unsecured.pdf
     "220163": UMass Memorial Health  # UMASS MEMORIAL MEDICAL CENTER (MA): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202532269349301333_public.xml
     "340051": UNC Health Appalachian  # WATAUGA MEDICAL CENTER (NC): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202532679349300408_public.xml
@@ -235,12 +302,15 @@ systems:
     "450018": University of Texas System  # THE UNIVERSITY OF TEXAS MEDICAL BR. (TX): https://texas.public.law/statutes/tex._educ._code_section_74.001
     "450044": University of Texas System  # UT SOUTHWESTERN UNIVERSITY HOSP (TX): https://texas.public.law/statutes/tex._educ._code_section_74.101
     "450076": University of Texas System  # UT MD ANDERSON CANCER CENTER (TX): https://www.utsystem.edu/board-of-regents/rules-regulations/rules/40601-institutions-comprising-university-texas-system
+    "450690": University of Texas System  # UT HEALTH CENTER AT TYLER (TX): https://sao.texas.gov/reports/main/25-004.pdf
     "330250": UNIVERSITY OF VERMONT HEALTH NETWORK  # CHAMPLAIN VALLEY PHYSICIANS HOSPITAL (NY): https://www.uvmhealth.org/sites/default/files/2025-08/2409-4606222_the_university_of_vermont_health_network_inc._and-subsidiaries_24-23-vfinal4-unsecure.pdf
     "390178": UPMC  # UPMC HORIZON HOSPITAL (PA): https://www.upmc.com/locations/hospitals/horizon/about/history
+    "330058": UR MEDICINE  # GENEVA GENERAL HOSPITAL (NY): https://fdpclearinghouse.org/file/get?id=5216
     "330074": UR MEDICINE  # FREDRICK FERRIS THOMPSON HOSPITAL (NY): https://www.rochester.edu/adminfinance/finance/wp-content/uploads/2024/10/University-of-Rochester-and-Related-Entities-2024-Final-Financial-Statements-10.25.2024.pdf
     "330096": UR MEDICINE  # JONES MEMORIAL HOSPITAL (NY): https://www.rochester.edu/adminfinance/finance/wp-content/uploads/2024/10/University-of-Rochester-and-Related-Entities-2024-Final-Financial-Statements-10.25.2024.pdf
     "330164": UR MEDICINE  # HIGHLAND HOSPITAL (NY): https://www.rochester.edu/adminfinance/finance/wp-content/uploads/2024/10/University-of-Rochester-and-Related-Entities-2024-Final-Financial-Statements-10.25.2024.pdf
     "330285": UR MEDICINE  # STRONG MEMORIAL HOSPITAL (NY): https://www.rochester.edu/adminfinance/finance/wp-content/uploads/2024/10/University-of-Rochester-and-Related-Entities-2024-Final-Financial-Statements-10.25.2024.pdf
+    "331314": UR MEDICINE  # SOLDIERS & SAILORS MEMORIAL HOSPITAL (NY): https://fdpclearinghouse.org/file/get?id=5216
     "140228": UW Health  # SWEDISHAMERICAN HOSPITAL (IL): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202421289349301762_public.xml
     "520098": UW Health  # UNIVERSITY OF WI HOSPITALS & CLINICS (WI): https://www.uwhealth.org/about-us/uw-health-northern-illinois
     "510030": Vandalia Health  # DAVIS MEMORIAL HOSPITAL (WV): https://www.nrc.gov/docs/ML2407/ML24073A027.pdf
@@ -248,7 +318,42 @@ systems:
     "330224": WMCHealth  # HEALTHALLIANCE HOSPITAL MARYS AVE CA (NY): https://ag.ny.gov/sites/default/files/settlements-agreements/westchester-county-health-care-corporation-and-healthalliance-inc-assurance-of-discontinuance-2025.pdf
     "330234": WMCHealth  # WESTCHESTER MEDICAL CENTER (NY): https://ag.ny.gov/sites/default/files/settlements-agreements/westchester-county-health-care-corporation-and-healthalliance-inc-assurance-of-discontinuance-2025.pdf
     "331304": WMCHealth  # MARGARETVILLE HOSPITAL (NY): https://ag.ny.gov/sites/default/files/settlements-agreements/westchester-county-health-care-corporation-and-healthalliance-inc-assurance-of-discontinuance-2025.pdf
+    "510050": WVUHS  # WHEELING HOSPITAL (WV): https://hscrc.maryland.gov/Documents/Strong%20als%20Folder/Audited%20Financials%20-%20ar-rev/FY%202024/Garrett%20Regional%20WVUHS%20Financial%20Statements%20FY%202024.pdf
     "511319": WVUHS  # JEFFERSON MEMORIAL HOSPITAL (WV): https://hscrc.maryland.gov/Documents/Strong%20als%20Folder/Audited%20Financials%20-%20ar-rev/FY%202024/Garrett%20Regional%20WVUHS%20Financial%20Statements%20FY%202024.pdf
+  # Hand-checked the other way: hospitals whose home office (or owner on record) is not a parent, because a public
+  # source shows only management, shared services or an affiliation, or that the tie ended before 2025.
+  # Neither their home office nor their owners are used. CCN (keep the quotes) -> reason, with the source after it.
+  not_members:
+    "031320": Owned and run by the San Carlos Apache Tribe, not the Indian Health Service  # SAN CARLOS APACHE HEALTHCARE CORP (AZ): https://ihs.gov/newsroom/pressreleases/2015pressreleases/sancarlosapachehealthcenter
+    "140077": Its parent is Southern Illinois Healthcare Foundation, a health center group, not Southern Illinois Healthcare  # TOUCHETTE REGIONAL HOSPITAL (IL): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202613139349305826_public.xml
+    "141324": Independent, Deaconess provides management services  # FERRELL HOSPITAL (IL): https://ferrellhosp.org/about-us
+    "161317": A network affiliate of UnityPoint, not one of its own hospitals  # COMPASS MEMORIAL HEALTHCARE (IA): https://files.unitypoint.org/api/public/content/2808e24d3d6446cfaad04dc2353b1f52
+    "161349": Independent, a network affiliate of UnityPoint  # VIRGINIA GAY HOSPITAL (IA): https://www.bentoncountyia.gov/files/public_health/2019_chna_50700.pdf
+    "161362": Owned by its community members, UnityPoint only manages it  # CHEROKEE REGIONAL MEDICAL CENTER (IA): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202533039349302303_public.xml
+    "171318": Owned by the City of Sedan, Jane Phillips Medical Center only manages it  # SEDAN CITY HOSPITAL (KS): https://admin.ks.gov/browse/files/33048264a7db42fa8815a8c6900e9b60/download
+    "171341": Amberwell Health is an affiliation and owns neither hospital  # HIAWATHA COMMUNITY HOSPITAL (KS): https://amberwellhealth.org/about-us/
+    "171349": Salina Regional only manages it  # CLOUD COUNTY HEALTH CENTER (KS): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202632269349302068_public.xml
+    "171358": Salina Regional only manages it  # LINDSBORG COMMUNITY HOSPITAL (KS): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202632269349302068_public.xml
+    "171381": Salina Regional only manages it  # MEMORIAL HOSPITAL - ABILENE (KS): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202632269349302068_public.xml
+    "171382": Amberwell Health is an affiliation and owns neither hospital  # ATCHISON HOSPITAL ASSOCIATION (KS): https://amberwellhealth.org/about-us/
+    "181320": Independent, Deaconess provides management services  # LIVINGSTON HOSPITAL (KY): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202513189349305901_public.xml
+    "190040": Owned by a public hospital district, Ochsner has a joint operating agreement  # SLIDELL MEMORIAL HOSPITAL (LA): https://www.slidellmemorial.org/blog/understanding-the-joint-operating-agreement-with-ochsner-health
+    "260195": A public hospital district of its own, which only manages Ellett Memorial  # CITIZENS MEMORIAL HOSPITAL DISTRICT (MO): https://citizensmemorial.com/_common/documents/2025-cmh-community-health-needs-assessment.pdf
+    "261301": Citizens Memorial only manages it  # ELLETT MEMORIAL HOSPITAL (MO): https://citizensmemorial.com/_common/documents/2025-cmh-community-health-needs-assessment.pdf
+    "271332": Billings Clinic is paid to manage it and names two board members  # GLENDIVE MEDICAL CENTER INC (MT): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202531359349304348_public.xml
+    "271345": Billings Clinic is paid to manage it and names a minority of the board  # CENTRAL MONTANA MEDICAL CENTER (MT): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202501009349301100_public.xml
+    "281302": Owned by Pawnee County, CHI Health is a network partner  # PAWNEE COUNTY MEMORIAL HOSPITAL (NE): https://mscnews.net/local-news/836212/pawnee-county-hospital-board-appointments-confirmed
+    "281304": Owned by Thayer County, CHI Health is a network partner  # THAYER COUNTY HEALTH SERVICES (NE): https://www.thayercountyhealth.com/our-history/
+    "281305": Owned by the county, Regional West has a joint operating agreement  # KIMBALL COUNTY HOSPITAL (NE): https://kimballhealth.org/about-us/
+    "300034": GraniteOne Health ended before 2025 (HCA bought the hospital on February 1, 2025)  # CATHOLIC MEDICAL CENTER (NH): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202522279349303467_public.xml
+    "301309": GraniteOne Health ended before 2025  # MONADNOCK COMMUNITY HOSPITAL (NH): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202532259349303103_public.xml
+    "301312": GraniteOne Health ended before 2025  # HUGGINS HOSPITAL (NH): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202542209349300309_public.xml
+    "370112": A public trust whose board the city of Sallisaw appoints, Tahlequah Hospital Authority only manages it  # SEQUOYAH COUNTY CITY OF SALLISAW HOSPITAL (OK): https://www.sai.ok.gov/olps/uploads/aa_2024_sequoyah_memorial_hospital_final_financials_o1t9.pdf
+    "370781": Owned by Harper County, SSM Health only manages it  # HARPER COUNTY COMMUNITY HOSPITAL (OK): https://www.sai.ok.gov/olps/uploads/harper_co_com_hosp_2024_fs_final_g60u.pdf
+    "371322": A county authority, SSM Health only manages it  # BEAVER COUNTY MEMORIAL HOSPITAL (OK): https://www.sai.ok.gov/olps/uploads/beaver_county_hospital_2024_final_financials_ps0m.pdf
+    "371337": Owned by Leflore County, Tahlequah Hospital Authority only manages it  # EASTERN OKLAHOMA MEDICAL CENTER (OK): https://www.sai.ok.gov/olps/uploads/leflore_aa_24_fs_nafz.pdf
+    "501308": A public hospital district of its own, in a shared-services alliance  # COULEE MEDICAL CENTER (WA): https://doh.wa.gov/sites/default/files/2026-03/609-NonDOH-Coulee%20MedicalCenterSnapshot.pdf
+    "501320": A public hospital district of its own, in a shared-services alliance  # QUINCY VALLEY MEDICAL CENTER (WA): https://doh.wa.gov/sites/default/files/2026-03/609-NonDOH-QuincyValleyMedicalCenterSnapshot.pdf
   # Chain number -> system. Large systems file under regional home offices, each with
   # its own number; these merge them. Unambiguous, so preferred over name keywords.
   chain_aliases:
@@ -276,8 +381,7 @@ systems:
     HB0024: Prime Healthcare
     HB1800: University Health (Kansas City)
     HB0075: Freeman Health System
-    HB0874: Citizens Memorial Healthcare
-    # Systems with a hospital in confirmed_members, so that all their hospitals show one name.
+    # Mostly systems with a hospital in confirmed_members, so that all their hospitals show one name.
     HB0471: HealthPartners            # GHI Inc / Group Health Inc
     HB0480: Mayo Clinic
     HB0618: Mayo Clinic
@@ -286,6 +390,7 @@ systems:
     HB0646: University of California  # UCI Health
     14H130: City of Hope              # Cancer Treatment Centers of America
     HB0578: UAB Health System         # St. Vincent's (Alabama), bought in November 2024
+    H58570: UnityPoint Health         # St. Luke's, Cedar Rapids
   # Keyword in the home office (or owner) name -> system, for hospitals that filed no chain number
   # (or a number not listed above). Whole words; the first match wins. Only keywords that
   # mean one system nationwide belong here: "MERCY" alone would also catch Bon Secours
@@ -297,7 +402,6 @@ systems:
     HCA: HCA Healthcare
     HOSPITAL CORPORATION OF AMERICA: HCA Healthcare
     COXHEALTH: CoxHealth
-    CITIZENS MEMORIAL: Citizens Memorial Healthcare
     UMASS MEMORIAL: UMass Memorial Health
     EMORY: Emory Healthcare
     # Owners in CMS's ownership records whose hospitals would otherwise show under several names.
@@ -324,10 +428,14 @@ systems:
     POCONO MEDICAL CENTER: LEHIGH VALLEY HEALTH NETWORK
     AVERA MCKENNAN: AVERA MCKENNAN HOSPITAL
     ST LUKES HOSPITAL OF KANSAS CITY: BJC HealthCare
-    # Systems with a hospital in confirmed_members, so that all their hospitals show one name.
+    # Mostly systems with a hospital in confirmed_members, so that all their hospitals show one name.
     SHANDS TEACHING HOSPITAL: UF Health
     BENEFIS: Benefis Health System
     FROEDTERT: Froedtert ThedaCare Health
+    DARTMOUTH HITCHCOCK: Dartmouth Health
+    DARTMOUTH HITCHOCK: Dartmouth Health
+    DARTMOUITH HITCHCOCK: Dartmouth Health
+    INTEGRIS AMBULATORY CARE: INTEGRIS HEALTH
     # Mercy hospitals that file no chain number.
     SOUTHEAST HOSPITAL: Mercy
     MERCY HEALTH OKLAHOMA: Mercy

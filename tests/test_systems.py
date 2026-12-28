@@ -195,6 +195,21 @@ def test_a_hospital_is_named_after_the_owner_with_the_most_hospitals() -> None:
     assert out["system_name"].tolist() == ["TOP INC"] * 3
 
 
+def test_a_hospital_that_is_not_a_member_does_not_count_toward_its_home_office() -> None:
+    def members(rows: list[tuple[str | None, str | None]], rejected: list[str]) -> list[bool]:
+        out = systems.assign_systems(offices(rows), CHAIN_ALIASES, NAME_ALIASES, IGNORE, 2, rejected)
+        assert out["home_office_name"].tolist() == [name for name, _ in rows]  # what it filed is kept
+        return out["system_member"].tolist()
+
+    acme = ("ACME", "HB0001")
+    assert members([acme] * 2, []) == [True, True]
+    assert members([acme] * 2, ["000000"]) == [False, False]  # one hospital left is not a system
+    assert members([acme] * 3, ["000000"]) == [False, True, True]
+    assert members([("ACME", None)] * 2, ["000001"]) == [False, False]
+    # an alias names the system of the one that is left
+    assert members([("BJC", None)] * 2, ["000001"]) == [True, False]
+
+
 def test_confirmed_members_join_only_where_nothing_else_placed_them() -> None:
     df = assign([("BJC", None), (None, None), (None, None)])
     out = systems.add_confirmed_members(df, {"000000": "Wrong", "000001": "Right Health", "999999": "Not Here"})
