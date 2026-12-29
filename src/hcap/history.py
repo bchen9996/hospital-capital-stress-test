@@ -40,16 +40,24 @@ def revenue_to_expenses(reports: dict[int, pd.DataFrame], counted: list[str], co
     return pd.DataFrame(columns).sort_index(axis=1).astype(float)
 
 
-def spike_years(ratios: pd.DataFrame, times: float, floor: float) -> pd.DataFrame:
+def spike_years(ratios: pd.DataFrame, times: float, floor: float, max_years: int) -> pd.DataFrame:
     """True where a year's ratio is above `floor` and more than `times` that of every other year.
 
+    Up to `max_years` years are marked together where each is that far above all the rest, if at least as many
+    others remain. With two high years and one normal one, nothing says which side is wrong.
     ASSUMPTION: such a year is a filing error. `ratios` comes from revenue_to_expenses. A hospital with
     one year has nothing to compare with, so it is never marked. `times` of 0 turns the test off.
     """
+    marked = ratios.notna() & False
     if not times:
-        return ratios.notna() & False
-    highest_other = pd.DataFrame({year: ratios.drop(columns=year).max(axis=1) for year in ratios})
-    return (ratios > times * highest_other) & (ratios > floor)
+        return marked
+    rank = ratios.rank(axis=1, ascending=False, method="first")
+    for count in range(1, max_years + 1):
+        high = rank <= count
+        rest, lowest_high = ratios.mask(high), ratios.where(high).min(axis=1)
+        found = (rest.notna().sum(axis=1) >= count) & (lowest_high > times * rest.max(axis=1)) & (lowest_high > floor)
+        marked |= high.mul(found, axis=0)
+    return marked
 
 
 def sudden_drops(ratios: pd.DataFrame, times: float) -> pd.DataFrame:

@@ -255,13 +255,14 @@ def old_number_note(years: pd.DataFrame) -> str:
 
 
 def unusable_years_note(years: pd.DataFrame) -> str:
-    """A sentence naming the year left out because its revenue and expenses do not fit, else ''. There is at most
-    one, because a spike year is far above every other year."""
-    bad = years[years["income_statement_unusable"].eq(True)]
+    """A sentence naming the years left out because their revenue and expenses do not fit, else ''."""
+    bad = years[years["income_statement_unusable"].eq(True)].sort_values("file_year")
     if bad.empty:
         return ""
-    return (f"The report for the year ending {pd.Timestamp(bad['fy_end'].iloc[0]):%b %Y} is left out: its revenue and "
-            "expenses do not fit together, compared with this hospital's other years.")
+    dates = " and ".join(f"{pd.Timestamp(d):%b %Y}" for d in bad["fy_end"])
+    start = (f"The reports for the years ending {dates} are left out: their" if len(bad) > 1
+             else f"The report for the year ending {dates} is left out: its")
+    return f"{start} revenue and expenses do not fit together, compared with this hospital's other years."
 
 
 def hud_summary(row: pd.Series, ladder_cfg: dict) -> str:

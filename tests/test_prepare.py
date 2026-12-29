@@ -572,10 +572,12 @@ def test_phase2_report_lists_spike_years_and_says_when_they_are_not_checked() ->
     phase2 = runpy.run_path(str(Path(__file__).parents[1] / "scripts" / "phase2.py"))
     ratios = pd.DataFrame({2023: [1.0, 1.0], 2024: [4.0, 0.2]}, index=["1", "2"])
     names = pd.DataFrame({"ccn": ["1", "2"], "hospital_name": ["HIGH", "LOW"], "state": "TX"})
-    m = {"spike_ratio": 2, "spike_min_ratio": 1.5}
+    m = {"spike_ratio": 2, "spike_min_ratio": 1.5, "spike_max_years": 2}
     text = phase2["spike_section"](ratios, ratios > 3, ratios < 0.5, names, m)
     spikes, drops = text.split("### Sudden drops")
     assert "HIGH" in spikes and "LOW" not in spikes and "LOW" in drops and "HIGH" not in drops
+    assert "Two years are left out together" in spikes
+    assert "Two years" not in phase2["spike_section"](ratios, ratios > 3, ratios < 0.5, names, {**m, "spike_max_years": 1})
     assert "Not checked" in phase2["spike_section"](ratios, ratios > 9, ratios > 9, names, {**m, "spike_ratio": 0})
 
 

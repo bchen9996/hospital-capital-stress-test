@@ -290,10 +290,14 @@ metrics:
   # spike_ratio times that of every other year loaded, and above spike_min_ratio. A hospital can lose revenue
   # overnight, but not double it against its costs for one year: usually it left out its discounts, so its net
   # revenue is its list prices. That year's patient revenue and net income are treated as missing. A ratio of
-  # 1.5 catches 32 hospitals, 2 catches 25 and 3 catches 18. A spike_ratio of 0 turns this off. Rerun phases
+  # 1.5 catches 33 hospitals, 2 catches 26 and 3 catches 18. A spike_ratio of 0 turns this off. Rerun phases
   # 2-4 after a change.
   spike_ratio: 2
   spike_min_ratio: 1.5
+  # How many years of one hospital can be left out together. 2: two years, if each is that far above every other year
+  # and at least two others remain. 1: one year only. With two high years and one normal one, nothing says which side
+  # is wrong, so the pair is not left out. Rerun phases 2-4 after a change.
+  spike_max_years: 2
 
 # Health-system membership (Phase 2), from the home office on Worksheet S-2: its CMS
 # chain number (line 140, column 2) and its name (line 141). Hospitals are grouped by

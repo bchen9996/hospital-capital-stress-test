@@ -85,8 +85,10 @@ def spike_section(ratios: pd.DataFrame, spikes: pd.DataFrame, drops: pd.DataFram
         return "## Years whose revenue and expenses do not fit\n\nNot checked: `metrics.spike_ratio` is 0."
     tables = [hist.ratio_table(marked, ratios, result) for marked in (spikes, drops)]
     dropped, low = (t.to_markdown(index=False) if len(t) else "_None._" for t in tables)
+    pair = (" Two years are left out together when both are that far above every other year and at least two others remain."
+            if m["spike_max_years"] == 2 else "")
     return (f"## Years whose revenue and expenses do not fit\n\nRevenue / expenses is more than {m['spike_ratio']} times every other "
-            f"year's and above {m['spike_min_ratio']}. That year's patient revenue and net income are treated as "
+            f"year's and above {m['spike_min_ratio']}.{pair} That year's patient revenue and net income are treated as "
             f"missing.\n\n{dropped}\n\n### Sudden drops, left as filed\n\nRevenue / expenses is under "
             f"1/{m['spike_ratio']} of every other year's. Many are real, such as a hospital that is closing.\n\n{low}")
 
@@ -553,7 +555,7 @@ def main() -> None:
     for year, frame in cleaned.items():
         rates[year], notes[year] = interest_rate(frame, m)
     ratios = hist.revenue_to_expenses(cleaned, m["counted_other_income"], m["count_other_expenses"])
-    spikes = hist.spike_years(ratios, m["spike_ratio"], m["spike_min_ratio"])
+    spikes = hist.spike_years(ratios, m["spike_ratio"], m["spike_min_ratio"], m["spike_max_years"])
     cleaned = hist.drop_spikes(cleaned, spikes)
     share, principal_note = principal_share(cleaned, m)
     metrics = {year: year_metrics(frame, m, rates[year], share) for year, frame in cleaned.items()}

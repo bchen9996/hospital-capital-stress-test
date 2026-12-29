@@ -197,14 +197,28 @@ RATIOS = pd.DataFrame({
 
 
 def test_spike_years_need_every_other_year_to_be_far_lower() -> None:
-    spikes = history.spike_years(RATIOS, 2, 1.5)
+    spikes = history.spike_years(RATIOS, 2, 1.5, 1)
     assert [(ccn, year) for ccn in RATIOS.index for year in RATIOS if spikes.at[ccn, year]] == [
         ("early", 2022), ("latest", 2024), ("two years", 2023)]
-    assert not history.spike_years(RATIOS, 0, 1.5).any(axis=None)  # turned off
+    assert not history.spike_years(RATIOS, 0, 1.5, 2).any(axis=None)  # turned off
+
+
+def test_two_high_years_are_marked_together_if_two_normal_ones_remain() -> None:
+    ratios = pd.DataFrame({
+        2022: [2.03, 8.0, 2.3, 1.0, 1.4, 3.0, 5.0], 2023: [1.01, 1.0, 2.4, 1.8, 1.4, 1.0, 5.0],
+        2024: [0.92, 1.1, 0.4, 3.5, 0.5, 1.6, 1.0], 2025: [2.44, 3.0, None, 2.6, 0.6, 3.5, 1.0]},
+        index=["two high", "of two sizes", "one normal", "three high", "below the floor", "near miss", "equal highs"])
+    marked = history.spike_years(ratios, 2, 1.5, 2)
+    assert {ccn: [year for year in marked if marked.at[ccn, year]] for ccn in marked.index if marked.loc[ccn].any()} == {
+        "two high": [2022, 2025], "of two sizes": [2022, 2025], "equal highs": [2022, 2023]}
+    alone = history.spike_years(ratios, 2, 1.5, 1)
+    assert [(ccn, year) for ccn in alone.index for year in alone if alone.at[ccn, year]] == [("of two sizes", 2022)]
+    names = pd.DataFrame({"ccn": ["two high"], "hospital_name": ["H"], "state": ["ME"]})
+    assert history.ratio_table(marked, ratios, names)["year"].tolist() == ["2022, 2025"]
 
 
 def test_a_normal_year_beside_a_spike_is_not_a_sudden_drop() -> None:
-    drops = history.sudden_drops(RATIOS.mask(history.spike_years(RATIOS, 2, 1.5)), 2)
+    drops = history.sudden_drops(RATIOS.mask(history.spike_years(RATIOS, 2, 1.5, 2)), 2)
     assert drops.index[drops.any(axis=1)].tolist() == ["drop"]
     names = pd.DataFrame({"ccn": ["drop", "early"], "hospital_name": ["D", "E"], "state": ["TX", "PA"]})
     table = history.ratio_table(drops, RATIOS, names)
@@ -216,7 +230,7 @@ def test_spike_years_lose_their_income_statement_and_the_hud_test_falls_back() -
         "ccn": ["A", "B"], "net_patient_revenue": [900.0 if year == 2022 else 100.0, 100.0],
         "other_income_operating": 0.0, "operating_expense": 95.0, "net_income": 5.0}) for year in (2022, 2023, 2024)}
     ratios = history.revenue_to_expenses(reports, ["operating"], False)
-    out = history.drop_spikes(reports, history.spike_years(ratios, 2, 1.5))
+    out = history.drop_spikes(reports, history.spike_years(ratios, 2, 1.5, 2))
     assert out[2022]["net_patient_revenue"].isna().tolist() == [True, False]
     assert out[2022]["net_income"].isna().tolist() == out[2022]["income_statement_unusable"].tolist() == [True, False]
     assert not out[2023]["income_statement_unusable"].any() and reports[2022]["net_income"].notna().all()
@@ -228,7 +242,7 @@ def test_spike_years_lose_their_income_statement_and_the_hud_test_falls_back() -
 
 
 def test_nothing_is_a_spike_when_only_one_year_is_loaded() -> None:
-    assert not history.spike_years(RATIOS[[2022]], 2, 1.5).any(axis=None)
+    assert not history.spike_years(RATIOS[[2022]], 2, 1.5, 2).any(axis=None)
 
 
 def test_counting_other_expenses_can_decide_what_is_a_spike() -> None:
@@ -236,7 +250,7 @@ def test_counting_other_expenses_can_decide_what_is_a_spike() -> None:
         "ccn": ["A"], "net_patient_revenue": [250.0 if year == 2022 else 100.0], "other_income_operating": 0.0,
         "operating_expense": 100.0, "other_expenses": extra, "other_expenses_operating": extra,
         "other_expenses_non_operating": 0.0}) for year, extra in ((2022, 60.0), (2023, 0.0))}
-    marked = [history.spike_years(history.revenue_to_expenses(reports, ["operating"], count), 2, 1.5).at["A", 2022]
+    marked = [history.spike_years(history.revenue_to_expenses(reports, ["operating"], count), 2, 1.5, 2).at["A", 2022]
               for count in (False, True)]
     assert marked == [True, False]  # 2.5 against 1.0, then 1.56 against 1.0
 

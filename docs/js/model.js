@@ -559,7 +559,10 @@ export function oldNumberNote(years) {
 }
 
 export function unusableYearsNote(years) {
-  const bad = years.find((y) => y.income_statement_unusable === 1);
-  return bad ? `The report for the year ending ${monthYear(bad.fy_end)} is left out: its revenue and expenses do not fit ` +
-    "together, compared with this hospital's other years." : "";
+  const bad = years.filter((y) => y.income_statement_unusable === 1).reverse();
+  if (!bad.length) return "";
+  const dates = bad.map((y) => monthYear(y.fy_end)).join(" and ");
+  const start = bad.length > 1 ? `The reports for the years ending ${dates} are left out: their`
+    : `The report for the year ending ${dates} is left out: its`;
+  return `${start} revenue and expenses do not fit together, compared with this hospital's other years.`;
 }

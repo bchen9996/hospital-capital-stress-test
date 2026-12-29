@@ -6,12 +6,12 @@
 
 | measure      |   hospitals with a value |   negative |   median ($M) |   25th pct ($M) |   75th pct ($M) |
 |:-------------|-------------------------:|-----------:|--------------:|----------------:|----------------:|
-| baseline     |                     3880 |        960 |          5.23 |            0.05 |           24.76 |
-| medicaid_cut |                     3822 |       1080 |          4.05 |           -0.52 |           21.42 |
-| volume_drop  |                     3822 |       1679 |          0.79 |           -3.6  |           10.48 |
-| labor_shock  |                     3822 |       1186 |          3.71 |           -0.86 |           19.55 |
-| combined     |                     3822 |       2170 |         -0.81 |           -8.16 |            5.39 |
-| stressed     |                     3822 |       2170 |         -0.81 |           -8.16 |            5.39 |
+| baseline     |                     3880 |        961 |          5.23 |            0.05 |           24.74 |
+| medicaid_cut |                     3822 |       1081 |          4.03 |           -0.52 |           21.38 |
+| volume_drop  |                     3822 |       1680 |          0.79 |           -3.62 |           10.46 |
+| labor_shock  |                     3822 |       1187 |          3.7  |           -0.86 |           19.53 |
+| combined     |                     3822 |       2171 |         -0.82 |           -8.17 |            5.36 |
+| stressed     |                     3822 |       2171 |         -0.82 |           -8.17 |            5.36 |
 
 ## Which case sets stressed headroom
 
@@ -26,11 +26,11 @@ Rates and terms come from config.yaml. Each is labelled sourced (with its date) 
 | capital type                                        | rate incl. fees   |   term (years) | basis                                             |   median principal, hospitals with positive stressed headroom ($M) |
 |:----------------------------------------------------|:------------------|---------------:|:--------------------------------------------------|-------------------------------------------------------------------:|
 | USDA Community Facilities loan                      | 4.75%             |             40 | rate sourced, term sourced (as of 2026-10-01)     |                                                              142.3 |
-| CDFI / New Markets Tax Credit loan                  | 5.00%             |             20 | rate placeholder, term placeholder                |                                                               99.9 |
+| CDFI / New Markets Tax Credit loan                  | 5.00%             |             20 | rate placeholder, term placeholder                |                                                               99.8 |
 | HUD Section 242 insured mortgage                    | 6.20%             |             25 | rate placeholder, term sourced (as of 2025-06-26) |                                                              100.5 |
 | Bank loan                                           | 7.25%             |             10 | rate sourced, term placeholder (as of 2026-12-10) |                                                               55.6 |
 | Tax-exempt municipal bonds                          | 5.44%             |             30 | rate sourced, term sourced (as of 2026-11-30)     |                                                              117.2 |
-| Sale-leaseback / REIT (rent treated as the payment) | 7.05%             |             20 | rate sourced, term sourced (as of 2026-08-26)     |                                                               84.6 |
+| Sale-leaseback / REIT (rent treated as the payment) | 7.05%             |             20 | rate sourced, term sourced (as of 2026-08-26)     |                                                               84.5 |
 
 - **USDA Community Facilities loan:** USDA Rural Development Community Facilities direct loan rates for Oct 1 - Dec 31, 2026: market 4.750% (intermediate 4.625%, poverty 4.500%; the market tier is used as the cautious choice). Term: up to 40 years, or less if the facility's useful life or state law is shorter.
 - **CDFI / New Markets Tax Credit loan:** No public rate or term was found. The CDFI Fund reports that almost all NMTC investments carry below-market rates and interest-only periods; the tax credit's compliance period is 7 years. Real NMTC deals do not fit a level-payment loan.
@@ -64,7 +64,7 @@ Rates and terms come from config.yaml. Each is labelled sourced (with its date) 
 | LA      |         110 |              95 |                  29 |                  60 |                  -1.26 |
 | MA      |          56 |              56 |                  15 |                  43 |                  -9.95 |
 | MD      |          43 |              36 |                   4 |                  25 |                  -7.65 |
-| ME      |          31 |              29 |                   5 |                  22 |                  -4.7  |
+| ME      |          31 |              29 |                   6 |                  23 |                  -4.72 |
 | MI      |         126 |             107 |                  20 |                  64 |                  -1.8  |
 | MN      |         122 |             109 |                  14 |                  65 |                  -0.71 |
 | MO      |          98 |              91 |                  28 |                  57 |                  -1.93 |

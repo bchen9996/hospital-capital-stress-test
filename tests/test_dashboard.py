@@ -187,6 +187,9 @@ def test_unusable_years_are_named() -> None:
                           "income_statement_unusable": [False, True]})
     assert dash.unusable_years_note(years).startswith("The report for the year ending Jun 2023 is left out")
     assert dash.unusable_years_note(years.head(1)) == ""
+    assert dash.unusable_years_note(years.assign(income_statement_unusable=True)) == (
+        "The reports for the years ending Jun 2023 and Jun 2024 are left out: their revenue and expenses do not fit together, "
+        "compared with this hospital's other years.")
 
 
 def test_hud_summary_names_the_years_tested() -> None:
