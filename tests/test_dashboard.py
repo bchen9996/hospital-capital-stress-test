@@ -160,6 +160,13 @@ def test_fmt_coverage_handles_no_debt_and_missing() -> None:
     assert dash.fmt_coverage(float("-inf")) == "no debt payments, cash flow not positive"
     assert dash.fmt_coverage(None) == "n/a"
     assert dash.fmt_coverage(-2.89) == "negative cash flow"
+    assert dash.fmt_coverage(4500.0) == "over 100x"
+
+
+def test_a_figure_outside_its_range_counts_as_missing() -> None:
+    ranges = {"avg_age_of_plant": [0, 100]}
+    ages = [dash.in_range(pd.Series({"avg_age_of_plant": age}), "avg_age_of_plant", ranges) for age in (12.5, 100, 9_326_697, -3)]
+    assert ages[:2] == [12.5, 100] and all(pd.isna(age) for age in ages[2:])
 
 
 def test_history_table_lists_years_latest_first() -> None:
@@ -232,7 +239,7 @@ def test_missing_stress_test_names_the_inputs_that_are_missing() -> None:
     start = "Not available: the cost report has no usable figure for"
     assert dash.missing_inputs_note(row) == f"{start} net patient revenue."  # Medicaid is blank only because of it
     row["net_patient_revenue"], row["salaries"] = 1.0, float("nan")
-    assert dash.missing_inputs_note(row) == f"{start} Medicaid revenue, salaries."
+    assert dash.missing_inputs_note(row) == f"{start} Medicaid revenue or salaries."
     row["shared_balance_sheet"] = True
     assert "balance sheet" not in dash.missing_inputs_note(row)  # no debt figure is missing, so it is not to blame
     row["current_portion_ltd"] = float("nan")

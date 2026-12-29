@@ -5,7 +5,7 @@ import re
 import pandas as pd
 import pytest
 
-from hcap import fallback, matcher, systems
+from hcap import fallback, matcher, stress, systems
 
 CFG = {
     "usda": {"max_town_population": 20000, "source": "usda-law-cite"},
@@ -313,21 +313,34 @@ def test_fallback_reason_names_the_margin_when_that_is_what_fails() -> None:
     assert "under stress" not in out["primary_reason"]
 
 
+INPUTS = dict.fromkeys(stress.INPUTS, 1e6)  # every figure the stress test needs
+
+
 def test_missing_headroom_cannot_be_assessed() -> None:
-    out = matcher.match_hospital(hospital(headroom_baseline=float("nan"), flags="interest negative, unusable"), CFG)
+    missing = float("nan")
+    row = {**hospital(headroom_baseline=missing, headroom_stressed=missing), **INPUTS,
+           "interest_expense": missing, "depreciation": missing, "current_portion_ltd": missing}
+    out = matcher.match_hospital(row, CFG)
     assert out["primary"] == matcher.CANNOT_ASSESS and out["alternates"] == []
-    assert "interest negative" in out["primary_reason"]
+    assert out["primary_reason"] == ("Headroom could not be calculated, because the cost report has no usable figure for "
+                                     "interest expense, depreciation or short-term debt.")
 
 
 def test_missing_stressed_headroom_cannot_be_assessed_and_meets_no_rung() -> None:
     # what a hospital with unusable patient revenue looks like: a baseline, but no stress result
     missing = float("nan")
-    row = hospital(net_patient_revenue=missing, operating_margin=missing, headroom_stressed=missing,
-                   ebida_stressed=missing, ebida_combined=missing, flags="net patient revenue zero or negative")
+    row = {**hospital(operating_margin=missing, headroom_stressed=missing, ebida_stressed=missing, ebida_combined=missing),
+           **INPUTS, "net_patient_revenue": missing, "medicaid_revenue_est": missing}
     matches, details = matcher.run(pd.DataFrame([{**row, "system_member": False}]), CFG)
     assert matches.iloc[0]["standalone_match"] == matcher.CANNOT_ASSESS
-    assert "net patient revenue zero or negative" in matches.iloc[0]["standalone_reason"]
+    assert matches.iloc[0]["standalone_reason"] == ("It could not be stress-tested, because the cost report has no usable "
+                                                    "figure for net patient revenue.")
     assert details.empty  # no rung is tested at all
+
+
+def test_a_coverage_ratio_too_large_to_mean_anything_is_put_in_words() -> None:
+    assert matcher.coverage_text(100.0, 1.25) == "cash flow covers debt payments 100.00x"
+    assert matcher.coverage_text(113_092_810.19, 1.25) == "cash flow covers debt payments over 100x"
 
 
 SYSTEM_CFG = {**CFG, "system_members": {"primary_is_system_level": True}}
@@ -421,7 +434,7 @@ def test_system_known_from_a_shared_balance_sheet_does_not_claim_a_home_office()
     row = hospital(system_member=True, system_name="BIG HOSPITAL group")
     named = matcher.match_hospital(row, SYSTEM_CFG)["primary_reason"]
     shared = matcher.match_hospital({**row, "system_source": "shared balance sheet"}, SYSTEM_CFG)["primary_reason"]
-    assert "names as its home office" in named and "balance sheet" not in named
+    assert "going by the home office in its cost report" in named and "balance sheet" not in named
     assert "filed the same balance sheet" in shared and "home office" not in shared
 
 

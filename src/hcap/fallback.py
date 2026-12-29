@@ -76,7 +76,7 @@ def used_note(latest: pd.Series, older: pd.Series, old_number: str | None = None
 
     Both rows come from stress.run. `old_number` is the Medicare number the older report was filed under, if another.
     """
-    missing = ", ".join(stress.missing_inputs(latest))
+    missing = stress.missing_inputs_text(latest)
     margin = latest["operating_margin"]
     newer = ("That newer report has no usable operating margin either, so whether results have since worsened is unknown."
              if pd.isna(margin) else f"That newer report shows an operating margin of {margin:.1%}.")

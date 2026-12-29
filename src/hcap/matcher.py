@@ -18,7 +18,7 @@ from typing import Any, Mapping
 
 import pandas as pd
 
-from hcap import certification, fallback, systems
+from hcap import certification, fallback, stress, systems
 
 # The ladder, from least to most financial strength required.
 LADDER: dict[str, str] = {
@@ -44,6 +44,9 @@ SALE_LEASEBACK_WARNING = (
     "Hospitals have been pushed into distress by leases like this. Treat it as a last resort "
     "and get independent advice."
 )
+
+# A coverage ratio above this reads "over 100x". Debt payments are then close to zero, so its size says nothing.
+MOST_COVERAGE_SHOWN = 100
 
 Row = Mapping[str, Any]
 
@@ -79,6 +82,8 @@ def debt_service_coverage(ebida: float, debt_service: float) -> float:
 
 def ratio(value: float, bar: float) -> str:
     """A coverage ratio to two decimals, rounded down if rounding would make a miss read as meeting `bar`."""
+    if value > MOST_COVERAGE_SHOWN:
+        return f"over {MOST_COVERAGE_SHOWN}"
     text = f"{value:.2f}"
     return f"{math.floor(value * 100) / 100:.2f}" if value < bar <= float(text) else text
 
@@ -121,7 +126,7 @@ def grants_affiliation(row: Row) -> Verdict:
     if base < 0:
         return Verdict("grants_affiliation", True,
                        f"Baseline headroom is {money(base)} a year: cash flow does not cover existing "
-                       "payments with the required cushion, so new debt is not supportable.")
+                       "payments with the required cushion, so this screen finds no room for new debt.")
     return Verdict("grants_affiliation", False,
                    f"Baseline headroom is positive ({money(base)} a year), so it is not limited to non-debt options.")
 
@@ -373,7 +378,7 @@ def bonds(row: Row, cfg: dict) -> Verdict:
     if revenue < scale:
         return Verdict("bonds", False,
                        f"Net patient revenue is {money(revenue)}, under this tool's {money(scale)} placeholder for scale "
-                       "(no public minimum size for issuing bonds exists).")
+                       "(no public minimum size for issuing bonds was found).")
     return Verdict("bonds", True,
                    f"Even in the worst stress scenario {clause}, at or above {bar}, and net "
                    f"patient revenue is {money(revenue)}.")
@@ -450,6 +455,12 @@ def capped_income_note(row: Row) -> str:
             f"{money(row['other_income_non_operating'])}.")
 
 
+def cannot_assess_reason(row: Row) -> str:
+    """Why a hospital has no ladder result, naming the inputs its report has no usable figure for."""
+    what = "Headroom could not be calculated" if pd.isna(row["headroom_baseline"]) else "It could not be stress-tested"
+    return f"{what}, because the cost report has no usable figure for {stress.missing_inputs_text(row)}."
+
+
 def standalone_match(row: Row, cfg: dict) -> dict[str, Any]:
     """The ladder result from the hospital's own figures, as if it stood alone.
 
@@ -457,9 +468,7 @@ def standalone_match(row: Row, cfg: dict) -> dict[str, Any]:
     Alternates = every other rung it qualifies for, highest first.
     """
     if pd.isna(row["headroom_baseline"]) or pd.isna(row["headroom_stressed"]):
-        reason = ("Headroom could not be calculated because a required input is missing "
-                  f"({row.get('flags') or 'see flags'}).")
-        return {"primary": CANNOT_ASSESS, "primary_reason": reason, "alternates": [], "verdicts": []}
+        return {"primary": CANNOT_ASSESS, "primary_reason": cannot_assess_reason(row), "alternates": [], "verdicts": []}
 
     verdicts = all_verdicts(row, cfg)
     qualified = [v for v in reversed(verdicts) if v.qualifies]
@@ -480,7 +489,7 @@ def standalone_match(row: Row, cfg: dict) -> dict[str, Any]:
 
 
 SYSTEM_KNOWN_FROM: dict[str, str] = {
-    systems.HOME_OFFICE: "which its cost report names as its home office",
+    systems.HOME_OFFICE: "going by the home office in its cost report",
     systems.OWNERSHIP: "because Medicare's ownership records show the same legal entity or majority owner "
                        "behind it and at least one other hospital",
     systems.CONFIRMED: "which public sources show owns or controls it (checked by hand, because its cost report "

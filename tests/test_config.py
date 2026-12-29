@@ -17,7 +17,7 @@ def test_every_capital_type_is_labelled_with_a_source() -> None:
             assert terms["as_of"], f"{key}: a sourced value needs an as-of date"
 
 
-def test_placeholder_rates_say_no_public_figure_exists() -> None:
+def test_placeholder_rates_say_no_public_figure_was_found() -> None:
     for key, terms in CFG["capital_types"].items():
         if terms["rate_basis"] == "placeholder":
             assert "no public" in terms["source"].lower(), key
@@ -149,6 +149,19 @@ def test_hospitals_that_are_not_members_have_quoted_ccns_and_a_reason() -> None:
     # On both lists only when one system sold it to another: the first drops the old owner, the second names the new one.
     for ccn in set(rejected) & set(CFG["systems"]["confirmed_members"] or {}):
         assert "sold it to" in rejected[ccn], ccn
+
+
+def test_wrong_chain_numbers_have_quoted_ccns_and_a_system() -> None:
+    corrected = CFG["systems"]["wrong_chain_numbers"] or {}
+    for ccn, system in corrected.items():
+        assert isinstance(ccn, str) and re.fullmatch(r"\d{6}", ccn), ccn
+        assert isinstance(system, str) and system.strip()
+    # A home office is either no parent at all or a parent under the wrong number, never both.
+    assert not set(corrected) & set(CFG["systems"]["not_members"] or {})
+
+
+def test_the_website_ranges_run_from_low_to_high() -> None:
+    assert all(low < high for low, high in CFG["dashboard"]["meaningful_ranges"].values())
 
 
 def test_hand_checked_members_have_quoted_ccns_and_a_system() -> None:

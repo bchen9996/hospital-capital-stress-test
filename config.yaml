@@ -463,6 +463,29 @@ systems:
     "371337": Owned by Leflore County, Tahlequah Hospital Authority only manages it  # EASTERN OKLAHOMA MEDICAL CENTER (OK): https://www.sai.ok.gov/olps/uploads/leflore_aa_24_fs_nafz.pdf
     "501308": A public hospital district of its own, in a shared-services alliance  # COULEE MEDICAL CENTER (WA): https://doh.wa.gov/sites/default/files/2026-03/609-NonDOH-Coulee%20MedicalCenterSnapshot.pdf
     "501320": A public hospital district of its own, in a shared-services alliance  # QUINCY VALLEY MEDICAL CENTER (WA): https://doh.wa.gov/sites/default/files/2026-03/609-NonDOH-QuincyValleyMedicalCenterSnapshot.pdf
+  # Hand-checked: hospitals whose cost report names their owner but gives another system's chain number, which
+  # would show them under the wrong system. The number is ignored and the system named here is used. The report's own
+  # home office name and AHRQ's 2023 hospital linkage file agree on each one, except where the comment says otherwise.
+  # CCN (keep the quotes) -> system.
+  wrong_chain_numbers:
+    "050506": ADVENTIST HEALTH  # ADVENTIST HEALTH SIERRA VISTA (CA), gives Tenet's: Tenet sold it in early 2024, after AHRQ's file
+    "151334": NORTON HEALTHCARE INC  # SCOTT MEMORIAL HOSPITAL (IN), gives LifePoint's
+    "160032": TRINITY HEALTH  # MERCYONE NEWTON (IA), gives CommonSpirit's: its report says MercyOne, all Trinity's since September 2022
+    "161328": AVERA HEALTH  # REGIONAL HEALTH SERVICES OF HOWARD COUNTY (IA), gives MercyOne's
+    "161377": TRINITY HEALTH  # MERCYONE CENTERVILLE (IA), gives CommonSpirit's: its report says MercyOne, all Trinity's since September 2022
+    "190164": ALLEGIANCE HEALTH MANAGEMENT  # BYRD REGIONAL HOSPITAL (LA), gives Community Health Systems'
+    "190167": ALLEGIANCE HEALTH MANAGEMENT  # MERCY REGIONAL MEDICAL CENTER (LA), gives LifePoint's
+    "190201": CHRISTUS HEALTH  # LAKE AREA MEDICAL CENTER (LA), gives Community Health Systems'
+    "250093": KINDRED HEALTHCARE OPERATING LLC  # BOLIVAR MEDICAL CENTER (MS), gives LifePoint's. AHRQ calls the owner ScionHealth
+    "310115": ATLANTIC HEALTH SYSTEM  # HACKETTSTOWN MEDICAL CENTER (NJ), gives Adventist HealthCare's
+    "340075": UNC HEALTHCARE SYSTEM  # BLUE RIDGE HEALTHCARE HOSPITALS (NC), gives Atrium's
+    "360175": KINDRED HEALTHCARE OPERATING LLC  # CLINTON MEMORIAL HOSPITAL (OH), gives LifePoint's. AHRQ calls the owner ScionHealth
+    "390004": PENN STATE HEALTH  # HOLY SPIRIT HOSPITAL (PA), gives Geisinger's
+    "420010": KINDRED HEALTHCARE OPERATING LLC  # CAROLINA PINES REGIONAL (SC), gives LifePoint's. AHRQ calls the owner ScionHealth
+    "420089": NOVANT HEALTH INC  # EAST COOPER REGIONAL MEDICAL CENTER (SC), gives Tenet's: Tenet sold it in early 2024, after AHRQ's file
+    "440148": ST THOMAS HEALTH SERVICES  # ST THOMAS DEKALB HOSPITAL (TN), gives MultiCare's. AHRQ lists its parent, Ascension
+    "450747": KINDRED HEALTHCARE OPERATING LLC  # PALESTINE REGIONAL (TX), gives LifePoint's. AHRQ calls the owner ScionHealth
+    "451381": CHRISTUS HEALTH  # CHRISTUS MOTHER FRANCES WINNSBORO (TX), gives Texas Health Resources'
   # Chain number -> system. Large systems file under regional home offices, each with
   # its own number; these merge them. Unambiguous, so preferred over name keywords.
   chain_aliases:
@@ -565,10 +588,11 @@ systems:
 # to a real recent episode, so the combined scenario is all three happening in one year.
 stress:
   # SOURCED: required cushion. EBIDA must be at least this multiple of total debt payments.
-  # HUD Section 242's minimum debt service coverage, 24 CFR 242.16(a)(2)(ii) and (a)(4)(ii).
+  # HUD Section 242's minimum for current debt service coverage, 24 CFR 242.16(a)(2)(ii) and (a)(4)(ii).
+  # HUD also looks for 1.40 or more in projected coverage (same rule, (a)(4)(ii)). That is not used here.
   target_dscr: 1.25
   # ASSUMPTION: share of cash operating expenses that falls in step with patient volume.
-  # No public source used. (A 1999 JAMA study, Roberts et al., put hospitals' short-run
+  # No public source used. (A 1999 JAMA study of one Chicago hospital, Roberts et al., put its short-run
   # variable costs at about 16% of total; that would make the volume scenario much harsher.)
   # ASSUMPTION: the savings are never more than the revenue lost, so a volume drop cannot raise
   # cash flow. At the 0.40 share this matters only where costs are far above patient revenue (17
@@ -627,9 +651,9 @@ capital_types:
     rate_basis: placeholder
     term_basis: placeholder
     source: >-
-      No public rate or term. The CDFI Fund reports that almost all NMTC investments carry
-      below-market rates (about 98%) and interest-only periods (about 97%); the tax credit's
-      compliance period is 7 years. Real NMTC deals do not fit a level-payment loan.
+      No public rate or term was found. The CDFI Fund reports that almost all NMTC investments carry
+      below-market rates and interest-only periods; the tax credit's compliance period is 7 years.
+      Real NMTC deals do not fit a level-payment loan.
     as_of: ""
   hud_242:
     label: "HUD Section 242 insured mortgage"
@@ -639,7 +663,7 @@ capital_types:
     rate_basis: placeholder
     term_basis: sourced
     source: >-
-      Interest rate: no public quote (set by the market for each loan). Annual mortgage insurance
+      Interest rate: no public figure was found (the market sets it for each loan). Annual mortgage insurance
       premium 0.70% (70 basis points), FHA Office of Healthcare Programs premium table, Federal
       Register notice 2025-11808 (June 26, 2025), unchanged since 2016. Term: up to 25 years
       (HUD Section 242 program description).
@@ -653,7 +677,7 @@ capital_types:
     source: >-
       Bank prime loan rate, 7.25% from Dec 10, 2026, after the Federal Reserve's Dec 9 increase
       (Federal Reserve H.15 showed 7.00% through Dec 8). Real hospital loans are priced off prime
-      or SOFR plus a spread. Term: no public figure.
+      or SOFR plus a spread. Term: no public figure was found.
     as_of: "2026-12-10"
   tax_exempt_bonds:
     label: "Tax-exempt municipal bonds"
@@ -710,7 +734,8 @@ capital_ladder:
     # ladder result is still shown, labelled "if it stood alone".
     primary_is_system_level: true
   usda:
-    # SOURCED: Community Facilities programs serve places of 20,000 people or fewer.
+    # SOURCED: direct Community Facilities loans and grants serve places of 20,000 people or fewer. (The same law sets
+    # 50,000 for loans USDA only guarantees, which this rung does not cover.)
     max_town_population: 20000
     source: "federal law for Community Facilities, 7 U.S.C. 1991(a)(13)(C)"
   hud_bank:
@@ -757,7 +782,7 @@ capital_ladder:
     # applies it to net patient revenue, which is a little smaller, so the bar is slightly lower.
     # With 3.0x coverage it means stressed EBIDA of at least 7.5% of net patient revenue.
     typical_debt_service_share_of_revenue: 0.025
-    # PLACEHOLDER: "enough scale". No public minimum size for issuing bonds exists. Fitch's BBB
+    # PLACEHOLDER: "enough scale". No public minimum size for issuing bonds was found. Fitch's BBB
     # median revenue ($791M) is the middle of rated systems, not a floor, and small hospitals do
     # issue bonds (often unrated or with credit support).
     min_net_patient_revenue: 75000000
@@ -806,6 +831,15 @@ dashboard:
     volume_drop: [0.0, 0.30, 0.01]
     labor_increase: [0.0, 0.15, 0.01]
     variable_cost_share: [0.0, 1.0, 0.05]
+  # A figure outside its range here is not shown: the website says "not meaningful" and the dashboard "n/a". Either it
+  # cannot be right (buildings nine million years old) or its size says nothing (a margin when revenue is close to zero).
+  # Display only: the stress test, the matches, the reports and the website's CSV file use every figure as calculated.
+  # ASSUMPTION: the ranges, [lowest, highest], are this tool's choice.
+  meaningful_ranges:
+    operating_margin: [-10, 1]        # -1,000% to 100%
+    days_cash_on_hand: [-100, 5000]
+    avg_age_of_plant: [0, 100]        # years
+    debt_to_capitalization: [0, 10]   # 0% to 1,000%
 
 quality:
   # A cost report covering fewer/more days than this is flagged as partial/odd-length.

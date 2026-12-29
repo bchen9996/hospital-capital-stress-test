@@ -18,14 +18,15 @@ add_confirmed_members (a hand-checked list in config.yaml) and add_shared_balanc
 (hospitals that file the same balance sheet are one organization).
 
 `not_members` in config.yaml lists hospitals whose home office or owner on record turned out not to be a
-parent, such as a management company. The first two steps skip them.
+parent, such as a management company. The first two steps skip them. `wrong_chain_numbers` lists hospitals that
+gave another system's chain number, with the system to use instead.
 
 Counts are meant to be taken over every in-scope hospital in the country, before any
 state filter, so a system with one hospital in the chosen states is still recognised.
 """
 
 import re
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 
 import pandas as pd
 
@@ -103,6 +104,7 @@ def assign_systems(
     ignore_names: list[str],
     min_hospitals: int,
     not_members: Collection[str] = (),
+    wrong_chain_numbers: Mapping[str, str] | None = None,
 ) -> pd.DataFrame:
     """Add `system_name` (blank unless a member), `system_member` (bool) and `system_source` to each hospital.
 
@@ -113,17 +115,21 @@ def assign_systems(
 
     The home office of a hospital in `not_members` (CCNs) is treated as blank too, before anything is counted:
     a hospital that shared it with that one alone is then not a member either, unless an alias names its system.
+
+    A hospital in `wrong_chain_numbers` (CCN -> system) gave another system's chain number. The number is not
+    counted, and the hospital is a member of the system named there.
     """
     out = df.copy()
     rejected = out["ccn"].isin(list(not_members))
+    corrected = out["ccn"].map(dict(wrong_chain_numbers or {}))
     chain_aliases = {clean_chain(str(k)): v for k, v in (chain_aliases or {}).items()}
     raw_names = out["home_office_name"].where(
         ~out["home_office_name"].map(lambda n: is_ignored(n, ignore_names or [])) & ~rejected)
     names = raw_names.map(clean_name)
-    chains = out["home_office_chain"].where(~rejected).map(clean_chain)
+    chains = out["home_office_chain"].where(~rejected & corrected.isna()).map(clean_chain)
     keys = [group_key(n, c, chain_aliases, name_aliases or {}) for n, c in zip(raw_names, chains)]
-    groups = pd.Series([k for k, _ in keys], index=out.index, dtype=object)
-    aliased = pd.Series([a for _, a in keys], index=out.index, dtype=bool)
+    groups = pd.Series([k for k, _ in keys], index=out.index, dtype=object).where(corrected.isna(), corrected)
+    aliased = pd.Series([a for _, a in keys], index=out.index, dtype=bool) | corrected.notna()
     shared_chain = chains.map(chains.value_counts()).fillna(0) >= min_hospitals
     shared_name = names.map(names.value_counts()).fillna(0) >= min_hospitals
     out["system_member"] = groups.notna() & (aliased | shared_chain | shared_name)

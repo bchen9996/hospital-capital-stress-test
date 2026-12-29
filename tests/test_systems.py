@@ -80,6 +80,16 @@ def test_names_alone_group_hospitals_without_chain_numbers() -> None:
     assert out["system_member"].tolist() == [True, True, False]
 
 
+def test_a_wrong_chain_number_is_not_counted_and_the_listed_system_is_shown() -> None:
+    rows = [("TENET", "HB0557"), ("NOVANT", "HB0557"), ("NOVANT", "HB0999"), ("NOVANT", "HB0999"), (None, "HB0557")]
+    out = systems.assign_systems(offices(rows), {}, {}, [], 2, wrong_chain_numbers={"000001": "NOVANT"})
+    assert out["system_name"].iloc[:4].tolist() == ["TENET", "NOVANT", "NOVANT", "NOVANT"]
+    assert out["system_source"].iloc[1] == systems.HOME_OFFICE
+    # Nor does the wrong number make a system of the one hospital it really belongs to.
+    alone = systems.assign_systems(offices(rows[:4]), {}, {}, [], 2, wrong_chain_numbers={"000001": "NOVANT"})
+    assert alone["system_member"].tolist() == [False, True, True, True]
+
+
 def test_contractor_names_are_ignored() -> None:
     out = assign([("PALMETTO GBA", None), ("Palmetto GBA", None), ("NOVITAS SOLUTIONS INC", "HB0400"),
                   ("ACME HEALTH", "HB0400")])

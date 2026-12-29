@@ -29,10 +29,16 @@ def missing_inputs(row: pd.Series) -> list[str]:
 
     Medicaid revenue is checked against patient revenue, so it is not blamed when that is what is missing.
     """
-    missing = [field for field in INPUTS if pd.isna(row[field])]
+    missing = [field for field in INPUTS if pd.isna(row.get(field))]
     if "net_patient_revenue" in missing and "medicaid_revenue_est" in missing:
         missing.remove("medicaid_revenue_est")
     return [INPUTS[field] for field in missing]
+
+
+def missing_inputs_text(row: pd.Series) -> str:
+    """The same names as a phrase: 'interest expense, short-term debt or salaries'."""
+    names = missing_inputs(row)
+    return " or ".join([", ".join(names[:-1]), names[-1]] if len(names) > 1 else names)
 
 
 @dataclass(frozen=True)

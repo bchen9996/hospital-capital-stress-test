@@ -434,6 +434,8 @@ What it gets wrong:
 - **An unknown newer margin stops nothing.** Where the 2024 report has no usable revenue either, the tool cannot tell whether things
   got worse, and the note says so. This applies to 24 hospitals, Nor-Lea (NM, bonds) and Burke (GA, HUD/bank) among them.
 - **The first safeguard does not apply to the 16 added hospitals,** because a report of two to four months is too short to judge by. Its
+- **The seven HUD/bank and bond matches were checked by hand.** All seven hospitals had a real surplus in the 2023 report. Five
+  have a newer margin, and all five are still positive, from 1.3% to 36.2%. Nor-Lea and Burke have none.
   margin is in the note instead. SkyRidge's fell sharply, and its stand-alone match is bonds, so read that one with care.
 - **HUD's tests usually fall back to one year,** because the 2024 report is not a usable year. The reason names the year tested.
 - **The first safeguard is blunt.** It also holds back about five independent hospitals that would have been matched to
@@ -483,9 +485,12 @@ the home office's CMS **chain number** and its **name**. `src/hcap/systems.py` u
      August 2024, which makes Vitruvian's Hamilton Medical Center in Georgia a system member too.
 6. **Shared balance sheets.** Hospitals that filed the same balance sheet are members of one system even if none
    names a home office (see the rule above). The group is then named after its largest hospital.
-7. **Ignored names.** Some hospitals typed their Medicare contractor's name (Palmetto GBA, Novitas,
+7. **Ignored names and wrong numbers.** Some hospitals typed their Medicare contractor's name (Palmetto GBA, Novitas,
    WPS, First Coast, National Government Services) as the home office. Those names are treated
-   as blank (`systems.ignore_names`).
+   as blank (`systems.ignore_names`). Another 18 name their owner but give a different system's chain number, such as a
+   Novant hospital that gives Tenet's. `systems.wrong_chain_numbers` names the right system for each. They were found by
+   comparing the home office name on every member's report with the system it was shown under. AHRQ's 2023 file agrees with
+   the report for 16 of them, and Tenet sold the other two in early 2024. Only their names changed, not their matches.
 8. **Home offices that are not a parent.** `systems.not_members` lists 33 hospitals that name a home office, or have an
    owner on record, that does not own them. A public source shows only management, shared services or an affiliation,
    or that the tie ended before 2025. Their home office is treated as blank before hospitals are counted, so 4 more
@@ -547,8 +552,6 @@ Known limits:
   INITIATIVES" and "COMMONSPIRIT MOUNTAIN REGION"). Membership is unaffected.
 - Two unrelated systems with the same name are counted together in the summary table (St. Luke's
   in Idaho and in Iowa; Baptist Health in Arkansas and in Alabama). Membership is unaffected.
-- A few chain numbers are mistyped into another system's number (one Novant and one Adventist
-  hospital file under Tenet's). They are still members, under the wrong name.
 - Two aliases rest on facts outside the cost report and are commented in the config: Saint Luke's
   Health System is grouped with BJC (they combined in 2024), and "Southeast Hospital" is the home
   office of the two Mercy hospitals in Cape Girardeau and Dexter, Missouri.
@@ -658,8 +661,8 @@ shock is sized to a real recent episode, so the combined scenario is all three i
   months), because the patients who still came were sicker. Applying the volume drop to revenue
   in full is therefore harsh.
 - The 40% variable cost share is still an **assumption** with no public source behind it. One
-  academic estimate (Roberts et al., JAMA 1999) put hospitals' short-run variable costs at about
-  16% of the total; using that would make the volume scenario much harsher.
+  academic estimate, from a single Chicago hospital (Roberts et al., JAMA 1999), put short-run variable
+  costs at about 16% of the total; using that would make the volume scenario much harsher.
 - **Losing patients never raises cash flow.** The costs saved are capped at the revenue lost. Without the
   cap, 13 hospitals gained cash in the volume scenario, and for 17 the volume drop added cash within the combined
   one, because their costs are far above their patient revenue (Alameda Health System's total operating expenses are
@@ -694,7 +697,7 @@ gives quotes the source of the threshold it used.
 | System-level financing (not a rung) | The hospital is a system member. Its parent usually borrows for it, so the system's credit decides. Applied before the ladder; switch: `capital_ladder.system_members.primary_is_system_level`. |
 | Closed, merged or out of Medicare (not a rung) | CMS has ended the hospital's Medicare number for one of those reasons. It gets no match and no rung is tested. Applied before everything else; switch: `medicare_status.no_match_when_closed`. |
 | 1. Grants / affiliation / Rural Emergency Hospital conversion | Baseline headroom is negative. Also the fallback when headroom is positive but no other rung fits. |
-| 2. USDA Community Facilities loan | Baseline headroom is not negative, and the town has 20,000 people or fewer (the limit in federal law) |
+| 2. USDA Community Facilities loan | Baseline headroom is not negative, and the town has 20,000 people or fewer (the limit in federal law for direct loans) |
 | 3. CDFI / New Markets Tax Credits | Baseline headroom is not negative, and the census tract is on the CDFI Fund's NMTC low-income list |
 | 4. HUD Section 242 / bank loan | Over the three most recent years, an aggregate operating margin of at least 0% and average debt service coverage of at least 1.25x, or HUD's turnaround exceptions (HUD's tests); and stressed headroom stays above zero. With fewer than three usable years, both floors are applied to the latest usable year. |
 | 5. Tax-exempt municipal bonds | Even in the worst stress scenario, EBIDA covers debt payments at least 3.0 times (Fitch's BBB median), and net patient revenue is at least $75M (placeholder). "Debt payments" is the larger of the hospital's own and a typical bond issuer's, 2.5% of net patient revenue (also Fitch's BBB median). |
@@ -872,7 +875,7 @@ Every threshold, rate and scenario size lives in `config.yaml` with a label:
 - **One-year stand-in:** a real multi-year rule applied to one year, because the hospital has
   too few usable years of cost reports (now only the HUD fallback).
 - **Anchored scenario:** a stress size taken from a real recent episode. It is still a "what if".
-- **Placeholder:** no public figure exists, so the number is this tool's choice.
+- **Placeholder:** no public figure was found, so the number is this tool's choice.
 - **Assumption:** a modelling choice, not a published figure.
 
 Market rates move. The dated ones below were checked in December 2026; check them again before
@@ -880,7 +883,7 @@ relying on them.
 
 | Setting | Value | Source | As of | Label |
 |---|---|---|---|---|
-| USDA town population limit | 20,000 | [7 U.S.C. 1991(a)(13)(C)](https://www.law.cornell.edu/uscode/text/7/1991); [7 CFR 3570.53](https://www.law.cornell.edu/cfr/text/7/3570.53) | law | sourced |
+| USDA town population limit | 20,000 | [7 U.S.C. 1991(a)(13)(C)](https://www.law.cornell.edu/uscode/text/7/1991); [7 CFR 3570.53](https://www.law.cornell.edu/cfr/text/7/3570.53). For direct loans and grants; the limit for loans USDA only guarantees is 50,000 | law | sourced |
 | USDA Community Facilities rate, term | 4.75%, 40 years | [USDA Rural Development](https://www.rd.usda.gov/programs-services/community-facilities/community-facilities-direct-loan-grant-program): market tier (intermediate 4.625%, poverty 4.50%); up to 40 years or the facility's useful life | Oct–Dec 2026 | sourced |
 | HUD / bank floors | aggregate operating margin ≥ 0%, average coverage ≥ 1.25x, over 3 years | [24 CFR 242.16(a)(2)(i)–(ii)](https://www.law.cornell.edu/cfr/text/24/242.16), three most recent audited years | regulation | sourced (one-year stand-in for hospitals with fewer than three usable years) |
 | HUD coverage when a year has no positive cash flow | total cash flow ÷ total debt payments over the 3 years | None. HUD does not say how to average such years | n/a | assumption |
@@ -889,7 +892,7 @@ relying on them.
 | A year whose revenue and expenses do not fit | revenue ÷ expenses above 1.5 and more than 2 times every other year's | None | n/a | assumption |
 | Which hospitals get no match because they closed, merged or left Medicare | CMS status codes 01 to 06 | [Provider of Services File - Quality Improvement and Evaluation System](https://data.cms.gov/provider-characteristics/hospitals-and-other-facilities); codes defined in CMS's [layout](https://data.cms.gov/sites/default/files/2023-07/0ca58d5d-7914-4532-b22d-41741d3e6151/P.QWB.POSQ.OTHER.LAYOUT.MAR23.pdf). Giving them no match is this tool's rule. | Q3 2026 | sourced codes, rule is an assumption |
 | HUD turnaround exceptions | positive margin in each of the last 2 years; coverage ≥ 1.4x in the latest year | [24 CFR 242.16(a)(2)(i)–(ii)](https://www.law.cornell.edu/cfr/text/24/242.16); HUD decides each case | regulation | sourced |
-| Target coverage for headroom | 1.25x | [24 CFR 242.16(a)(2)(ii) and (a)(4)(ii)](https://www.law.cornell.edu/cfr/text/24/242.16) | regulation | sourced |
+| Target coverage for headroom | 1.25x | [24 CFR 242.16(a)(2)(ii) and (a)(4)(ii)](https://www.law.cornell.edu/cfr/text/24/242.16): HUD's minimum for current coverage. It also looks for 1.40x or more in projected coverage, which is not used here | regulation | sourced |
 | Non-operating income in headroom | lower of the latest year and the hospital's 3-year average | [NFMA recommended term sheet for hospital debt](https://nfma.memberclicks.net/assets/documents/DG.BP.rbp_hosp_term_sheet.doc.pdf), p. 72, "Income Available for Debt Service": counts non-operating income, leaves out unrealized gains, asset sales and extraordinary items. The average is this tool's stand-in. | Dec 2005 | assumption |
 | HUD Section 242 term, premium | 25 years; 0.70% a year | [HUD Section 242](https://hud.gov/federal_housing_administration/healthcare_facilities/section_242/About_242); premium table in [Federal Register 2025-11808](https://www.govinfo.gov/content/pkg/FR-2025-06-26/html/2025-11808.htm) | Jun 2025 | sourced |
 | HUD Section 242 interest rate | 5.5% | none: set by the market for each loan | | placeholder |
@@ -898,7 +901,7 @@ relying on them.
 | Bond rate, term | 5.44%, 30 years | Bond Buyer Revenue Bond Index (30-year revenue bonds rated about A1/A+), in [Piper Sandler's Weekly Healthcare Market Update](https://www.pipersandler.com/sites/default/files/document/whu113026.pdf). BBB hospitals pay more. | Nov 30, 2026 | sourced |
 | Bond coverage bar | 3.0x | Fitch BBB median EBITDA debt service coverage: 2.0x (FY2022) and 4.0x (FY2021), averaged. "2023 Median Ratios: Not-for-Profit Hospitals and Healthcare Systems", July 2023, [public copy posted by the Vermont Legislature](https://legislature.vermont.gov/Documents/2026/Workgroups/Senate%20Health%20and%20Welfare/Bills/H.482/Witness%20Documents/H.482~Nancy%20Kane~2023%20Median%20Ratios-%20Not-for-Profit%20Hospitals%20and%20Healthcare%20Systems~5-6-2025.pdf) | FY2021–22 data | sourced |
 | Bond typical debt load | 2.5% of revenue a year | Fitch BBB median maximum annual debt service as % of revenues: 2.5% in both FY2022 and FY2021 (same report, p. 7) | FY2021–22 data | sourced |
-| Bond scale floor | $75M net patient revenue | none: no public minimum size exists. Fitch's BBB median revenue ($791M) is a midpoint of rated systems, not a floor. | | placeholder |
+| Bond scale floor | $75M net patient revenue | none: no public minimum size was found. Fitch's BBB median revenue ($791M) is a midpoint of rated systems, not a floor. | | placeholder |
 | NMTC rate, term | 5.0%, 20 years | none. The [CDFI Fund](https://www.cdfifund.gov/documents/data-releases) reports almost all NMTC investments carry below-market rates and interest-only periods; the credit's compliance period is 7 years. | | placeholder |
 | Sale-leaseback rent yield | 7.05% | Average healthcare cap rate, Q2 2026 ([Northmarq](https://www.northmarq.com/insights/research/healthcare-vital-signs-investors-buying-income), Revista data; mostly medical office). No hospital figure is published, so hospital rents are likely higher. | Aug 2026 | sourced |
 | Sale-leaseback rent floor | 5% of net patient revenue | "our rent typically represents approximately 5% to 7% of a hospital's net revenue": Medical Properties Trust's CEO, [Q2 2022 earnings call transcript](https://allmind.ai/earnings/event/bt_MPW_2022_Q2) | Aug 3, 2022 | sourced figure, use as a floor is an assumption |

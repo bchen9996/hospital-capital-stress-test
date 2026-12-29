@@ -139,12 +139,13 @@ def show_hospital(row: pd.Series, details: pd.DataFrame, history: pd.DataFrame, 
     if dash.older_report_notice(row):
         st.warning(dash.older_report_notice(row))
 
+    ranges = cfg["dashboard"]["meaningful_ranges"]
     tiles = [
-        ("Operating margin", dash.fmt_pct(row["operating_margin"])),
+        ("Operating margin", dash.fmt_pct(dash.in_range(row, "operating_margin", ranges))),
         ("EBIDA", dash.fmt_money(row["ebida"])),
-        ("Days cash on hand", dash.fmt_number(row["days_cash_on_hand"])),
-        ("Average age of plant", dash.fmt_number(row["avg_age_of_plant"], " yrs")),
-        ("Debt / capitalization", dash.fmt_pct(row["debt_to_capitalization"])),
+        ("Days cash on hand", dash.fmt_number(dash.in_range(row, "days_cash_on_hand", ranges))),
+        ("Average age of plant", dash.fmt_number(dash.in_range(row, "avg_age_of_plant", ranges), " yrs")),
+        ("Debt / capitalization", dash.fmt_pct(dash.in_range(row, "debt_to_capitalization", ranges))),
         ("Debt service (approx.)", dash.fmt_money(row["existing_debt_service"])),
         ("Medicaid share of days", dash.fmt_pct(row["medicaid_share_days"])),
         ("Medicare share of days", dash.fmt_pct(row["medicare_share_days"])),

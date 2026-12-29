@@ -140,7 +140,8 @@ def summary(result: pd.DataFrame, review: pd.DataFrame, shared: pd.DataFrame, ad
         "hospitals are not listed.\n\n" + shown.to_markdown(index=False),
         "## Systems to check: hospitals filed under more than one chain number\n\n"
         "Expected where an alias merges regional home offices (for example Mercy). Elsewhere it can mean "
-        "a shared name is grouping unrelated hospitals, or a chain number was mistyped.\n\n"
+        "a shared name is grouping unrelated hospitals, or a chain number was mistyped. Numbers known to be wrong are "
+        "listed in `systems.wrong_chain_numbers` in config.yaml, and those hospitals appear under their own system.\n\n"
         + (review.to_markdown(index=False) if len(review) else "_None._"),
         "## System members their home office did not place\n\n"
         "Most name none. Found from ownership records or the hand-checked list. Read this for wrong links.\n\n"
@@ -190,7 +191,8 @@ def with_systems(selected: pd.DataFrame, sys_cfg: dict, owners: pd.DataFrame) ->
     """
     rejected = list(sys_cfg["not_members"] or {})
     assigned = systems.assign_systems(selected, sys_cfg["chain_aliases"], sys_cfg["name_aliases"],
-                                      sys_cfg["ignore_names"], sys_cfg["min_hospitals"], rejected)
+                                      sys_cfg["ignore_names"], sys_cfg["min_hospitals"], rejected,
+                                      sys_cfg["wrong_chain_numbers"])
     if sys_cfg["use_ownership_records"]:
         owners = owners[~owners["ccn"].isin(rejected)]
         assigned = systems.add_owner_links(assigned, owners, sys_cfg["min_ownership_percent"],

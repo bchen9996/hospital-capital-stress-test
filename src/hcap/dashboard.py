@@ -186,7 +186,7 @@ def principal_note(row: pd.Series) -> str:
 
 def missing_inputs_note(row: pd.Series) -> str:
     """Why a hospital has no stress test: the inputs with no usable figure in its cost report."""
-    note = f"Not available: the cost report has no usable figure for {', '.join(stress.missing_inputs(row))}."
+    note = f"Not available: the cost report has no usable figure for {stress.missing_inputs_text(row)}."
     if row.get("shared_balance_sheet") and (pd.isna(row["interest_expense"]) or pd.isna(row["current_portion_ltd"])):
         note += " Its balance sheet covers several hospitals, so debt figures from it are treated as missing."
     return note
@@ -204,8 +204,15 @@ def principal_table(row: pd.Series, capital_types: dict[str, dict]) -> pd.DataFr
     })
 
 
+def in_range(row: pd.Series, name: str, ranges: dict[str, list[float]]) -> float:
+    """A figure, or missing where it is outside its range in `dashboard.meaningful_ranges` (config.yaml)."""
+    low, high = ranges[name]
+    return float("nan") if row[name] < low or row[name] > high else row[name]
+
+
 def fmt_coverage(value: float | None) -> str:
-    """Debt service coverage as text: 2.40x, 'negative cash flow', 'no debt payments' (cash flow positive or not), or 'n/a'."""
+    """Debt service coverage as text: 2.40x, 'over 100x', 'negative cash flow', 'no debt payments' (cash flow positive or
+    not), or 'n/a'."""
     if value is None or pd.isna(value):
         return "n/a"
     if value == float("inf"):
@@ -214,7 +221,7 @@ def fmt_coverage(value: float | None) -> str:
         return "no debt payments, cash flow not positive"
     if value < 0:
         return "negative cash flow"
-    return f"{value:.2f}x"
+    return f"{matcher.ratio(value, 0)}x"
 
 
 def history_table(years: pd.DataFrame) -> pd.DataFrame:
