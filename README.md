@@ -1,5 +1,8 @@
 # Hospital capital stress test
 
+**See it live: [bchen9996.github.io/hospital-capital-stress-test](https://bchen9996.github.io/hospital-capital-stress-test/).**
+Look up a hospital, set how bad the year gets, and see how much new debt it could carry and from whom.
+
 Screens each hospital's finances from public CMS data, estimates how much new annual
 debt or rent payment it could carry, reruns that under stress, and matches it to a rung
 on a capital ladder. Built in phases. All five phases are built: data ingestion, financial
@@ -24,7 +27,8 @@ python scripts/phase2.py     # computes metrics; writes reports/phase2_metrics.c
 python scripts/phase3.py     # headroom, stress scenarios, affordable principal
 python scripts/phase4.py     # geocodes addresses (Census Bureau, then OpenStreetMap), matches hospitals to the capital ladder
 streamlit run app.py         # the dashboard
-pytest
+python scripts/build_site.py # writes the website's data files (see Website)
+pytest                       # the website's comparison test needs Node and is skipped without it
 ```
 
 `phase1.py` downloads three years of CMS files: three cost report extracts (about 4 MB each) and
@@ -64,7 +68,11 @@ files in place, so a fresh setup may read later versions of some reports.
 | `src/hcap/quality.py` | Data quality checks (report only; nothing is corrected) |
 | `src/hcap/other_income.py` | Sorts other income into operating, government and non-operating, and other expenses into operating and non-operating |
 | `src/hcap/history.py` | The earlier years: HUD's aggregate operating margin and average coverage, average non-operating income, the share of debt repaid in a year, and years whose revenue and expenses do not fit |
+| `src/hcap/site.py` | What the website needs from the database and `config.yaml`: the data files, map positions and table of sources |
+| `docs/` | The public website. `docs/js/model.js` repeats the stress test and the capital ladder in the browser |
 | `scripts/phase1.py` | Runs Phase 1 end to end |
+| `scripts/build_site.py` | Writes `docs/data/` for the website |
+| `tests/test_site.py` | Checks that the website and the Python tool give the same answers |
 | `reports/phase1_data_quality.md` | The data quality report |
 | `data/hospitals.duckdb` | Tables `cost_report_raw`, `hgi_raw`, `hospitals` (latest year, all states, joined), `hospitals_history` (earlier years), `hospital_owners` (organizations behind several hospitals), `medicare_status` (which Medicare numbers have ended), `reports_filed` (every report in the latest raw HCRIS file), then `metrics`, `metrics_history` (each hospital's figures for every year), `stress`, `matches`, `match_details` |
 
@@ -426,6 +434,8 @@ Now `src/hcap/fallback.py` uses the 2023 report instead, with its own switches u
   and USDA (2). The 96 system members gained only a stand-alone match. Of the 16 added, 13 are system members and 3 get
   grants/affiliation. The rules changed no other hospital, and the interest rate and principal share did not move. One other match
   changed along the way: Hamilton Medical Center in Georgia is now a system member, because its sister hospital in Tennessee was added.
+- **The seven HUD/bank and bond matches were checked by hand.** All seven hospitals had a real surplus in the 2023 report. Five
+  have a newer margin, and all five are still positive, from 1.3% to 36.2%. Nor-Lea and Burke have none.
 
 What it gets wrong:
 
@@ -434,8 +444,6 @@ What it gets wrong:
 - **An unknown newer margin stops nothing.** Where the 2024 report has no usable revenue either, the tool cannot tell whether things
   got worse, and the note says so. This applies to 24 hospitals, Nor-Lea (NM, bonds) and Burke (GA, HUD/bank) among them.
 - **The first safeguard does not apply to the 16 added hospitals,** because a report of two to four months is too short to judge by. Its
-- **The seven HUD/bank and bond matches were checked by hand.** All seven hospitals had a real surplus in the 2023 report. Five
-  have a newer margin, and all five are still positive, from 1.3% to 36.2%. Nor-Lea and Burke have none.
   margin is in the note instead. SkyRidge's fell sharply, and its stand-alone match is bonds, so read that one with care.
 - **HUD's tests usually fall back to one year,** because the 2024 report is not a usable year. The reason names the year tested.
 - **The first safeguard is blunt.** It also holds back about five independent hospitals that would have been matched to
@@ -780,6 +788,11 @@ gives quotes the source of the threshold it used.
   even though their baseline headroom is positive. For 4 of them headroom also survives the stress
   test; what they fail is HUD's margin floor. Hospital for Special Surgery in New York is one. Read those matches with care. (Before operating other income counted there were
   29, including Memorial Sloan Kettering, which now passes through HUD's turnaround exception.)
+- **Ownership is not checked.** Tax-exempt bonds ([26 U.S.C. 145](https://www.law.cornell.edu/uscode/text/26/145)) and USDA
+  Community Facilities loans ([7 CFR 1942.17(b)](https://www.law.cornell.edu/cfr/text/7/1942.17)) are generally for public and
+  nonprofit owners. CMS lists 5 of the 60 hospitals matched to bonds, and 7 of the 215 matched to USDA, as for-profit.
+  The website says so beside the match. CMS's label can be wrong: it has Eisenhower Medical Center in California, a
+  nonprofit, as "Proprietary".
 - **If it stood alone** (`standalone_match`) is the highest rung a hospital qualifies for on its
   own figures. For an independent hospital it is also the **primary match**. For a system member
   the primary match is system-level financing and the standalone result is kept for reference;
@@ -918,6 +931,30 @@ relying on them.
 What a change in any of these does: edit `config.yaml` and rerun phases 2–4 (or move the
 sliders on the dashboard, for the stress settings). The tests in `tests/test_config.py` check that
 every capital type carries a label, a source and, if sourced, a date.
+
+## Website
+
+The site is [bchen9996.github.io/hospital-capital-stress-test](https://bchen9996.github.io/hospital-capital-stress-test/).
+GitHub Pages serves the `docs/` folder from the `main` branch. It is plain HTML, CSS and JavaScript with no build step. It
+sets no cookies and loads nothing from other sites.
+
+- **It covers every state at once.** Everything is recalculated in the visitor's browser when a slider moves. The link
+  remembers the hospital and the settings, so a result can be shared.
+- **To update it** after a change to the data or `config.yaml`, rerun the phases the change affects, run
+  `python scripts/build_site.py`, then commit and push `docs/`.
+- **The rules exist twice,** in Python and in `docs/js/model.js`. Change both together. `tests/test_site.py` runs both on
+  every hospital at 23 slider settings and fails if any figure, match or reason differs. It needs
+  [Node](https://nodejs.org) (checked with version 24).
+- **The page's table of sources** is a shorter copy of the one above. Its values and the descriptions of the six loan
+  rates come from `config.yaml`. The other descriptions are written in `src/hcap/site.py`, so update them there too.
+- **Some figures are left out.** One outside `dashboard.meaningful_ranges` in `config.yaml`, such as an average building age
+  of nine million years, reads "not meaningful" here and "n/a" on the dashboard. The CSV file has every figure as
+  calculated.
+- **To look at it on your own computer,** serve `docs/` with a local web server. Opening `index.html` as a file does not
+  work, because browsers then block its data files.
+- `docs/preview.png` is the picture shown when someone shares the link. Retake it if the opening screen changes.
+- The state outlines ([us-atlas](https://github.com/topojson/us-atlas)) and the fonts (Public Sans, IBM Plex Mono) are
+  saved in `docs/vendor/` with their licenses.
 
 ## Dashboard (Phase 5)
 

@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Hospital capital stress test</title>
+<meta name="description" content="Look up a U.S. hospital, put it through a bad year, and see how much more debt it could carry and where the money could come from. Built from public CMS cost reports.">
+<meta property="og:title" content="Hospital capital stress test">
+<meta property="og:description" content="See which U.S. hospitals could still borrow after a bad year. Built from public CMS cost reports.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://bchen9996.github.io/hospital-capital-stress-test/">
+<meta property="og:image" content="https://bchen9996.github.io/hospital-capital-stress-test/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The page's opening: five sliders for the bad year beside a U.S. map with a red or blue dot for each hospital.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://bchen9996.github.io/hospital-capital-stress-test/">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="vendor/public-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/site.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#explore">Skip to the map</a>
+
+<header class="top">
+  <a class="wordmark" href="#explore">Hospital capital stress test</a>
+  <nav aria-label="Page">
+    <a href="#hospital">Hospital</a>
+    <a href="#list">List</a>
+    <a href="#method">Method</a>
+    <a href="https://github.com/bchen9996/hospital-capital-stress-test">Code</a>
+  </nav>
+</header>
+
+<main>
+<noscript><p class="notice">This page does its calculations in your browser, so it needs JavaScript. The same results are in the <a href="https://github.com/bchen9996/hospital-capital-stress-test/tree/main/reports">reports folder</a> on GitHub.</p></noscript>
+<p class="notice" id="problem" role="alert" hidden></p>
+
+<section class="explore" id="explore" aria-labelledby="headline">
+  <div class="controls">
+    <h1 id="headline">See which hospitals could still borrow after a bad year</h1>
+    <p class="lead">Pick a hospital, set how bad the year gets, and see how much new debt it could carry and which sources might fit.</p>
+
+    <div class="search">
+      <label for="search">Find a hospital</label>
+      <input id="search" type="text" role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Name, town or health system">
+      <ul id="results" role="listbox" aria-label="Matching hospitals" hidden></ul>
+      <p class="hint" id="no-results" role="status" hidden></p>
+    </div>
+    <a class="picked" id="picked" href="#hospital" hidden></a>
+
+    <form class="sliders" id="sliders" aria-labelledby="sliders-title">
+      <div class="row-between">
+        <h2 class="small-title" id="sliders-title">The bad year</h2>
+        <button type="reset" class="text-button" id="reset" disabled>Reset</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="map-side">
+    <div class="map-head">
+      <p class="tally" id="tally" aria-live="polite"><span class="tally-number" id="tally-number">&nbsp;</span> <span id="tally-text">Loading hospitals</span></p>
+      <label class="picker"><span>State</span><select id="map-state"><option value="">All states</option></select></label>
+    </div>
+    <div class="map" id="map">
+      <canvas id="canvas" tabindex="0" role="application" aria-label="Map of hospitals. Arrow keys move the map, plus and minus zoom. Use the search box or the list below to choose a hospital." aria-describedby="legend"></canvas>
+      <div class="zoom" role="group" aria-label="Zoom">
+        <button type="button" id="zoom-in" aria-label="Zoom in"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button>
+        <button type="button" id="zoom-out" aria-label="Zoom out"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10"/></svg></button>
+      </div>
+      <div class="tip" id="tip" aria-hidden="true" hidden></div>
+    </div>
+    <div class="legend" id="legend"></div>
+  </div>
+</section>
+
+<section class="split" id="ladder" aria-labelledby="ladder-title">
+  <div>
+    <h2 id="ladder-title">Where the money could come from</h2>
+    <p>Each hospital goes to the most demanding source of capital whose screen it passes. Bonds ask the most. A hospital that passes none of the loan screens is listed under grants or joining a system, though it may still be able to borrow.</p>
+    <p>The USDA and CDFI screens look at headroom before the bad year. The HUD, bank and bond screens also need it to last through the bad year.</p>
+    <p>Hospitals in a health system usually borrow through their parent, so their match does not move with the sliders. Switch to see each one judged on its own books.</p>
+    <fieldset class="switch">
+      <legend class="hidden">Which match to count</legend>
+      <label><input type="radio" name="view" value="primary" checked><span>Match</span></label>
+      <label><input type="radio" name="view" value="standalone"><span>If it stood alone</span></label>
+    </fieldset>
+  </div>
+  <div>
+    <ul class="rungs" id="rungs" aria-label="Hospitals by match. Choose one to show only those hospitals on the map and in the list."></ul>
+    <p class="hint" id="rungs-hint">Choose a row to show only those hospitals on the map and in the list</p>
+  </div>
+</section>
+
+<section class="hospital" id="hospital" aria-labelledby="hospital-name" tabindex="-1">
+  <div class="hospital-head">
+    <div>
+      <h2 id="hospital-name"><span class="marked" id="name">&nbsp;</span></h2>
+      <p class="meta" id="meta"></p>
+    </div>
+    <button type="button" class="button" id="copy">Copy link to this result</button>
+  </div>
+  <div id="notices"></div>
+
+  <div class="result">
+    <div class="chart">
+      <h3 id="verdict"></h3>
+      <p class="meta" id="verdict-note"></p>
+      <ol class="bridge" id="bridge" aria-label="From cash flow to headroom"></ol>
+      <div id="chart-notes"></div>
+    </div>
+    <div class="match" id="match"></div>
+  </div>
+
+  <div class="sheets">
+    <div>
+      <h3>From its cost report</h3>
+      <div class="scroll"><table class="sheet" id="figures"><thead><tr><th scope="col">Form line</th><th scope="col">Item</th><th scope="col" class="num">Amount</th></tr></thead><tbody></tbody></table></div>
+      <p class="hint" id="figures-note"></p>
+    </div>
+    <div>
+      <h3>Headroom in each scenario</h3>
+      <div class="scroll"><table class="sheet" id="scenarios"><thead><tr><th scope="col">Scenario</th><th scope="col" class="num">Cash flow</th><th scope="col" class="num">Headroom</th></tr></thead><tbody></tbody></table></div>
+      <h3>What the headroom could borrow</h3>
+      <div class="scroll"><table class="sheet" id="borrow"><thead><tr><th scope="col">Source</th><th scope="col" class="num">Rate</th><th scope="col" class="num">Years</th><th scope="col" class="num">Loan</th></tr></thead><tbody></tbody></table></div>
+      <p class="hint">The largest loan if all of the headroom went to its payments. Lenders and programs set their own limits, which are not applied here.</p>
+      <h3>Last three years</h3>
+      <div class="scroll"><table class="sheet" id="years"><thead><tr><th scope="col">Year ending</th><th scope="col" class="num">Operating margin</th><th scope="col" class="num">Debt coverage</th><th scope="col">Interest</th></tr></thead><tbody></tbody></table></div>
+      <div id="years-notes"></div>
+    </div>
+  </div>
+
+  <h3>Why each source does or does not fit</h3>
+  <ul class="verdicts" id="verdicts"></ul>
+</section>
+
+<section class="list" id="list" aria-labelledby="list-title">
+  <div class="list-head">
+    <div>
+      <h2 id="list-title">All hospitals</h2>
+      <p class="meta" id="list-count" aria-live="polite"></p>
+    </div>
+    <div class="filters">
+      <label class="picker"><span>State</span><select id="list-state"><option value="">All states</option></select></label>
+      <label class="picker"><span>Match</span><select id="list-match"><option value="">All matches</option></select></label>
+      <button type="button" class="button" id="download">Download CSV</button>
+    </div>
+  </div>
+  <div class="scroll" tabindex="0" role="region" aria-label="Hospital table">
+    <table class="hospitals" id="table"><thead><tr></tr></thead><tbody></tbody></table>
+  </div>
+  <button type="button" class="button" id="more" hidden></button>
+</section>
+
+<section class="method" id="method" aria-labelledby="method-title">
+  <h2 id="method-title">How it works</h2>
+  <p class="meta wide">This covers <span data-fill="hospitals"></span> short-term acute care and critical access hospitals in the 50 states and D.C. Children’s, psychiatric, rehabilitation and long-term care hospitals are left out, and VA and military hospitals are not in CMS’s file.</p>
+  <div class="prose-grid">
+    <div>
+      <h3>The calculation</h3>
+      <p>Headroom is the extra yearly payment on debt or rent a hospital could take on and still keep a cushion. Cash flow is EBIDA: net income plus interest and depreciation. Gifts and investment income count only up to the hospital's own three-year average, so one good market year does not flatter it.</p>
+      <p>The bad year takes away Medicaid revenue, then patients, then adds to salaries. What is left is divided by the required cushion, <span data-fill="target"></span> at the start, and existing debt payments come off. If the answer is below zero, the hospital could not cover its payments with that cushion.</p>
+      <p>The rungs are fixed rules, not a model trained on data. Each is a screen, not an eligibility decision. The program, lender or investor decides on far more than this.</p>
+      <h3>How it was checked</h3>
+      <ul>
+        <li>CMS publishes cost reports twice: as a yearly summary file, and as raw reports called HCRIS. Five figures that appear in both agree exactly on every report where the two hold the same version.</li>
+        <li>Health system membership was compared with the federal list from AHRQ. Of the member hospitals that list covers, 96% were grouped with another hospital in both. Mismatches were looked up one by one.</li>
+        <li>An older report gave seven independent hospitals a HUD, bank or bond match. Each was checked by hand. All seven had a real surplus that year, and the five with a newer margin on file were still above zero.</li>
+        <li>This page repeats the calculations of the Python tool. An automated test compares the figures, matches and reasons for all <span data-fill="hospitals"></span> hospitals at 23 slider settings.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>What it gets wrong</h3>
+      <ul>
+        <li><strong>System hospitals look stronger than they are.</strong> Parents often carry the debt, so a member's own books can show little or none.</li>
+        <li><strong>Some inputs are estimates.</strong> Interest is estimated for <span data-fill="interest"></span> hospitals and loan principal for <span data-fill="principal"></span>. The hospital's page says so.</li>
+        <li><strong><span data-fill="unknown"></span> open hospitals cannot be tested,</strong> mostly because their report leaves out interest and gives no long-term debt to estimate it from.</li>
+        <li><strong>Some figures are old.</strong> Reports end between <span data-fill="first"></span> and <span data-fill="last"></span>. <span data-fill="older"></span> hospitals use the report before their latest, because the latest cannot be used.</li>
+        <li><strong>Two starting settings are harsh and two are mild.</strong> The Medicaid cut would phase in over years, and in 2020 revenue fell less than patient volume. But the rise in salaries leaves out benefits and contract staff, and letting <span data-fill="variable"></span> of costs fall with patient volume may be generous.</li>
+        <li><strong>Ownership is not checked.</strong> Tax-exempt bonds and USDA loans are generally for public and nonprofit hospitals. A for-profit one can still match them here, and its page says so.</li>
+        <li><strong>Health systems can be out of date.</strong> A hospital sold after its report, or after January 2025, can still show its earlier owner.</li>
+        <li><strong>Closed can mean sold.</strong> CMS ends a hospital's number in some sales, so a few hospitals marked closed still treat patients under a new owner.</li>
+        <li><strong>Medicaid and Medicare shares may be too low.</strong> The day counts are believed to leave out patients in managed care plans.</li>
+        <li><strong>A small town is not the same as USDA-eligible.</strong> USDA's own map decides.</li>
+        <li><strong><span data-fill="unplaced"></span> hospitals are not on the map,</strong> because their address could not be placed. The search and the list have them.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Where the numbers come from</h3>
+  <p class="meta wide">Sourced means a law, regulation or published figure. Placeholder and assumption mean no public figure was found, so the number is this tool's choice.</p>
+  <div class="scroll" tabindex="0" role="region" aria-label="Sources">
+    <table class="sources" id="sources" role="table"><thead><tr><th scope="col">Setting</th><th scope="col">Value</th><th scope="col">Basis</th><th scope="col">Source</th></tr></thead><tbody></tbody></table>
+  </div>
+  <p class="meta wide">The <a href="https://github.com/bchen9996/hospital-capital-stress-test#readme">full method</a> explains every rule and its known errors.</p>
+</section>
+</main>
+
+<footer>
+  <p id="disclaimer">Screening and educational tool only. Not financial, investment, or municipal advisory advice. Based on public data that may be 1–2 years old.</p>
+  <p>Data: Centers for Medicare &amp; Medicaid Services (cost reports, hospital list, ownership and Provider of Services files), U.S. Census Bureau, CDFI Fund. Some locations © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. State outlines from <a href="https://github.com/topojson/us-atlas">us-atlas</a>. No cookies or tracking.</p>
+</footer>
+</body>
+</html>
