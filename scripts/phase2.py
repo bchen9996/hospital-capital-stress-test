@@ -468,7 +468,8 @@ def older_report_section(result: pd.DataFrame, notes: dict[int, str]) -> str:
     rates = "\n".join(f"- {year}: {note}" for year, note in sorted(notes.items(), reverse=True))
     return "\n\n".join([
         "## Which report each hospital is judged on\n\nA hospital's newest report, unless it cannot be used (see `older_report` in "
-        "config.yaml). Every figure in this report, except the multi-year ones, is from the report counted here.",
+        "config.yaml). Every figure in this report, except the multi-year ones, is from the report counted here. "
+        f"Year-ends run from {cert.date_text(result['fy_end'].min())} to {cert.date_text(result['fy_end'].max())}.",
         used.sort_values(used.columns[-1], ascending=False).reset_index().to_markdown(index=False),
         "Missing interest is estimated at the rate for the report's own file year:\n\n" + rates,
         f"### Newest report could not be stress-tested, so the one before is used ({count(fallback.USED)})\n\n" + text(fallback.USED),

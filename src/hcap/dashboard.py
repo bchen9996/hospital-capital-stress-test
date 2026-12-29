@@ -7,7 +7,7 @@ from hcap.stress import Scenario
 
 DISCLAIMER = (
     "Screening and educational tool only. Not financial, investment, or municipal advisory advice. "
-    "Based on public data that may be 1–2 years old."
+    "Based on public data that may be up to 3 years old."
 )
 
 # Diverging scale: red = negative headroom, blue = positive, grey = cannot assess, or closed.

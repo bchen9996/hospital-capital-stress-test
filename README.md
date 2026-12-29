@@ -16,7 +16,7 @@ geocoder does not cover the island areas. To run a subset, set `states:` in `con
 list such as `[MO, KS]`.
 
 Screening and educational tool only. Not financial, investment, or municipal advisory advice.
-Based on public data that may be 1-2 years old.
+Based on public data that may be up to 3 years old.
 
 ## Run it
 
@@ -67,7 +67,10 @@ September 30, 2026. Their 2025 file is still filling up: it has 3,805 reports, a
 5. **Review.** Hospitals get sold, so the hand-kept lists in `config.yaml` go out of date. Compare `system_name` in
    `reports/phase2_metrics.csv` with the last committed version, and check each hospital that changed. In
    `reports/phase2_summary.md`, look at "Systems to check" and "Hand-checked entries that fit no hospital".
-6. **Publish** by committing and pushing `docs/`.
+6. **Check the disclaimer.** It says the data may be up to 3 years old, which describes the reports hospitals are judged on.
+   `reports/phase2_summary.md` gives the oldest year-end. HUD's three-year test and the average that caps non-operating income
+   also read the years before.
+7. **Publish** by committing and pushing `docs/`.
 
 To start a new file year, add it at the top of `data.cost_reports`. Each hospital is then judged on its newest report from
 the latest two files, and every other year moves back by one.

@@ -894,7 +894,7 @@ From CMS's Provider of Services file (see `medicare_status` in config.yaml).
 
 ## Which report each hospital is judged on
 
-A hospital's newest report, unless it cannot be used (see `older_report` in config.yaml). Every figure in this report, except the multi-year ones, is from the report counted here.
+A hospital's newest report, unless it cannot be used (see `older_report` in config.yaml). Every figure in this report, except the multi-year ones, is from the report counted here. Year-ends run from April 30, 2024 to June 30, 2026.
 
 | report                                                      |   2023 file |   2024 file |   2025 file |
 |:------------------------------------------------------------|------------:|------------:|------------:|

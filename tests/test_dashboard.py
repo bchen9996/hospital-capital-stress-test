@@ -47,7 +47,7 @@ def test_formatters_handle_missing_values() -> None:
 def test_disclaimer_wording_is_exact() -> None:
     assert dash.DISCLAIMER == (
         "Screening and educational tool only. Not financial, investment, or municipal advisory advice. "
-        "Based on public data that may be 1–2 years old."
+        "Based on public data that may be up to 3 years old."
     )
 
 
