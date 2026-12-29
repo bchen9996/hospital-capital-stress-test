@@ -98,6 +98,15 @@ def status_notice(row: pd.Series) -> str:
     return row["medicare_note"] if row.get("medicare_status") == certification.CHANGED else ""
 
 
+def owner_note(row: pd.Series, ladder_cfg: dict) -> str:
+    """Who the owner is taken to be and what follows from it, or '' if no record calls it for-profit (see ownership.py)."""
+    note = row.get("ownership_note")
+    if note is None or pd.isna(note) or matcher.is_closed(row):
+        return ""
+    return " ".join([note, *(f"{ladder_cfg[rung]['owner_rule']}." for rung in ("bonds", "usda")
+                             if not ladder_cfg[rung]["for_profit_allowed"])])
+
+
 def older_report_notice(row: pd.Series) -> str:
     """The note on a hospital shown on an older report, or held back from one, or '' for any other."""
     note = row.get("older_report_note")
@@ -279,7 +288,8 @@ TABLE_COLUMNS = {
     "existing_debt_service": "Existing debt service ($)",
     "headroom_baseline": "Baseline headroom ($)", "headroom_stressed": "Stressed headroom ($)",
     "headroom_stressed_margin": "Stressed headroom / revenue", "primary_label": "Primary match",
-    "standalone_label": "If it stood alone", "alternates": "Other rungs it fits", "flags": "Data caveats",
+    "standalone_label": "If it stood alone", "alternates": "Other rungs it fits", "for_profit": "For-profit owner",
+    "flags": "Data caveats",
     "medicare_note": "Medicare number note", "older_report_note": "Older report note", "ccn": "CCN",
 }
 

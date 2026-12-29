@@ -8,13 +8,13 @@ import pytest
 from hcap import fallback, matcher, stress, systems
 
 CFG = {
-    "usda": {"max_town_population": 20000, "source": "usda-law-cite"},
+    "usda": {"max_town_population": 20000, "source": "usda-law-cite", "for_profit_allowed": False, "owner_rule": "usda-owner-cite"},
     "hud_bank": {"years": 3, "min_operating_margin": 0.0, "min_debt_service_coverage": 1.25,
                  "turnaround_positive_margin_years": 2, "turnaround_min_debt_service_coverage": 1.4,
                  "source": "hud-rule-cite"},
     "bonds": {"min_stressed_debt_service_coverage": 3.0, "min_net_patient_revenue": 75_000_000,
               "typical_debt_service_share_of_revenue": 0.025, "source": "fitch-median-cite",
-              "typical_debt_source": "fitch-debt-cite"},
+              "typical_debt_source": "fitch-debt-cite", "for_profit_allowed": False, "owner_rule": "bond-owner-cite"},
     "sale_leaseback": {"rent_yield_on_fixed_assets": 0.075, "min_rent_share_of_revenue": 0.02,
                        "min_combined_rent_coverage": 2.0, "can_be_primary": False,
                        "source": "reit-coverage-cite", "rent_share_source": "reit-rent-cite"},
@@ -57,6 +57,35 @@ def test_town_over_limit_fails_usda() -> None:
     assert matcher.usda(hospital(town_population=20001), CFG["usda"]).qualifies is False
     passed = matcher.usda(hospital(town_population=20000), CFG["usda"])
     assert passed.qualifies is True and "20,000-person limit (usda-law-cite)" in passed.reason
+
+
+def test_a_for_profit_owner_is_shut_out_of_bonds_and_usda_only() -> None:
+    row = hospital(town_population=3000, nmtc_eligible=True)
+    open_to = {v.rung: v.qualifies for v in matcher.all_verdicts(row, CFG)}
+    assert open_to["bonds"] and open_to["usda"]
+    barred = {v.rung: v for v in matcher.all_verdicts({**row, "for_profit": True}, CFG)}
+    assert barred["bonds"].qualifies is False and barred["bonds"].reason == "Its owner is for-profit. bond-owner-cite."
+    assert barred["usda"].qualifies is False and barred["usda"].reason == "Its owner is for-profit. usda-owner-cite."
+    for rung in ("cdfi_nmtc", "hud_bank", "sale_leaseback"):
+        assert barred[rung].qualifies == open_to[rung]
+
+
+def test_the_next_rung_takes_over_for_a_for_profit_owner() -> None:
+    assert matcher.match_hospital(hospital(), CFG)["primary"] == "bonds"
+    assert matcher.match_hospital(hospital(for_profit=True), CFG)["primary"] == "hud_bank"
+    thin = hospital(headroom_baseline=0.5e6, headroom_stressed=-1e6, ebida_combined=0, ebida_stressed=0, town_population=4000)
+    assert matcher.match_hospital({**thin, "for_profit": True}, CFG)["primary"] == "grants_affiliation"
+
+
+@pytest.mark.parametrize("for_profit", [False, None, float("nan"), pd.NA])
+def test_other_owners_are_not_shut_out(for_profit: object) -> None:
+    assert matcher.bonds(hospital(for_profit=for_profit), CFG["bonds"]).qualifies is True
+
+
+def test_the_owner_rule_can_be_turned_off_for_each_rung() -> None:
+    row = hospital(for_profit=True, town_population=3000)
+    assert matcher.bonds(row, {**CFG["bonds"], "for_profit_allowed": True}).qualifies is True
+    assert matcher.usda(row, {**CFG["usda"], "for_profit_allowed": True}).qualifies is True
 
 
 def test_low_income_tract_gets_cdfi_and_unknown_tract_is_unknown() -> None:

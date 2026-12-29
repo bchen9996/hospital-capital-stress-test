@@ -661,6 +661,39 @@ Revenue / expenses is under 1/2 of every other year's. Many are real, such as a 
 | 520041 | DIVINE SAVIOR HOSPITAL               | WI      |   2022 |                      0.24 |                           |                      0.89 |
 | 520087 | GUNDERSEN LUTHERAN MEDICAL CENTER  I | WI      |   2024 |                           |                      1.28 |                      0.52 |
 
+## For-profit owners
+
+733 hospitals count as for-profit, so tax-exempt bonds and USDA loans are not open to them (see `ownership` in config.yaml). At least 2 records have to say so, or every record there is. The Phase 4 summary lists the disputed ones where it matters.
+
+| its cost report   | CMS's hospital list   | CMS's enrollment file   |   hospitals |   count as for-profit |
+|:------------------|:----------------------|:------------------------|------------:|----------------------:|
+| not for-profit    | not for-profit        | not for-profit          |        3415 |                     0 |
+| for-profit        | for-profit            | for-profit              |         574 |                   573 |
+| not for-profit    | for-profit            | not for-profit          |         117 |                     0 |
+| for-profit        | not for-profit        | for-profit              |         101 |                   101 |
+| not for-profit    | not for-profit        | for-profit              |         101 |                     0 |
+| not for-profit    | no record             | not for-profit          |          39 |                     0 |
+| not for-profit    | for-profit            | for-profit              |          30 |                    28 |
+| not for-profit    | not for-profit        | no record               |          26 |                     0 |
+| for-profit        | no record             | for-profit              |          16 |                    16 |
+| for-profit        | not for-profit        | not for-profit          |          12 |                     0 |
+| for-profit        | for-profit            | not for-profit          |          11 |                    11 |
+| not for-profit    | no record             | no record               |           5 |                     0 |
+| not for-profit    | no record             | for-profit              |           4 |                     0 |
+| for-profit        | for-profit            | no record               |           2 |                     2 |
+| for-profit        | no record             | no record               |           2 |                     2 |
+| for-profit        | no record             | not for-profit          |           1 |                     0 |
+| for-profit        | not for-profit        | no record               |           1 |                     0 |
+| not for-profit    | for-profit            | no record               |           1 |                     0 |
+
+### Checked by hand
+
+|    ccn | hospital_name                    | state   | for_profit   | ownership_note                                                                                                                                                                                                                  |
+|-------:|:---------------------------------|:--------|:-------------|:--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 451312 | RICE MEDICAL CENTER              | TX      | False        | Its owner is nonprofit or public (checked by hand: it belongs to Rice Hospital District, a public body, and its 2024 state filing cites its tax exemption). CMS's hospital list and CMS's enrollment file say it is for-profit. |
+| 040781 | HELENA REGIONAL MEDICAL CENTER   | AR      | False        | Its owner is nonprofit or public (checked by hand: the nonprofit Helena Health Foundation bought it on May 31, 2025). Its cost report, CMS's hospital list and CMS's enrollment file say it is for-profit.                      |
+| 451369 | GOLDEN PLAINS COMMUNITY HOSPITAL | TX      | False        | Its owner is nonprofit or public (checked by hand: the IRS has listed its owner, GPCH LLC, as a 501(c)(3) organization since March 2024). CMS's hospital list and CMS's enrollment file say it is for-profit.                   |
+
 ## Medicare numbers that have ended
 
 From CMS's Provider of Services file (see `medicare_status` in config.yaml).

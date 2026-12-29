@@ -126,19 +126,16 @@ def read_cells(nmrc_path: Path, rpt_nums: list[str], worksheets: list[str]) -> p
     ).df()
 
 
-def sum_cell(cells: pd.DataFrame, spec: Cell) -> pd.Series:
-    """Sum the cells a spec describes, per report. Reports with no such cells are absent."""
-    mask = (
-        (cells["ws"] == spec.worksheet)
-        & cells["line"].str[:3].isin(spec.lines)
-        & cells["col"].isin(spec.cols)
-    )
-    return spec.sign * cells[mask].groupby("rpt")["val"].sum()
+def sum_cell(sheet: pd.DataFrame, spec: Cell) -> pd.Series:
+    """Sum the cells a spec describes, per report. Reports with no such cells are absent. `sheet`: one worksheet's cells."""
+    mask = sheet["line"].str[:3].isin(spec.lines) & sheet["col"].isin(spec.cols)
+    return spec.sign * sheet[mask].groupby("rpt")["val"].sum()
 
 
 def build_fields(cells: pd.DataFrame, specs: dict[str, Cell], prefix: str = "") -> pd.DataFrame:
     """One row per report, one column per spec. Missing stays missing (never zero-filled)."""
-    wide = pd.DataFrame({prefix + name: sum_cell(cells, spec) for name, spec in specs.items()})
+    sheets = dict(tuple(cells.groupby("ws")))  # split first, because searching every cell for every spec is slow
+    wide = pd.DataFrame({prefix + name: sum_cell(sheets.get(spec.worksheet, cells.iloc[:0]), spec) for name, spec in specs.items()})
     return wide.rename_axis("hcris_rpt_rec_num").reset_index()
 
 

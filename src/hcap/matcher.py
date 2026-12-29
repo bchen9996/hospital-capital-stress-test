@@ -120,6 +120,12 @@ def average_coverage_text(value: float, bar: float, from_totals: bool) -> str:
     return f"{figure} (cash flow was not positive in every year, so the years are added up, not averaged)"
 
 
+def owner_barred(row: Row, cfg: dict) -> bool:
+    """Whether a rung is closed to this hospital because its owner is for-profit (see ownership.py)."""
+    owner = row.get("for_profit")
+    return not cfg["for_profit_allowed"] and owner is not None and not pd.isna(owner) and bool(owner)
+
+
 def grants_affiliation(row: Row) -> Verdict:
     """Rung 1: negative baseline headroom."""
     base = row["headroom_baseline"]
@@ -132,7 +138,9 @@ def grants_affiliation(row: Row) -> Verdict:
 
 
 def usda(row: Row, cfg: dict) -> Verdict:
-    """Rung 2: non-negative baseline headroom AND a town at or under the population limit."""
+    """Rung 2: a public or nonprofit owner, non-negative baseline headroom, and a town at or under the population limit."""
+    if owner_barred(row, cfg):
+        return Verdict("usda", False, f"Its owner is for-profit. {cfg['owner_rule']}.")
     base, pop, limit = row["headroom_baseline"], row["town_population"], cfg["max_town_population"]
     if base < 0:
         return Verdict("usda", False, f"Baseline headroom is negative ({money(base)} a year); it cannot carry a loan.")
@@ -367,7 +375,10 @@ def bond_coverage_text(row: Row, cfg: dict) -> str:
 
 
 def bonds(row: Row, cfg: dict) -> Verdict:
-    """Rung 5: solid coverage of existing or typical debt payments in the worst stress scenario, plus enough scale."""
+    """Rung 5: a public or nonprofit owner, solid coverage of existing or typical debt payments in the worst stress
+    scenario, and enough scale."""
+    if owner_barred(row, cfg):
+        return Verdict("bonds", False, f"Its owner is for-profit. {cfg['owner_rule']}.")
     revenue, coverage, clause = row["net_patient_revenue"], bond_coverage(row, cfg), bond_coverage_text(row, cfg)
     floor, scale = cfg["min_stressed_debt_service_coverage"], cfg["min_net_patient_revenue"]
     bar = f"the {floor:.1f}x bar ({cfg['source']})"

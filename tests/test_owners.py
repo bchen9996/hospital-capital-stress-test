@@ -42,6 +42,12 @@ def test_a_legal_entity_behind_two_hospitals_is_kept_and_one_behind_a_single_hos
     assert out["ownership_percent"].isna().all()
 
 
+def test_enrolled_as_keeps_clear_answers_only() -> None:
+    rows = [("10001", "P"), ("010001A", "P"), ("010002", "N"), ("010003", "P"), ("010003", "N"), ("010004", "D"), ("010005", None), (None, "P")]
+    out = owners.enrolled_as(pd.DataFrame(rows, columns=["CCN", "PROPRIETARY NONPROFIT"], dtype=object))
+    assert out.values.tolist() == [["010001", "P"], ["010002", "N"]]
+
+
 def test_people_and_family_trusts_are_dropped_and_no_personal_column_survives() -> None:
     out = owned(("E1", "1", "I", DIRECT, None, "100"), ("E1", "2", "O", DIRECT, "PARENT INC", "100"),
                 ("E1", "3", "O", DIRECT, "JANE SMITH REVOCABLE TRUST", "60"), ("E1", "4", "O", DIRECT, "Smith Family LP", "60"),

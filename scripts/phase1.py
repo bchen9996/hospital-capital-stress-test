@@ -75,11 +75,13 @@ def load_earlier_years(earlier: dict, hgi: pd.DataFrame, raw_dir: Path, q: dict,
     return pd.concat(frames, ignore_index=True)
 
 
-def load_owners(data: dict, raw_dir: Path) -> pd.DataFrame:
-    """Download the CMS ownership and enrollment files, and list the organizations behind several hospitals."""
-    files = [ingest.read_raw_csv(ingest.download(data[key], raw_dir / "ownership" / data[key].rsplit("/", 1)[-1]))
-             for key in ("owners_url", "enrollments_url")]
-    return owners.hospital_owners(*files)
+def load_owners(data: dict, raw_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Download the CMS ownership and enrollment files. Returns the organizations behind several hospitals, and whether
+    each hospital enrolled as for-profit."""
+    owner_file, enrollments = (
+        ingest.read_raw_csv(ingest.download(data[key], raw_dir / "ownership" / data[key].rsplit("/", 1)[-1]))
+        for key in ("owners_url", "enrollments_url"))
+    return owners.hospital_owners(owner_file, enrollments), owners.enrolled_as(enrollments)
 
 
 def load_medicare_status(data: dict, raw_dir: Path) -> pd.DataFrame:
@@ -119,7 +121,7 @@ def main() -> None:
     # Earlier years feed only HUD's three-year test, the cap on non-operating income, the share that
     # estimates loan principal, the check for years whose revenue and expenses do not fit, and the reports.
     history = load_earlier_years(data.get("earlier_years") or {}, hgi, raw_dir, q, prefer_hcris, m)
-    hospital_owners = load_owners(data, raw_dir)
+    hospital_owners, enrolled_as = load_owners(data, raw_dir)
     medicare_status = load_medicare_status(data, raw_dir)
     every_year = pd.concat([hospitals.assign(file_year=year), history], ignore_index=True)
 
@@ -129,6 +131,7 @@ def main() -> None:
         "hospitals": hospitals,
         "hospitals_history": history,
         "hospital_owners": hospital_owners,
+        "enrolled_as": enrolled_as,
         "medicare_status": medicare_status,
         "reports_filed": reports_filed(year, raw_dir),
     })

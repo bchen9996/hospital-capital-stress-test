@@ -25,8 +25,8 @@ function readNumber(value) {
 }
 
 export const HOSPITAL_TEXT = ["ccn", "hospital_name", "state", "fy_end", "system_name", "system_source", "flags",
-  "older_report", "older_report_note", "medicare_status", "medicare_note", "principal_source", "interest_source",
-  "tract_geoid", "town_name", "town_source"];
+  "older_report", "older_report_note", "medicare_status", "medicare_note", "ownership_note", "principal_source",
+  "interest_source", "tract_geoid", "town_name", "town_source"];
 export const HISTORY_TEXT = ["ccn", "filed_ccn", "fy_end", "interest_source"];
 
 // ---------------------------------------------------------------- numbers as text
@@ -213,10 +213,14 @@ function grants(row) {
     "limited to non-debt options.");
 }
 
+const ownerBarred = (row, cfg) => !cfg.for_profit_allowed && row.for_profit === 1;
+const barredReason = (cfg) => `Its owner is for-profit. ${cfg.owner_rule}.`;
+
 const cannotCarry = (base) => `Baseline headroom is negative (${money(base)} a year); it cannot carry a loan.`;
 
 function usda(row, cfg) {
   const base = row.headroom_baseline, people = row.town_population, limit = cfg.max_town_population;
+  if (ownerBarred(row, cfg)) return verdict("usda", false, () => barredReason(cfg));
   if (base < 0) return verdict("usda", false, () => cannotCarry(base));
   if (Number.isNaN(people)) {
     return verdict("usda", null, () => "Town population could not be determined, so rural status is unknown.");
@@ -360,6 +364,7 @@ function bondCoverageText(row, cfg, coverage) {
 function bonds(row, cfg) {
   const revenue = row.net_patient_revenue, floor = cfg.min_stressed_debt_service_coverage;
   const scale = cfg.min_net_patient_revenue;
+  if (ownerBarred(row, cfg)) return verdict("bonds", false, () => barredReason(cfg));
   const coverage = debtServiceCoverage(row.ebida_stressed,
     usesTypicalDebt(row, cfg) ? typicalDebt(row, cfg) : row.existing_debt_service);
   const clause = () => bondCoverageText(row, cfg, coverage), bar = `the ${fixed(floor, 1)}x bar (${cfg.source})`;
@@ -473,19 +478,21 @@ export function systemBooksNote(row) {
 }
 
 // Only the page shows these: what the match on a hospital's own figures leaves out.
-export function matchNotes(row, result) {
-  const notes = [], fits = [result.standalone, ...result.alternates];
+export function matchNotes(result) {
+  const notes = [];
   if (result.standalone === "grants_affiliation" && result.headroom_baseline >= 0) {
     notes.push("Passing none of these loan screens does not mean that nobody would lend to it.");
   }
   if (["usda", "cdfi_nmtc"].includes(result.standalone) && result.headroom_stressed <= 0) {
     notes.push("This screen looks at headroom before the bad year. After the bad year there is none.");
   }
-  if (row.for_profit === 1 && (fits.includes("bonds") || fits.includes("usda"))) {
-    notes.push("CMS lists this hospital as for-profit, and this tool does not check ownership. Tax-exempt bonds and USDA " +
-      "Community Facilities loans are generally for public and nonprofit hospitals.");
-  }
   return notes;
+}
+
+export function ownerNote(row, ladder) {
+  if (!row.ownership_note || isClosed(row)) return "";
+  const rules = [ladder.bonds, ladder.usda].filter((rung) => !rung.for_profit_allowed).map((rung) => `${rung.owner_rule}.`);
+  return [row.ownership_note, ...rules].join(" ");
 }
 
 // Whether a figure is inside the range the settings give for it. Outside, it cannot be right or its size says nothing.

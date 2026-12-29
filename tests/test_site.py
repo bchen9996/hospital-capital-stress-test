@@ -135,12 +135,10 @@ def compare(hospitals: pd.DataFrame, details: pd.DataFrame, mix: dict[str, float
 
 def compare_match_notes(hospitals: pd.DataFrame, notes: pd.Series) -> None:
     """The page's own notes beside a match sit on the hospitals they describe, and on no others."""
-    alone, also = hospitals["standalone_match"], hospitals["alternates"].str
-    fits_bonds_or_usda = alone.isin(["bonds", "usda"]) | also.contains(matcher.LADDER["bonds"]) | also.contains(matcher.LADDER["usda"])
+    alone = hospitals["standalone_match"]
     needed = {
         "nobody would lend": (alone == "grants_affiliation") & (hospitals["headroom_baseline"] >= 0),
         "before the bad year": alone.isin(["usda", "cdfi_nmtc"]) & (hospitals["headroom_stressed"] <= 0),
-        "for-profit": (hospitals["for_profit"] == 1) & fits_bonds_or_usda,
     }
     for words, expected in needed.items():
         assert notes.str.contains(words).tolist() == expected.tolist(), words
@@ -153,7 +151,8 @@ def compare_notes(base: pd.DataFrame, years: pd.DataFrame, notes: list[dict]) ->
         mine = by_hospital.get(row["ccn"], years.iloc[:0])
         ours = {"ccn": row["ccn"], "status": dash.status_notice(row).replace("**", ""), "cash_flow": dash.cash_flow_note(row),
                 "books": dash.system_books_note(row), "principal": dash.principal_note(row),
-                "hud": dash.hud_summary(row, CFG["capital_ladder"]), "margin": dash.fmt_pct(row["operating_margin"]),
+                "hud": dash.hud_summary(row, CFG["capital_ladder"]), "owner": dash.owner_note(row, CFG["capital_ladder"]),
+                "margin": dash.fmt_pct(row["operating_margin"]),
                 "ebida": dash.fmt_money(row["ebida"]), "days_cash": dash.fmt_number(row["days_cash_on_hand"]),
                 "not_meaningful": [name for name, (low, high) in SETTINGS["meaningful_ranges"].items() if row[name] < low or row[name] > high],
                 "coverage": dash.history_table(mine)["Debt coverage"].tolist(), "old_number": dash.old_number_note(mine),
@@ -174,7 +173,6 @@ def test_the_website_starts_from_the_saved_results() -> None:
     # The test above reads the site's own data on both sides, so it cannot see a column exported wrongly. This one can.
     matches, details = tables("matches", "match_details")
     hospitals = matches.sort_values("ccn", ignore_index=True)
-    hospitals["for_profit"] = hospitals["ownership"].isin(["Proprietary", "Physician"])
     revenue = hospitals["net_patient_revenue"]
     hospitals["headroom_stressed_margin"] = hospitals["headroom_stressed"] / revenue.where(revenue > 0)
     answers, _ = run_site_model([SETTINGS["start"]])
@@ -190,8 +188,7 @@ def test_the_site_data_matches_the_database() -> None:
     matches, years = tables("matches", "metrics_history")
     exported = read("hospitals.json")
     assert exported == json.loads(json.dumps(site.hospitals(matches)))
-    assert exported["for_profit"].count(1) == matches["ownership"].isin(["Proprietary", "Physician"]).sum()
-    assert exported["for_profit"].count(None) == matches["ownership"].isna().sum()
+    assert exported["for_profit"].count(1) == matches["for_profit"].sum() and exported["for_profit"].count(None) == 0
     assert read("history.json") == json.loads(json.dumps(site.history(years)))
 
 

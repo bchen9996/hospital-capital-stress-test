@@ -108,6 +108,27 @@ older_report:
   # Operating = CMS lists its number as active, and it filed something in the latest year or had nothing due.
   add_missing_hospitals: true
 
+# Who owns each hospital. For-profit owners cannot use tax-exempt bonds or USDA Community Facilities loans (see
+# for_profit_allowed under capital_ladder.usda and capital_ladder.bonds). Rerun phases 2-4 after a change.
+ownership:
+  # CMS has three records of the owner: the cost report, its hospital list (data.hgi_url) and its enrollment file
+  # (data.enrollments_url). A hospital counts as for-profit when at least this many say so, or every record it has, if
+  # it has fewer. ASSUMPTION: two, because each record is wrong for some hospitals. The hospital list calls Eisenhower
+  # Medical Center (CA) for-profit; the IRS has listed it as a 501(c)(3) organization since 1966.
+  min_records: 2
+  # Checked by hand, and used instead of the records. Quote the numbers. The IRS's list of exempt organizations, by
+  # state: https://www.irs.gov/charities-non-profits/exempt-organizations-business-master-file-extract-eo-bmf
+  checked:
+    "451369":  # GOLDEN PLAINS COMMUNITY HOSPITAL (TX)
+      for_profit: false
+      source: "the IRS has listed its owner, GPCH LLC, as a 501(c)(3) organization since March 2024"
+    "451312":  # RICE MEDICAL CENTER (TX): https://www.dshs.texas.gov/sites/default/files/chs/hosp/reports/2024%20Part%20II%20Texas%20Nonprofit%20Hospital%20Annual%20Statement%20of%20Community%20Benefits/x891170.pdf
+      for_profit: false
+      source: "it belongs to Rice Hospital District, a public body, and its 2024 state filing cites its tax exemption"
+    "040781":  # HELENA REGIONAL MEDICAL CENTER (AR): https://www.arkansasbusiness.com/article/helena-hospital-under-new-ownership/
+      for_profit: false
+      source: "the nonprofit Helena Health Foundation bought it on May 31, 2025"
+
 # Which hospitals are analysed (Phase 2 onward).
 scope:
   # CMS "CCN Facility Type": STH = short-term acute, CAH = critical access.
@@ -738,6 +759,10 @@ capital_ladder:
     # 50,000 for loans USDA only guarantees, which this rung does not cover.)
     max_town_population: 20000
     source: "federal law for Community Facilities, 7 U.S.C. 1991(a)(13)(C)"
+    # SOURCED: applicants are public bodies, organizations "operated on a not-for-profit basis" and federally recognized
+    # tribes, 7 CFR 1942.17(b)(1). false: a hospital with a for-profit owner (see `ownership`) never fits this rung.
+    for_profit_allowed: false
+    owner_rule: "USDA Community Facilities loans go to public bodies, nonprofits and tribes (7 CFR 1942.17(b))"
   hud_bank:
     # SOURCED: HUD Section 242's tests, 24 CFR 242.16(a)(2), over the 3 most recent years:
     #   (i)  aggregate operating margin of at least 0%. Aggregate = total operating income over
@@ -788,6 +813,12 @@ capital_ladder:
     min_net_patient_revenue: 75000000
     source: "Fitch's BBB median coverage, average of FY2021 and FY2022"
     typical_debt_source: "Fitch's BBB median, FY2021 and FY2022"
+    # SOURCED: a hospital financed this way must be owned by a 501(c)(3) organization or a governmental unit, 26 U.S.C.
+    # 145(a)(1), and hospitals are not among the facilities private owners can finance this way, 26 U.S.C. 142(a).
+    # The other loan rungs are open to for-profit owners: HUD Section 242 (12 U.S.C. 1715z-7(b)) and New Markets Tax
+    # Credits (26 U.S.C. 45D(d)(2)).
+    for_profit_allowed: false
+    owner_rule: "Tax-exempt bonds for hospitals need a nonprofit or government owner (26 U.S.C. 145)"
   sale_leaseback:
     # Estimated rent = the larger of the two figures below.
     # SOURCED: this yield x net book value of fixed assets. Same figure as

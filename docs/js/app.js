@@ -522,7 +522,7 @@ function drawMatch(row, result) {
     parts.push(el("p", { className: "label", text: "If it stood alone" }), el("p", { className: "second", text: labels[result.standalone] }),
       el("p", { text: result.standaloneReason() }));
   }
-  parts.push(...model.matchNotes(row, result).map((text) => el("p", { text })));
+  parts.push(...[...model.matchNotes(result), model.ownerNote(row, settings.ladder)].filter(Boolean).map((text) => el("p", { text })));
   if (result.alternates.length) {
     parts.push(el("p", { className: "label", text: system ? "Also fits on its own figures" : "Also fits" }),
       ...rungOrder.filter((rung) => result.alternates.includes(rung)).map((rung) => el("p", { className: "second", text: labels[rung] })));
@@ -679,7 +679,7 @@ function download() {
     "Report ends": (r) => r.fy_end, Match: (_, x) => settings.match_labels[x.primary],
     "If it stood alone": (_, x) => settings.match_labels[x.standalone],
     "Headroom before ($ a year)": (_, x) => round(x.headroom_baseline), "Headroom after ($ a year)": (_, x) => round(x.headroom_stressed),
-    "Net patient revenue ($)": (r) => round(r.net_patient_revenue), "EBIDA ($)": (r) => round(r.ebida),
+    "For-profit owner": (r) => (r.for_profit ? "yes" : "no"), "Net patient revenue ($)": (r) => round(r.net_patient_revenue), "EBIDA ($)": (r) => round(r.ebida),
     "Debt payments ($)": (r) => round(r.existing_debt_service), "Operating margin": (r) => round(r.operating_margin, 4),
     "Days cash on hand": (r) => round(r.days_cash_on_hand, 1), Caveats: (r) => r.flags, "Medicare number note": (r) => r.medicare_note,
     "Older report note": (r) => r.older_report_note,

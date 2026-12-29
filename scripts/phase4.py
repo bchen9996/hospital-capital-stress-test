@@ -112,6 +112,39 @@ def bond_table(matches: pd.DataFrame, cfg: dict) -> pd.DataFrame:
         ["tested against", "hospitals", "coverage met", "rung met (coverage and scale)"]]
 
 
+def passes_apart_from_owner(matches: pd.DataFrame, cfg: dict) -> pd.DataFrame:
+    """Hospitals with headroom figures that pass every test of the bond or USDA rung except, perhaps, the one on the
+    owner. One row per hospital and rung. `cfg` is config's capital_ladder."""
+    tests, rows = {"bonds": matcher.bonds, "usda": matcher.usda}, []
+    for _, row in with_headroom(matches).iterrows():
+        rows += [{"rung": matcher.LADDER[rung], "ccn": row["ccn"], "hospital_name": row["hospital_name"], "state": row["state"],
+                  "system": "" if pd.isna(row["system_name"]) else row["system_name"], "for_profit": bool(row["for_profit"]),
+                  "disputed": bool(row["owner_disputed"]), "note": row["ownership_note"]}
+                 for rung, test in tests.items() if test(row, {**cfg[rung], "for_profit_allowed": True}).qualifies]
+    return pd.DataFrame(rows, columns=["rung", "ccn", "hospital_name", "state", "system", "for_profit", "disputed", "note"])
+
+
+def owner_section(matches: pd.DataFrame, cfg: dict) -> str:
+    """Markdown: how many hospitals the owner test shuts out of bonds and USDA loans, and the disputed owners to check."""
+    passing = passes_apart_from_owner(matches, cfg)
+    passing["member"] = passing["system"] != ""
+    counts = passing.groupby("rung").agg(
+        **{"pass every other test": ("ccn", "size"), "of them for-profit": ("for_profit", "sum")}).reset_index()
+    alone = passing[passing["for_profit"] & ~passing["member"]].groupby("rung").size()
+    counts["for-profit and independent"] = counts["rung"].map(alone).fillna(0).astype(int)
+    disputed = passing[passing["disputed"]].sort_values(["member", "rung", "state", "hospital_name"])
+    disputed = disputed.drop(columns=["disputed", "member"])
+    off = [rung for rung in ("bonds", "usda") if cfg[rung]["for_profit_allowed"]]
+    return "\n\n".join([
+        "## Owners: bonds and USDA loans\n\nFor-profit owners cannot use either (see `ownership` in config.yaml)."
+        + (f" Turned off in config.yaml for: {', '.join(off)}." if off else ""),
+        counts.to_markdown(index=False),
+        "### Disputed owners\n\nThey pass every other test of the rung, so who owns them decides it, and CMS's records "
+        "disagree or the owner was checked by hand. Independent hospitals first.\n\n"
+        + (disputed.to_markdown(index=False) if len(disputed) else "_None._"),
+    ])
+
+
 def match_without_cap(inputs: pd.DataFrame, cfg: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
     """The stress test and matches again with every dollar of non-operating income counted, for comparison."""
     st = cfg["stress"]
@@ -157,6 +190,7 @@ def summary(matches: pd.DataFrame, ladder_cfg: dict, cap: pd.DataFrame, moved: i
         "worst stress scenario is tested against the hospital's own debt payments or a typical bond issuer's "
         f"({ladder_cfg['bonds']['typical_debt_service_share_of_revenue']:.1%} of net patient revenue), whichever is "
         "larger.\n\n" + bond_table(matches, ladder_cfg["bonds"]).to_markdown(index=False),
+        owner_section(matches, ladder_cfg),
         "## Non-operating income cap\n\nHeadroom counts gifts, investments and similar income only up to the "
         f"hospital's multi-year average. That changed {moved} primary matches. \"No cap\" counts every dollar of the "
         "hospital's latest usable year.\n\n" + cap.to_markdown(index=False),

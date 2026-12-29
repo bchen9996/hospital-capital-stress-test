@@ -23,7 +23,7 @@ COLUMNS = ["report_year", "older_report", "older_report_note"]
 FLAG = "figures are from an older report"
 ACTIVE = "00"  # CMS's status code for a Medicare number still in use
 # Who the hospital is comes from its latest report even when the figures do not.
-IDENTITY = ["hospital_name", "state", "city", "county", "ccn_facility_type", "hospital_type", "ownership",
+IDENTITY = ["hospital_name", "state", "city", "county", "ccn_facility_type", "hospital_type", "ownership", "control_type",
             "star_rating", "rural_urban", "home_office_name", "home_office_chain",
             "system_name", "system_member", "system_source", "linking_owner"]
 

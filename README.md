@@ -61,6 +61,7 @@ files in place, so a fresh setup may read later versions of some reports.
 | `src/hcap/states.py` | The 50 states and DC: postal code, FIPS code, name |
 | `src/hcap/systems.py` | Health-system membership: home office, CMS ownership records, hand-checked list, shared balance sheet |
 | `src/hcap/owners.py` | Reads CMS's hospital ownership files; drops the people named in them |
+| `src/hcap/ownership.py` | Which hospitals count as for-profit, from CMS's three records and a hand-checked list |
 | `src/hcap/certification.py` | Hospitals that closed, merged or changed Medicare number: sorts CMS's codes, drops double counts, connects earlier years |
 | `src/hcap/fallback.py` | Uses a hospital's older report where the latest one cannot be used |
 | `src/hcap/geo.py` | Geocoding, town population, NMTC tracts |
@@ -74,7 +75,7 @@ files in place, so a fresh setup may read later versions of some reports.
 | `scripts/build_site.py` | Writes `docs/data/` for the website |
 | `tests/test_site.py` | Checks that the website and the Python tool give the same answers |
 | `reports/phase1_data_quality.md` | The data quality report |
-| `data/hospitals.duckdb` | Tables `cost_report_raw`, `hgi_raw`, `hospitals` (latest year, all states, joined), `hospitals_history` (earlier years), `hospital_owners` (organizations behind several hospitals), `medicare_status` (which Medicare numbers have ended), `reports_filed` (every report in the latest raw HCRIS file), then `metrics`, `metrics_history` (each hospital's figures for every year), `stress`, `matches`, `match_details` |
+| `data/hospitals.duckdb` | Tables `cost_report_raw`, `hgi_raw`, `hospitals` (latest year, all states, joined), `hospitals_history` (earlier years), `hospital_owners` (organizations behind several hospitals), `enrolled_as` (for-profit or nonprofit, from the enrollment file), `medicare_status` (which Medicare numbers have ended), `reports_filed` (every report in the latest raw HCRIS file), then `metrics`, `metrics_history` (each hospital's figures for every year), `stress`, `matches`, `match_details` |
 
 ## Data sources
 
@@ -93,7 +94,8 @@ files in place, so a fresh setup may read later versions of some reports.
   Hospitals CMS no longer lists have no rating. To refresh the file, delete
   `data/raw/Hospital_General_Information.csv` and rerun phases 1 to 4.
 - **CMS Hospital All Owners and Hospital Enrollments**, January 2025 (data.cms.gov): each hospital's legal entity
-  and owners, as reported to Medicare. Used only to find health-system members (see [Health systems](#health-systems)).
+  and owners, as reported to Medicare. Used to find health-system members (see [Health systems](#health-systems)) and
+  for-profit owners (see [the capital ladder](#capital-ladder-phase-4)).
 - **CMS Provider of Services File (Quality Improvement and Evaluation System)**, third quarter of 2026 (data.cms.gov): which
   Medicare numbers have ended, when, why and what replaced them. CMS dates it July 1, 2026, but it runs to late September. See
   [Hospitals that closed](#hospitals-that-closed-merged-or-changed-medicare-number).
@@ -637,8 +639,8 @@ every scenario, the bond rung and the sale-leaseback rung all start from it.
   report puts dividends and paper gains on one line, so they cannot be told apart. The average is this
   tool's stand-in, not a published rule.
 - **Effect:** 1,867 hospitals are capped, and $15.3B is left out. 79 primary matches are on a lower
-  rung than they would be without the cap: bonds has 60 instead of 85, HUD/bank 194 instead of 209, and grants/affiliation
-  470 instead of 437.
+  rung than they would be without the cap: bonds has 55 instead of 80, HUD/bank 199 instead of 214, and grants/affiliation
+  473 instead of 440.
 - **Switch:** `stress.non_operating_income_average_years`. 0 turns the cap off.
 
 What it gets wrong:
@@ -705,10 +707,10 @@ gives quotes the source of the threshold it used.
 | System-level financing (not a rung) | The hospital is a system member. Its parent usually borrows for it, so the system's credit decides. Applied before the ladder; switch: `capital_ladder.system_members.primary_is_system_level`. |
 | Closed, merged or out of Medicare (not a rung) | CMS has ended the hospital's Medicare number for one of those reasons. It gets no match and no rung is tested. Applied before everything else; switch: `medicare_status.no_match_when_closed`. |
 | 1. Grants / affiliation / Rural Emergency Hospital conversion | Baseline headroom is negative. Also the fallback when headroom is positive but no other rung fits. |
-| 2. USDA Community Facilities loan | Baseline headroom is not negative, and the town has 20,000 people or fewer (the limit in federal law for direct loans) |
+| 2. USDA Community Facilities loan | The owner is not for-profit, baseline headroom is not negative, and the town has 20,000 people or fewer (the limit in federal law for direct loans) |
 | 3. CDFI / New Markets Tax Credits | Baseline headroom is not negative, and the census tract is on the CDFI Fund's NMTC low-income list |
 | 4. HUD Section 242 / bank loan | Over the three most recent years, an aggregate operating margin of at least 0% and average debt service coverage of at least 1.25x, or HUD's turnaround exceptions (HUD's tests); and stressed headroom stays above zero. With fewer than three usable years, both floors are applied to the latest usable year. |
-| 5. Tax-exempt municipal bonds | Even in the worst stress scenario, EBIDA covers debt payments at least 3.0 times (Fitch's BBB median), and net patient revenue is at least $75M (placeholder). "Debt payments" is the larger of the hospital's own and a typical bond issuer's, 2.5% of net patient revenue (also Fitch's BBB median). |
+| 5. Tax-exempt municipal bonds | The owner is not for-profit. Even in the worst stress scenario, EBIDA covers debt payments at least 3.0 times (Fitch's BBB median), and net patient revenue is at least $75M (placeholder). "Debt payments" is the larger of the hospital's own and a typical bond issuer's, 2.5% of net patient revenue (also Fitch's BBB median). |
 | 6. Sale-leaseback / REIT capital | Combined-scenario EBIDA covers existing debt service plus an estimated rent (at least 5% of net patient revenue) at least 2.3 times (the coverage of a hospital REIT's current tenants, converted to after management fees). Always shown with a warning; never the primary match. |
 
 - **HUD Section 242** ([24 CFR 242.16(a)(2)](https://www.law.cornell.edu/cfr/text/24/242.16))
@@ -737,8 +739,9 @@ gives quotes the source of the threshold it used.
     9 more, and 4 can no longer be assessed because their latest year's revenue and expenses do not fit, leaving 1,347. The rules for
     [ended Medicare numbers](#hospitals-that-closed-merged-or-changed-medicare-number) took 13 more, leaving 1,334. Using
     [2023 reports](#when-the-latest-report-cannot-be-used) where the latest cannot be used added 58, making 1,392.
-  - Primary matches on this rung went from 152 to 289 (now 194), "if it stood alone" from 624 to 909 (now 896). The new
-    primary matches came from CDFI/NMTC (76), USDA (40) and grants/affiliation (22), and 1 left.
+  - Primary matches on this rung went from 152 to 289 (now 199), "if it stood alone" from 624 to 909 (now 1,010, because
+    for-profit hospitals that cannot use bonds count here). The new primary matches came from CDFI/NMTC (76), USDA (40)
+    and grants/affiliation (22), and 1 left.
   - **Government appropriations** are left out, because HUD counts them only at its discretion, when
     they have been received reliably. 146 hospitals fail the margin test but would meet it with them
     (111 are independent, many of them small public hospitals); their reason says so.
@@ -777,22 +780,37 @@ gives quotes the source of the threshold it used.
   automatically. In practice stressed EBIDA must be at least 7.5% of net patient revenue.
   - Of the 3,831 open hospitals with headroom figures, 2,645 carry less than the typical load, so they
     are tested on it. The median hospital's own payments are about 1.3% of revenue.
-  - When this rule was added, 589 hospitals met the rung (507 after the cap on non-operating income, and 512 now, after the later changes), against 885 when only existing debt counted. No hospital gained it.
+  - When this rule was added, 589 hospitals met the rung (507 after the cap on non-operating income, 512 after the later changes, and 396 now that for-profit owners are left out), against 885 when only existing debt counted. No hospital gained it.
     Of the 296 that lost it, 96 have no debt payments and 200 have payments below the typical load.
-  - Primary matches on this rung went from 201 to 136 when this rule was added (now 60, after the later changes). Of those 65 hospitals, 28 moved to HUD/bank,
+  - Primary matches on this rung went from 201 to 136 when this rule was added (now 55, after the later changes). Of those 65 hospitals, 28 moved to HUD/bank,
     22 to CDFI/NMTC, 5 to USDA and 10 to grants/affiliation.
   - It is strict in one way: Fitch's medians describe an ordinary year, and here they are applied to the
     worst stress scenario. It is lenient in another: Fitch divides by total revenue, which is a little
     larger than net patient revenue.
-- **Positive headroom but no debt rung.** 56 independent hospitals are matched to grants/affiliation
+- **Positive headroom but no debt rung.** 59 independent hospitals are matched to grants/affiliation
   even though their baseline headroom is positive. For 4 of them headroom also survives the stress
   test; what they fail is HUD's margin floor. Hospital for Special Surgery in New York is one. Read those matches with care. (Before operating other income counted there were
   29, including Memorial Sloan Kettering, which now passes through HUD's turnaround exception.)
-- **Ownership is not checked.** Tax-exempt bonds ([26 U.S.C. 145](https://www.law.cornell.edu/uscode/text/26/145)) and USDA
-  Community Facilities loans ([7 CFR 1942.17(b)](https://www.law.cornell.edu/cfr/text/7/1942.17)) are generally for public and
-  nonprofit owners. CMS lists 5 of the 60 hospitals matched to bonds, and 7 of the 215 matched to USDA, as for-profit.
-  The website says so beside the match. CMS's label can be wrong: it has Eisenhower Medical Center in California, a
-  nonprofit, as "Proprietary".
+- **For-profit owners cannot use bonds or USDA loans.** Tax-exempt bonds need a nonprofit or government owner
+  ([26 U.S.C. 145](https://www.law.cornell.edu/uscode/text/26/145)), and hospitals are not among the other facilities that
+  qualify ([26 U.S.C. 142(a)](https://www.law.cornell.edu/uscode/text/26/142)). USDA Community Facilities loans go to public
+  bodies, nonprofits and tribes ([7 CFR 1942.17(b)](https://www.law.cornell.edu/cfr/text/7/1942.17)). HUD Section 242, bank
+  loans, CDFI/NMTC and sale-leasebacks stay open to every owner.
+  - CMS has three records of the owner: the cost report, its hospital list and its enrollment file. A hospital counts as
+    for-profit when at least two of them say so (`ownership.min_records`). One is not enough, because each record is wrong
+    for some hospitals: only the hospital list calls Eisenhower Medical Center in California for-profit, and the
+    [IRS list of exempt organizations](https://www.irs.gov/charities-non-profits/exempt-organizations-business-master-file-extract-eo-bmf)
+    has had it as a 501(c)(3) organization since 1966. The records disagree for 379 hospitals.
+  - A hand-checked list, `ownership.checked`, overrides the records. It has three hospitals, all nonprofit or public: Golden
+    Plains and Rice in Texas, and Helena in Arkansas. Each entry gives its source.
+  - 733 hospitals count as for-profit. 116 of them pass every other bond test and 92 every other USDA test, most of them
+    system members. For 8 independent hospitals the rule changed the primary match: 5 moved from bonds to HUD/bank (Core
+    Institute Specialty AZ, Indiana Orthopaedic, Hudson Regional NJ, OK Center for Orthopedic, Orthopaedic Hospital of
+    Wisconsin) and 3 from USDA to grants/affiliation (Valley Forge PA, Hill Regional TX, Hospital at Westlake TX).
+  - `phase4_summary.md` lists the hospitals where the records disagree and the owner decides the rung. The page of every
+    hospital with a for-profit owner or a disagreement says which record says what.
+  - The records can be out of date for a hospital that was sold recently. To allow for-profits on a rung, set its
+    `for_profit_allowed` to true.
 - **If it stood alone** (`standalone_match`) is the highest rung a hospital qualifies for on its
   own figures. For an independent hospital it is also the **primary match**. For a system member
   the primary match is system-level financing and the standalone result is kept for reference;
@@ -862,9 +880,8 @@ gives quotes the source of the threshold it used.
   For example, 100 W Main St, Springfield, Ohio is placed in Clifton village, a few miles
   away in the same ZIP code. For 247 hospitals the geocoded town differs from the mailing
   city. Most are real suburbs (a Lake Success hospital with a New Hyde Park mailing address)
-  or spelling differences. The town matters only for the USDA rung. 3 of the 247 have USDA as their
-  primary match: Westlake TX, Bethesda OH, and Mountainview MT (a spelling difference). Check the town on
-  the first two.
+  or spelling differences. The town matters only for the USDA rung. 2 of the 247 have USDA as their
+  primary match: Bethesda OH and Mountainview MT (a spelling difference). Check the town on the first.
 - **NMTC low-income tracts:** the CDFI Fund's eligibility dataset (2016-2020 ACS, 2020 tracts), dated September 3, 2026.
   If its link in `config.yaml` stops working, the current file is on the CDFI Fund's
   [Geographic-Based Reports page](https://www.cdfifund.gov/documents/geographic-reports).
@@ -897,6 +914,7 @@ relying on them.
 | Setting | Value | Source | As of | Label |
 |---|---|---|---|---|
 | USDA town population limit | 20,000 | [7 U.S.C. 1991(a)(13)(C)](https://www.law.cornell.edu/uscode/text/7/1991); [7 CFR 3570.53](https://www.law.cornell.edu/cfr/text/7/3570.53). For direct loans and grants; the limit for loans USDA only guarantees is 50,000 | law | sourced |
+| Owner, for bonds and USDA loans | not for-profit; 2 of 3 records decide | [26 U.S.C. 145](https://www.law.cornell.edu/uscode/text/26/145) for bonds, [7 CFR 1942.17(b)](https://www.law.cornell.edu/cfr/text/7/1942.17) for USDA. Needing two of CMS's three ownership records is this tool's rule. | law | sourced rule, assumed test |
 | USDA Community Facilities rate, term | 4.75%, 40 years | [USDA Rural Development](https://www.rd.usda.gov/programs-services/community-facilities/community-facilities-direct-loan-grant-program): market tier (intermediate 4.625%, poverty 4.50%); up to 40 years or the facility's useful life | Oct–Dec 2026 | sourced |
 | HUD / bank floors | aggregate operating margin ≥ 0%, average coverage ≥ 1.25x, over 3 years | [24 CFR 242.16(a)(2)(i)–(ii)](https://www.law.cornell.edu/cfr/text/24/242.16), three most recent audited years | regulation | sourced (one-year stand-in for hospitals with fewer than three usable years) |
 | HUD coverage when a year has no positive cash flow | total cash flow ÷ total debt payments over the 3 years | None. HUD does not say how to average such years | n/a | assumption |

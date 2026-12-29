@@ -16,8 +16,8 @@ from hcap import dashboard, hcris, matcher, states, stress
 
 # Columns of the `matches` table the page reads. Results are left out, because the page works them out.
 TEXT = ["ccn", "hospital_name", "state", "fy_end", "system_name", "system_source", "flags", "older_report",
-        "older_report_note", "medicare_status", "medicare_note", "principal_source", "interest_source", "tract_geoid",
-        "town_name", "town_source"]
+        "older_report_note", "medicare_status", "medicare_note", "ownership_note", "principal_source", "interest_source",
+        "tract_geoid", "town_name", "town_source"]
 TRUE_FALSE = ["is_full_year", "system_member", "shared_balance_sheet", "coverage_from_totals", "nmtc_eligible", "for_profit"]
 NUMBERS = ["star_rating", "beds", "period_days", "operating_margin", "ebida", "recurring_ebida", "existing_debt_service",
            "principal_due", "days_cash_on_hand", "avg_age_of_plant", "debt_to_capitalization", "medicaid_share_days",
@@ -31,9 +31,6 @@ NUMBERS = ["star_rating", "beds", "period_days", "operating_margin", "ebida", "r
 HISTORY_TEXT = ["ccn", "filed_ccn", "fy_end", "interest_source"]
 HISTORY_TRUE_FALSE = ["income_statement_unusable"]
 HISTORY_NUMBERS = ["file_year", "operating_margin", "debt_service_coverage"]
-
-# What CMS's hospital list calls an owner that is neither public nor nonprofit.
-FOR_PROFIT = ["Proprietary", "Physician"]
 
 WORKSHEETS = {"A000000": "A", "A700002": "A-7 Part II", "A700003": "A-7 Part III", "G000000": "G", "G300000": "G-3",
               "S100001": "S-10", "S300001": "S-3 Part I"}
@@ -88,7 +85,6 @@ def table(df: pd.DataFrame, texts: list[str], flags: list[str], numbers: list[st
 def hospitals(matches: pd.DataFrame) -> dict[str, list]:
     """Every hospital's inputs, plus its place on the map (x and y, None if it could not be located)."""
     df = matches.sort_values("ccn")
-    df = df.assign(for_profit=df["ownership"].isin(FOR_PROFIT).astype("boolean").where(df["ownership"].notna()))
     places = [(None, None) if pd.isna(lat) else tuple(round(v, 2) for v in project(lon, lat, state))
               for lon, lat, state in zip(df["longitude"], df["latitude"], df["state"])]
     return {**table(df, TEXT, TRUE_FALSE, NUMBERS), "x": [x for x, _ in places], "y": [y for _, y in places]}
@@ -167,6 +163,9 @@ def sources(cfg: dict) -> list[dict[str, str]]:
         ("USDA town size", f"{ladder['usda']['max_town_population']:,} people or fewer", "sourced", "Limit for direct Community "
          f"Facilities loans and grants. For loans USDA only guarantees it is {USDA_GUARANTEED:,}, which is not tested here.",
          "7 U.S.C. 1991(a)(13)(C)", "https://www.law.cornell.edu/uscode/text/7/1991"),
+        ("Owner, for bonds and USDA loans", "public or nonprofit", "sourced", "Hospital bonds need a 501(c)(3) or government "
+         "owner. USDA lends to public bodies, nonprofits and tribes (7 CFR 1942.17(b)).", "26 U.S.C. 145",
+         "https://www.law.cornell.edu/uscode/text/26/145"),
         ("CDFI / New Markets location", "low-income census tract", "sourced",
          "The list of New Markets Tax Credit low-income communities.", "CDFI Fund", "https://www.cdfifund.gov/documents/geographic-reports"),
         ("HUD / bank tests", f"margin {hud['min_operating_margin']:.0%} or more, coverage {hud['min_debt_service_coverage']:.2f}x or more, "

@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from hcap import certification as cert  # noqa: E402
 from hcap import fallback  # noqa: E402
 from hcap import history as hist  # noqa: E402
-from hcap import ingest, other_income, prepare, states, stress, systems  # noqa: E402
+from hcap import ingest, other_income, ownership, prepare, states, stress, systems  # noqa: E402
 from hcap.config import load_config  # noqa: E402
 
 METRICS = [
@@ -24,7 +24,7 @@ METRICS = [
 ]
 SYSTEMS_SHOWN = 40
 OUTPUT = [
-    "ccn", "hospital_name", "state", "city", "county", "ccn_facility_type", "hospital_type", "ownership",
+    "ccn", "hospital_name", "state", "city", "county", "ccn_facility_type", "hospital_type", "ownership", "control_type",
     "star_rating", "rural_urban", "beds", "fy_begin", "fy_end", "period_days", "is_full_year",
     "operating_revenue", "operating_expense", "net_income", "depreciation", "interest_expense",
     "cash", "temp_investments", "long_term_debt", "current_portion_ltd", "principal_due", "principal_source",
@@ -216,6 +216,19 @@ def with_medicare_status(result: pd.DataFrame, status: pd.DataFrame, cfg: dict) 
     """Add whether each hospital's Medicare number has ended. A rule turned off in config marks nobody."""
     return cert.add_status(result, status, cfg["closed_codes"] if cfg["no_match_when_closed"] else [],
                            cfg["changed_codes"] if cfg["note_changed_numbers"] else [], cfg["replaced_by"] or {})
+
+
+def owner_section(result: pd.DataFrame, enrolled: pd.DataFrame, cfg: dict) -> str:
+    """Markdown: what CMS's three records say about each owner, and which hospitals were decided by hand."""
+    by_hand = result[result["ccn"].isin(list(cfg["checked"] or {}))]
+    checked = by_hand[["ccn", "hospital_name", "state", "for_profit", "ownership_note"]]
+    return "\n\n".join([
+        f"## For-profit owners\n\n{int(result['for_profit'].sum())} hospitals count as for-profit, so tax-exempt bonds and "
+        f"USDA loans are not open to them (see `ownership` in config.yaml). At least {cfg['min_records']} records have to "
+        "say so, or every record there is. The Phase 4 summary lists the disputed ones where it matters.",
+        ownership.agreement_table(result, enrolled).to_markdown(index=False),
+        "### Checked by hand\n\n" + (checked.to_markdown(index=False) if len(checked) else "_None._"),
+    ])
 
 
 def status_section(result: pd.DataFrame, years: pd.DataFrame, twice: dict[str, str]) -> str:
@@ -440,6 +453,7 @@ def main() -> None:
         hospitals = con.execute("SELECT * FROM hospitals").df()
         history = con.execute("SELECT * FROM hospitals_history").df()
         owners = con.execute("SELECT * FROM hospital_owners").df()
+        enrolled = con.execute("SELECT * FROM enrolled_as").df()
         status = con.execute("SELECT * FROM medicare_status").df()
         filed = set(con.execute("SELECT ccn FROM reports_filed").df()["ccn"]) | set(hospitals["ccn"])
 
@@ -486,6 +500,7 @@ def main() -> None:
     average = hist.average_non_operating_income(years, latest_year, cap_years) if cap_years else None
     result = prepare.cap_non_operating_income(result, average, cap_years)
     result = with_medicare_status(result, status, ended)
+    result = ownership.add_owner(result, enrolled, cfg["ownership"])
 
     ingest.write_duckdb(ROOT / data["db_path"], {"metrics": result, "metrics_history": years})
     report_dir = ROOT / data["report_dir"]
@@ -496,6 +511,7 @@ def main() -> None:
                 systems.rejected_members_table(result, cfg["systems"]["not_members"]),
                 interest_note, principal_note, m) + "\n\n"
         + spike_section(ratios, spikes, hist.sudden_drops(ratios.mask(spikes), m["spike_ratio"]), result, m) + "\n\n"
+        + owner_section(result, enrolled, cfg["ownership"]) + "\n\n"
         + status_section(result, years, twice) + "\n\n"
         + older_report_section(result, latest_year) + "\n\n"
         + history_section(result, years, {**notes, latest_year: interest_note}, needed) + "\n\n"

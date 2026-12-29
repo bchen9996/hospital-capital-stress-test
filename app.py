@@ -191,6 +191,8 @@ def show_hospital(row: pd.Series, details: pd.DataFrame, history: pd.DataFrame, 
                            f"{dash.plain_dollars(mine.loc[rung, 'reason'])}")
         if row["sale_leaseback_warning"]:
             st.warning(row["sale_leaseback_warning"])
+        if dash.owner_note(row, cfg["capital_ladder"]):
+            st.caption(dash.owner_note(row, cfg["capital_ladder"]))
         with st.expander("Why each rung of the ladder does or does not fit"):
             if mine.empty:
                 st.write("No rung was tested because this hospital closed, merged or left Medicare."

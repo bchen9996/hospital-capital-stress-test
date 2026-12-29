@@ -28,13 +28,14 @@ for (const sliders of JSON.parse(readFileSync(0, "utf8"))) {
         model.affordablePrincipal(out.headroom_stressed, t.all_in_rate, t.term_years)),
       medicaid_revenue_est: out.medicaid_revenue_est, bridge_start: steps.start, bridge_headroom: steps.headroom,
       bridge_steps: Object.fromEntries(steps.steps.map((step) => [step.key, step.change])),
-      missing_note: model.missingInputsNote(out), match_notes: model.matchNotes(row, out).join(" "),
+      missing_note: model.missingInputsNote(out), match_notes: model.matchNotes(out).join(" "),
     };
   }));
 }
 print(hospitals.map((row) => ({
   ccn: row.ccn, status: model.statusNotice(row, settings.match_labels), cash_flow: model.cashFlowNote(row),
   books: model.systemBooksNote(row), principal: model.principalNote(row), hud: model.hudSummary(row, settings.ladder),
+  owner: model.ownerNote(row, settings.ladder),
   margin: model.percentOrNone(row.operating_margin), ebida: model.moneyOrNone(row.ebida),
   days_cash: model.numberOrNone(row.days_cash_on_hand),
   not_meaningful: Object.keys(settings.meaningful_ranges).filter((name) => !model.meaningful(row, name, settings.meaningful_ranges)),

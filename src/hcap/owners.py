@@ -35,6 +35,17 @@ def legal_entities(enrollments: pd.DataFrame) -> pd.DataFrame:
     return out[[*COLUMNS, "enrollment_id"]]
 
 
+def enrolled_as(enrollments: pd.DataFrame) -> pd.DataFrame:
+    """Whether each hospital enrolled in Medicare as for-profit (P) or nonprofit (N). See ownership.py.
+
+    A hospital is left out if the file does not say, or if its enrollments disagree.
+    """
+    ingest.check_columns(enrollments, [columns.ENROLLMENTS["ccn"], columns.ENROLLED_AS], "Hospital Enrollments")
+    known = enrollments[enrollments[columns.ENROLLMENTS["ccn"]].notna() & enrollments[columns.ENROLLED_AS].isin(["P", "N"])]
+    out = pd.DataFrame({"ccn": enrolled_ccn(known[columns.ENROLLMENTS["ccn"]]), "enrolled_as": known[columns.ENROLLED_AS]}).drop_duplicates()
+    return out[~out["ccn"].duplicated(keep=False)].sort_values("ccn", ignore_index=True)
+
+
 def owning_organizations(owners: pd.DataFrame) -> pd.DataFrame:
     """Organizations with a direct or indirect ownership interest, by enrollment.
 

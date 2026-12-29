@@ -92,6 +92,7 @@ ENROLLMENTS: dict[str, str] = {
     "owner_id": "ASSOCIATE ID",
     "owner_name": "ORGANIZATION NAME",
 }
+ENROLLED_AS = "PROPRIETARY NONPROFIT"  # P or N. A few later files also have D, which is not explained
 OWNERS: dict[str, str] = {
     "enrollment_id": "ENROLLMENT ID",
     "owner_id": "ASSOCIATE ID - OWNER",

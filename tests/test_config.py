@@ -136,6 +136,19 @@ def test_ownership_files_are_from_the_same_month() -> None:
     assert months[0] == months[1]
 
 
+def test_owner_rule_settings() -> None:
+    owner = CFG["ownership"]
+    assert isinstance(owner["min_records"], int) and 1 <= owner["min_records"] <= 3
+    for ccn, entry in (owner["checked"] or {}).items():
+        assert isinstance(ccn, str) and re.fullmatch(r"\d{6}", ccn), ccn
+        assert isinstance(entry["for_profit"], bool)
+        # It goes into a sentence inside brackets, and into a report table that a pipe would break.
+        assert entry["source"].strip() and not entry["source"].endswith(".") and "|" not in entry["source"]
+    for rung in ("usda", "bonds"):
+        rules = CFG["capital_ladder"][rung]
+        assert isinstance(rules["for_profit_allowed"], bool) and not rules["owner_rule"].endswith(".")
+
+
 def test_ownership_settings_need_a_majority() -> None:
     assert isinstance(CFG["systems"]["use_ownership_records"], bool)
     assert 50 <= CFG["systems"]["min_ownership_percent"] < 100
