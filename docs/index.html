@@ -165,9 +165,9 @@
       <p>The rungs are fixed rules, not a model trained on data. Each is a screen, not an eligibility decision. The program, lender or investor decides on far more than this.</p>
       <h3>How it was checked</h3>
       <ul>
-        <li>CMS publishes cost reports twice: as a yearly summary file, and as raw reports called HCRIS. Five figures that appear in both agree exactly on every report where the two hold the same version.</li>
+        <li>CMS publishes cost reports twice: as a yearly summary file, and as raw reports called HCRIS. CMS has no summary for 2025 yet, so this tool builds its own from the raw reports. Rebuilding 2024 the same way gave CMS's figures exactly, on all 4,339 reports where the two hold the same version.</li>
         <li>Health system membership was compared with the federal list from AHRQ. Of the member hospitals that list covers, 96% were grouped with another hospital in both. Mismatches were looked up one by one.</li>
-        <li>An older report gave seven independent hospitals a HUD, bank or bond match. Each was checked by hand. All seven had a real surplus that year, and the five with a newer margin on file were still above zero.</li>
+        <li>An older report gave twelve independent hospitals a HUD, bank or bond match. Each was checked by hand. All twelve had a real surplus that year, and the ten with a newer margin on file were still above zero.</li>
         <li>This page repeats the calculations of the Python tool. An automated test compares the figures, matches and reasons for all <span data-fill="hospitals"></span> hospitals at 23 slider settings.</li>
       </ul>
     </div>
@@ -177,10 +177,10 @@
         <li><strong>System hospitals look stronger than they are.</strong> Parents often carry the debt, so a member's own books can show little or none.</li>
         <li><strong>Some inputs are estimates.</strong> Interest is estimated for <span data-fill="interest"></span> hospitals and loan principal for <span data-fill="principal"></span>. The hospital's page says so.</li>
         <li><strong><span data-fill="unknown"></span> open hospitals cannot be tested,</strong> mostly because their report leaves out interest and gives no long-term debt to estimate it from.</li>
-        <li><strong>Some figures are old.</strong> Reports end between <span data-fill="first"></span> and <span data-fill="last"></span>. <span data-fill="older"></span> hospitals use the report before their latest, because the latest cannot be used.</li>
+        <li><strong>Some figures are old.</strong> Reports end between <span data-fill="first"></span> and <span data-fill="last"></span>. <span data-fill="older"></span> hospitals use the report before their newest, because the newest cannot be used.</li>
         <li><strong>Two starting settings are harsh and two are mild.</strong> The Medicaid cut would phase in over years, and in 2020 revenue fell less than patient volume. But the rise in salaries leaves out benefits and contract staff, and letting <span data-fill="variable"></span> of costs fall with patient volume may be generous.</li>
         <li><strong>The owner on file can be wrong.</strong> Tax-exempt bonds and USDA loans are closed to for-profit owners. A hospital counts as for-profit when at least two of three CMS records say so, and those can lag a sale. A few disputed ones were checked by hand.</li>
-        <li><strong>Health systems can be out of date.</strong> A hospital sold after its report, or after January 2025, can still show its earlier owner.</li>
+        <li><strong>Health systems can be out of date.</strong> A hospital sold after its report, or after January 2026, can still show its earlier owner.</li>
         <li><strong>Closed can mean sold.</strong> CMS ends a hospital's number in some sales, so a few hospitals marked closed still treat patients under a new owner.</li>
         <li><strong>Medicaid and Medicare shares may be too low.</strong> The day counts are believed to leave out patients in managed care plans.</li>
         <li><strong>A small town is not the same as USDA-eligible.</strong> USDA's own map decides.</li>

@@ -63,6 +63,12 @@ def test_chain_alias_merges_regional_home_offices() -> None:
     assert out["system_member"].all() and set(out["system_name"]) == {"Mercy"}
 
 
+def test_a_home_office_typed_like_an_aliased_system_belongs_to_it() -> None:
+    rows = [("ST JOSEPH HEALTH", "HB0533"), ("ST JOSEPH HEALTH", "HB0533"), ("Providence Health", None)]
+    out = systems.assign_systems(offices(rows), {"HB0533": "PROVIDENCE HEALTH"}, {}, [], 2)
+    assert out["system_name"].tolist() == ["PROVIDENCE HEALTH"] * 3
+
+
 def test_singleton_chain_is_member_only_when_its_name_is_shared() -> None:
     out = assign([
         ("TRINITY HEALTH", "HB0100"), ("TRINITY HEALTH", "HB0100"),  # a system's main home office

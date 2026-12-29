@@ -65,6 +65,9 @@ COST_REPORT_NUMERIC: dict[str, str] = {
     "medicaid_net_revenue": "Net Revenue from Medicaid",  # S-10 line 2
     "medicaid_charges": "Medicaid Charges",  # S-10 line 6
 }
+# Every column above except the ones that identify a report.
+SUMMARY_COLUMNS = [name for name in [*COST_REPORT_TEXT, *COST_REPORT_NUMERIC]
+                   if name not in ("rpt_rec_num", "ccn", "fy_begin", "fy_end")]
 
 # --- Hospital General Information --------------------------------------------
 HGI: dict[str, str] = {
@@ -85,14 +88,16 @@ HGI: dict[str, str] = {
 # They are read from raw HCRIS; the cell definitions live in hcris.py.
 
 # --- Hospital Enrollments and Hospital All Owners (PECOS) ---------------------
-# Read from the 2025-01-02 files. An ID is a PECOS Associate Control ID: one per organization or person.
+# Checked on the 2025-01-02 and 2026-01-02 files. An ID is a PECOS Associate Control ID: one per organization or person.
 ENROLLMENTS: dict[str, str] = {
     "enrollment_id": "ENROLLMENT ID",
     "ccn": "CCN",
     "owner_id": "ASSOCIATE ID",
     "owner_name": "ORGANIZATION NAME",
 }
-ENROLLED_AS = "PROPRIETARY NONPROFIT"  # P or N. A few later files also have D, which is not explained
+# P (proprietary), N (nonprofit) or, since 2025, D: a "disregarded entity", which is taxed as part of its one owner
+# (form CMS-855A), so it says nothing about profit by itself.
+ENROLLED_AS = "PROPRIETARY NONPROFIT"
 OWNERS: dict[str, str] = {
     "enrollment_id": "ENROLLMENT ID",
     "owner_id": "ASSOCIATE ID - OWNER",

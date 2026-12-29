@@ -31,8 +31,15 @@ FLOW_FIELDS = [
 
 
 def select_reports(df: pd.DataFrame, min_period_days: int) -> pd.DataFrame:
-    """One report per hospital of any facility type: latest period, long enough to annualize."""
-    return df[df["is_latest_for_ccn"] & (df["period_days"] >= min_period_days)].reset_index(drop=True)
+    """One report per hospital of any facility type: the latest one long enough to annualize."""
+    usable = df[df["period_days"] >= min_period_days]
+    return usable[usable["fy_end"] == usable.groupby("ccn")["fy_end"].transform("max")].reset_index(drop=True)
+
+
+def earlier_reports(df: pd.DataFrame, min_period_days: int) -> pd.DataFrame:
+    """The long-enough reports that select_reports passes over, because the hospital has a later one in the same file."""
+    usable = df[df["period_days"] >= min_period_days]
+    return usable[usable["fy_end"] < usable.groupby("ccn")["fy_end"].transform("max")].reset_index(drop=True)
 
 
 def keep_facility_types(df: pd.DataFrame, facility_types: list[str]) -> pd.DataFrame:
@@ -67,8 +74,8 @@ def drop_unusable_revenue(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def agreeing_pairs(amounts: pd.Series, smallest: float, rounding: float) -> list[tuple[int, int]]:
-    """Pairs of rows whose amounts are within `rounding` dollars of each other.
+def agreeing_pairs(amounts: pd.Series, smallest: float, rounding: float, share: float = 0.0) -> list[tuple[int, int]]:
+    """Pairs of rows whose amounts are within `rounding` dollars of each other, or within `share` of the larger one.
 
     Amounts smaller than `smallest` (ignoring the sign) are skipped, as are blanks. `amounts` needs a
     unique, sortable index. Sorting first means only neighbours have to be compared.
@@ -77,21 +84,22 @@ def agreeing_pairs(amounts: pd.Series, smallest: float, rounding: float) -> list
     rows, values = usable.index.tolist(), usable.to_numpy(dtype=float)
     pairs: list[tuple[int, int]] = []
     for step in range(1, len(values)):
-        close = np.flatnonzero(values[step:] - values[:-step] <= rounding)
+        allowed = np.maximum(rounding, share * np.maximum(np.abs(values[step:]), np.abs(values[:-step])))
+        close = np.flatnonzero(values[step:] - values[:-step] <= allowed)
         if not len(close):  # no two amounts this far apart in the order are close, so none further apart are
             break
         pairs += [(min(rows[i], rows[i + step]), max(rows[i], rows[i + step])) for i in close]
     return pairs
 
 
-def balance_sheet_groups(df: pd.DataFrame, min_figures: int, smallest: float, rounding: float) -> pd.Series:
+def balance_sheet_groups(df: pd.DataFrame, min_figures: int, smallest: float, rounding: float, share: float = 0.0) -> pd.Series:
     """A number shared by the hospitals that filed one balance sheet, missing for all other hospitals.
 
     Two hospitals filed the same one when at least `min_figures` of COMPARED_FIGURES agree (see
     agreeing_pairs). One figure can agree by chance; two large ones do not. Hospitals linked through
     a third are in one group.
     """
-    counts = Counter(chain.from_iterable(agreeing_pairs(df[col], smallest, rounding) for col in COMPARED_FIGURES))
+    counts = Counter(chain.from_iterable(agreeing_pairs(df[col], smallest, rounding, share) for col in COMPARED_FIGURES))
     group: dict[int, int] = {}
     for (a, b), figures in counts.items():
         if figures >= min_figures:
@@ -100,7 +108,8 @@ def balance_sheet_groups(df: pd.DataFrame, min_figures: int, smallest: float, ro
     return pd.Series(df.index.map(group), index=df.index, dtype="Int64")
 
 
-def drop_shared_balance_sheet(df: pd.DataFrame, min_figures: int, smallest: float, rounding: float) -> pd.DataFrame:
+def drop_shared_balance_sheet(df: pd.DataFrame, min_figures: int, smallest: float, rounding: float, share: float = 0.0
+                              ) -> pd.DataFrame:
     """Blank balance sheet lines that belong to a whole group, and record where.
 
     `df` has one row per hospital of every facility type, for one file year. Adds `balance_sheet_group` (see
@@ -110,7 +119,7 @@ def drop_shared_balance_sheet(df: pd.DataFrame, min_figures: int, smallest: floa
     statement is left alone: it is nearly always each hospital's own.
     """
     out = df.copy()
-    out["balance_sheet_group"] = balance_sheet_groups(df, min_figures, smallest, rounding)
+    out["balance_sheet_group"] = balance_sheet_groups(df, min_figures, smallest, rounding, share)
     out["shared_balance_sheet"] = out["balance_sheet_group"].notna()
     for col in SHARED_LINES:
         has_amount = out[col].fillna(0) != 0
@@ -314,6 +323,7 @@ def cap_non_operating_income(df: pd.DataFrame, average: pd.Series | None, years:
 def build_flags(df: pd.DataFrame) -> pd.Series:
     """Plain-English caveats for each hospital, joined with '; '."""
     no_interest = ~df["interest_reported"]
+    in_raw = df["hcris_matched"].eq(True) if "hcris_matched" in df else pd.Series(True, index=df.index)
     tests = {
         "partial year scaled to 12 months": df["annualized"],
         "values taken from newer HCRIS version": df["values_from_hcris"],
@@ -325,7 +335,9 @@ def build_flags(df: pd.DataFrame) -> pd.Series:
         "other expenses not itemised (left out of the operating margin)": other_income.expense_difference(df).abs() > 1,
         "no balance sheet": df["total_assets"].isna(),
         "balance sheet is shared with other hospitals, treated as missing": df["shared_balance_sheet"],
-        "interest assumed zero (none reported, no debt on balance sheet)": df["interest_source"] == "assumed zero",
+        "interest assumed zero (none reported, no debt on balance sheet)": (df["interest_source"] == "assumed zero") & in_raw,
+        "interest assumed zero (raw report not available, no debt on balance sheet)":
+            (df["interest_source"] == "assumed zero") & ~in_raw,
         "interest not reported": no_interest & (df["interest_source"] != "assumed zero"),
         "interest negative, unusable": ~no_interest & df["interest_booked"].isna(),
         "interest estimated from long-term debt (median reported rate)": df["interest_source"] == "estimated",

@@ -6,14 +6,20 @@ Raw HCRIS is three header-less CSVs per fiscal year:
   *_alpha.csv one row per text cell
 Line and column codes are 5 digits: line "01400" is line 14, "01401" is subline 14.01;
 column "00100" is column 1.
+
+CMS also summarises these reports in the public-use file that columns.py describes, but months later. summary_file
+rebuilds that file's columns from the raw cells, for reports CMS has not summarised yet.
 """
 
 import zipfile
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
 import duckdb
 import pandas as pd
+
+from hcap import columns
 
 
 @dataclass(frozen=True)
@@ -76,26 +82,103 @@ CHECKS: dict[str, Cell] = {
     "medicaid_net_revenue": Cell("S100001", ("002",), ("00100",)),
 }
 
+# The other cells of the public-use file, which summary_file needs to rebuild it. They sit where CMS's data dictionary
+# says. The Phase 1 report compares every rebuilt column with CMS's own file.
+SUMMARY: dict[str, Cell] = {
+    "provider_type": Cell("S200001", ("003",), ("00400",)),
+    "rural_urban": Cell("S200001", ("026",), ("00100",)),
+    "fte": Cell("S300001", ("014",), ("01000",)),
+    "beds": Cell("S300001", ("014",), ("00200",)),
+    "total_costs": Cell("C000001", ("202",), ("00300",)),
+    "total_current_assets": Cell("G000000", ("011",), _G_FUNDS),
+    "total_current_liabilities": Cell("G000000", ("045",), _G_FUNDS),
+    "total_liabilities": Cell("G000000", ("051",), _G_FUNDS),
+    "total_liab_and_fund": Cell("G000000", ("060",), _G_FUNDS),
+    "inpatient_revenue": Cell("G200000", ("028",), ("00100",)),
+    "outpatient_revenue": Cell("G200000", ("028",), ("00200",)),
+    "contractual_allowances": Cell("G300000", ("002",), ("00100",)),
+    "net_income_patient_services": Cell("G300000", ("005",), ("00100",)),
+    "total_income": Cell("G300000", ("026",), ("00100",)),
+    "medicaid_charges": Cell("S100001", ("006",), ("00100",)),
+}
+RURAL_URBAN = {1: "U", 2: "R"}  # Worksheet S-2 line 26, as the public-use file spells it
+
+# CMS's facility types, by the last four digits of the Medicare number. TC (transplant center) is any other number.
+FACILITY_TYPES = {
+    "STH": (1, 879), "ORD": (880, 899), "CAH": (1300, 1399), "RNMHC": (1990, 1999), "LTCH": (2000, 2299),
+    "RH": (3025, 3099), "CH": (3300, 3399), "PH": (4000, 4499),
+}
+OTHER_FACILITY_TYPE = "TC"
+
 # Gross fixed-asset lines on Worksheet G (land through non-depreciable minor equipment).
 GROSS_FIXED = Cell(
     "G000000", ("012", "013", "015", "017", "019", "021", "023", "025", "027", "029"), _G_FUNDS)
+# The whole income statement, because other_income.py sorts its write-in lines.
+INCOME_STATEMENT = Cell("G300000", tuple(f"{line:03}" for line in range(1, 30)), ("00100",))
+WANTED = [*FIELDS.values(), *CHECKS.values(), *SUMMARY.values(), GROSS_FIXED, INCOME_STATEMENT]
 
-RPT_COLUMNS = {0: "hcris_rpt_rec_num", 2: "ccn", 4: "hcris_status", 5: "fy_begin", 6: "fy_end"}
+# Worksheet S-2 Part I, text cells: name -> (line, column). The first group is in the public-use file.
+SUMMARY_TEXT: dict[str, tuple[str, str]] = {
+    "hospital_name": ("00300", "00100"),
+    "street": ("00100", "00100"),
+    "city": ("00200", "00100"),
+    "state": ("00200", "00200"),
+    "zip": ("00200", "00300"),
+    "county": ("00200", "00400"),
+    "cbsa": ("00300", "00300"),
+    "control_type": ("02100", "00100"),
+}
+# Line 140 asks "Are there any related organization or home office costs?" (column 1, Y/N) and gives the home office
+# chain number (column 2); line 141 column 1 is the home office's name.
+HOME_OFFICE_TEXT: dict[str, tuple[str, str]] = {
+    "related_org_or_home_office": ("14000", "00100"),
+    "home_office_chain": ("14000", "00200"),
+    "home_office_name": ("14100", "00100"),
+}
+TEXT_WORKSHEET = "S200001"
+
+RPT_COLUMNS = {0: "hcris_rpt_rec_num", 2: "ccn", 4: "hcris_status", 5: "fy_begin", 6: "fy_end", 7: "processed_on"}
+
+
+@dataclass(frozen=True)
+class RawYear:
+    """One year's raw HCRIS files, cut down to the cells this tool reads. Every report is in all four."""
+
+    rpt: pd.DataFrame  # one row per report (read_rpt)
+    cells: pd.DataFrame  # one row per number (read_cells)
+    text: pd.DataFrame  # one row per report: the Worksheet S-2 answers above (read_text)
+    labels: pd.DataFrame  # one row per labelled line of Worksheet G-3 (read_line_labels)
 
 
 def unzip(zip_path: Path) -> Path:
-    """Extract a HCRIS zip next to itself (skipped if already done). Returns the folder."""
+    """Extract a HCRIS zip next to itself. Returns the folder.
+
+    Files already extracted from this zip are left alone. CMS updates a year's zip under the same name, so one that
+    differs in size, or is older than the zip, is extracted again.
+    """
     with zipfile.ZipFile(zip_path) as zf:
-        if not all((zip_path.parent / n).exists() for n in zf.namelist()):
-            zf.extractall(zip_path.parent)
+        for item in zf.infolist():
+            done = zip_path.parent / item.filename
+            if (not done.exists() or done.stat().st_size != item.file_size
+                    or done.stat().st_mtime < zip_path.stat().st_mtime):
+                zf.extract(item, zip_path.parent)
     return zip_path.parent
 
 
+def read_year(folder: Path, year: int) -> RawYear:
+    """Read one year's three unzipped files."""
+    alpha = folder / f"HOSP10_{year}_alpha.csv"
+    return RawYear(rpt=read_rpt(folder / f"HOSP10_{year}_rpt.csv"),
+                   cells=read_cells(folder / f"HOSP10_{year}_nmrc.csv", WANTED),
+                   text=read_text(alpha, {**SUMMARY_TEXT, **HOME_OFFICE_TEXT}),
+                   labels=read_line_labels(alpha, INCOME_STATEMENT.worksheet))
+
+
 def read_rpt(path: Path) -> pd.DataFrame:
-    """Read the report index: record number, CCN, status code and reporting period."""
+    """Read the report index: record number, CCN, status code, reporting period and the day CMS processed it."""
     raw = pd.read_csv(path, header=None, dtype=str)
     out = raw[list(RPT_COLUMNS)].rename(columns=RPT_COLUMNS)
-    for col in ("fy_begin", "fy_end"):
+    for col in ("fy_begin", "fy_end", "processed_on"):
         out[col] = pd.to_datetime(out[col], format="%m/%d/%Y")
     return out
 
@@ -113,15 +196,15 @@ def match_reports(hospitals: pd.DataFrame, rpt: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def read_cells(nmrc_path: Path, rpt_nums: list[str], worksheets: list[str]) -> pd.DataFrame:
-    """Return every numeric cell on the given worksheets for the given reports (long format)."""
+def read_cells(nmrc_path: Path, wanted: Iterable[Cell]) -> pd.DataFrame:
+    """Every numeric cell that one of the specs covers, for every report (long format)."""
+    keys = {(spec.worksheet, line, col) for spec in wanted for line in spec.lines for col in spec.cols}
     con = duckdb.connect()
-    con.register("wanted", pd.DataFrame({"rpt": rpt_nums}))
-    con.register("sheets", pd.DataFrame({"ws": worksheets}))
+    con.register("keys", pd.DataFrame(sorted(keys), columns=["ws", "line", "col"]))
     schema = "{'rpt':'VARCHAR','ws':'VARCHAR','line':'VARCHAR','col':'VARCHAR','val':'DOUBLE'}"
     return con.execute(
         f"SELECT n.* FROM read_csv(?, header=false, columns={schema}) n "
-        "JOIN wanted USING (rpt) JOIN sheets USING (ws)",
+        "SEMI JOIN keys k ON n.ws = k.ws AND n.line[:3] = k.line AND n.col = k.col",
         [str(nmrc_path)],
     ).df()
 
@@ -144,9 +227,10 @@ def apply_newer_version(df: pd.DataFrame, fields: list[str]) -> pd.DataFrame:
 
     Keeps every input consistent with the version that interest and accumulated
     depreciation were read from. The public-file value is kept in `<field>_public`.
+    With no fields, nothing is replaced.
     """
     out = df.copy()
-    newer = out["hcris_matched"] & ~out["hcris_same_version"]
+    newer = out["hcris_matched"] & ~out["hcris_same_version"] & bool(fields)
     for field in fields:
         out[f"{field}_public"] = out[field]
         out.loc[newer, field] = out.loc[newer, f"hcris_{field}"]
@@ -154,48 +238,51 @@ def apply_newer_version(df: pd.DataFrame, fields: list[str]) -> pd.DataFrame:
     return out
 
 
-# Worksheet S-2 Part I, text cells. Line 140 asks "Are there any related organization or
-# home office costs?" (column 1, Y/N) and gives the home office chain number (column 2);
-# line 141 column 1 is the home office's name.
-HOME_OFFICE_CELLS: dict[str, tuple[str, str]] = {
-    "related_org_or_home_office": ("14000", "00100"),
-    "home_office_chain": ("14000", "00200"),
-    "home_office_name": ("14100", "00100"),
-}
-HOME_OFFICE_WORKSHEET = "S200001"
+_ALPHA_SCHEMA = "{'rpt':'VARCHAR','ws':'VARCHAR','line':'VARCHAR','col':'VARCHAR','txt':'VARCHAR'}"
 
 
-def read_home_office(alpha_path: Path, rpt_nums: list[str]) -> pd.DataFrame:
-    """One row per report: the S-2 home office answer, chain number and home office name.
+def read_text(alpha_path: Path, wanted: dict[str, tuple[str, str]]) -> pd.DataFrame:
+    """One row per report: its Worksheet S-2 text answers, one column per name in `wanted` (name -> line, column).
 
-    Blank text cells stay missing. Names are kept exactly as filed (spelling varies).
+    Blank answers stay missing. Names are kept exactly as filed (spelling varies).
     """
     con = duckdb.connect()
-    con.register("wanted", pd.DataFrame({"rpt": rpt_nums}))
-    schema = "{'rpt':'VARCHAR','ws':'VARCHAR','line':'VARCHAR','col':'VARCHAR','txt':'VARCHAR'}"
+    con.register("keys", pd.DataFrame([(name, *cell) for name, cell in wanted.items()], columns=["name", "line", "col"]))
     cells = con.execute(
-        f"SELECT a.* FROM read_csv(?, header=false, columns={schema}) a JOIN wanted USING (rpt) WHERE a.ws = ?",
-        [str(alpha_path), HOME_OFFICE_WORKSHEET],
+        f"SELECT a.rpt, k.name, nullif(trim(a.txt), '') AS txt FROM read_csv(?, header=false, columns={_ALPHA_SCHEMA}) a "
+        "JOIN keys k ON a.line = k.line AND a.col = k.col WHERE a.ws = ?",
+        [str(alpha_path), TEXT_WORKSHEET],
     ).df()
-    out = pd.DataFrame({"hcris_rpt_rec_num": pd.Series(rpt_nums, dtype=str).unique()})
-    for name, (line, col) in HOME_OFFICE_CELLS.items():
-        found = cells[(cells["line"] == line) & (cells["col"] == col)].set_index("rpt")["txt"].str.strip()
-        out[name] = out["hcris_rpt_rec_num"].map(found)
-    return out
+    wide = cells.pivot(index="rpt", columns="name", values="txt").reindex(columns=list(wanted))
+    return wide.rename_axis(index="hcris_rpt_rec_num", columns=None).reset_index()
 
 
-def read_line_labels(alpha_path: Path, rpt_nums: list[str], worksheet: str) -> pd.DataFrame:
+def read_line_labels(alpha_path: Path, worksheet: str) -> pd.DataFrame:
     """The text a hospital typed as a line's description (column 0): one row per report and line."""
-    con = duckdb.connect()
-    con.register("wanted", pd.DataFrame({"rpt": rpt_nums}))
-    schema = "{'rpt':'VARCHAR','ws':'VARCHAR','line':'VARCHAR','col':'VARCHAR','txt':'VARCHAR'}"
-    return con.execute(
-        f"SELECT a.rpt, a.line, max(trim(a.txt)) AS label FROM read_csv(?, header=false, columns={schema}) a "
-        "JOIN wanted USING (rpt) WHERE a.ws = ? AND a.col = '00000' GROUP BY ALL",
+    return duckdb.connect().execute(
+        f"SELECT a.rpt, a.line, max(trim(a.txt)) AS label FROM read_csv(?, header=false, columns={_ALPHA_SCHEMA}) a "
+        "WHERE a.ws = ? AND a.col = '00000' GROUP BY ALL",
         [str(alpha_path), worksheet],
     ).df()
 
 
-def worksheets_needed() -> list[str]:
-    """Distinct worksheet codes used by any spec."""
-    return sorted({c.worksheet for c in [*FIELDS.values(), *CHECKS.values(), GROSS_FIXED]})
+def facility_type(ccn: pd.Series) -> pd.Series:
+    """CMS's facility type for each Medicare number (see FACILITY_TYPES)."""
+    last_four = ccn.str[-4:].astype(int)
+    out = pd.Series(OTHER_FACILITY_TYPE, index=ccn.index, dtype=object)
+    for name, (first, last) in FACILITY_TYPES.items():
+        out[last_four.between(first, last)] = name
+    return out
+
+
+def summary_file(raw: RawYear) -> pd.DataFrame:
+    """The columns this tool reads from CMS's public-use file, rebuilt from raw HCRIS: one row per report.
+
+    Same names and types as ingest.tidy_cost_report, with the raw record number as `rpt_rec_num`.
+    """
+    out = raw.rpt.merge(build_fields(raw.cells, {**CHECKS, **SUMMARY}), on="hcris_rpt_rec_num", how="left")
+    out = out.merge(raw.text[["hcris_rpt_rec_num", *SUMMARY_TEXT]], on="hcris_rpt_rec_num", how="left")
+    provider_type = out["provider_type"].map(lambda code: None if pd.isna(code) else str(int(code)))
+    out = out.assign(rpt_rec_num=out["hcris_rpt_rec_num"], ccn_facility_type=facility_type(out["ccn"]),
+                     provider_type=provider_type, rural_urban=out["rural_urban"].map(RURAL_URBAN))
+    return out[[*columns.COST_REPORT_TEXT, *columns.COST_REPORT_NUMERIC]]

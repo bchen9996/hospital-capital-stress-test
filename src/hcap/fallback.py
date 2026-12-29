@@ -1,24 +1,26 @@
-"""Hospitals whose latest cost report cannot be used, and the older report used in its place.
+"""Hospitals whose newest cost report cannot be used, and the older report used in its place.
 
-Two groups, each with its own switches in config.yaml (`older_report`):
+Three groups, with their switches in config.yaml (`older_report`):
 
-1. The latest report has no usable figure for something the stress test needs, so the hospital has no headroom.
-   Its figures are taken from the year before, whole: the two reports are never mixed. Two safeguards keep an
+1. The newest report has no usable figure for something the stress test needs, so the hospital has no headroom.
+   Its figures are taken from the report before it, whole: the two reports are never mixed. Two safeguards keep an
    older, better year from hiding newer bad news.
-2. The hospital has no report long enough to use in the latest file at all, although it is still operating.
-   It is added from its older report.
+2. The newest report is too short to use, or the newest files have none although the hospital is still operating.
+   Its figures come from the last report that is long enough.
+3. The next report was due, but is not in CMS's file. The figures stay, with a note.
 """
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import Any
 
 import pandas as pd
 
 from hcap import certification, prepare, stress
 
-USED = "used"  # figures come from the older report
-ADDED = "added"  # the same, for a hospital with no usable-length report in the latest file
+USED = "used"  # figures come from the older report, because the newest one cannot be stress-tested
+ADDED = "added"  # figures come from the older report, because no newer one is long enough
 HELD_BACK = "held back"  # an older report would work, but a safeguard stopped it
+OVERDUE = "overdue"  # figures come from the newest report, but the next one was due and is missing
 COLUMNS = ["report_year", "older_report", "older_report_note"]
 FLAG = "figures are from an older report"
 ACTIVE = "00"  # CMS's status code for a Medicare number still in use
@@ -26,16 +28,19 @@ ACTIVE = "00"  # CMS's status code for a Medicare number still in use
 IDENTITY = ["hospital_name", "state", "city", "county", "ccn_facility_type", "hospital_type", "ownership", "control_type",
             "star_rating", "rural_urban", "home_office_name", "home_office_chain",
             "system_name", "system_member", "system_source", "linking_owner"]
+# The part of it that a cost report gives, even one too short for anything else.
+HOME_OFFICE = ["home_office_name", "home_office_chain"]
+IN_REPORT = ["hospital_name", "state", "city", "county", "control_type", "rural_urban", *HOME_OFFICE]
 
 
 def missing_hospitals(older: pd.DataFrame, present: set[str], filed: set[str], status: pd.DataFrame,
                       replaced: dict[str, str], latest_year: int) -> pd.DataFrame:
-    """The older reports of operating hospitals that the latest file leaves out.
+    """The older reports of operating hospitals that the newest files leave out.
 
-    `older` is one earlier year's cleaned reports, `present` the hospitals already in the latest year, `filed` every
-    number with a report of any length in the latest year (public file or raw HCRIS). A hospital counts as operating
-    if CMS lists its number as active and it either filed something in the latest year, or had nothing due: the
-    latest file holds years that begin by September 30, so an older report running to that day leaves no gap.
+    `older` is one earlier year's cleaned reports, `present` the hospitals already found in a newer file, `filed` every
+    number with a report of any length in the newest files. A hospital counts as operating if CMS lists its number as
+    active and it either filed something there, or had nothing due: the `latest_year` file holds years that begin by
+    September 30, so an older report running to that day leaves no gap.
     """
     active = set(status.loc[status["status_code"] == ACTIVE, "ccn"]) - set(replaced)
     nothing_due = older["fy_end"] >= pd.Timestamp(latest_year, 9, 30)
@@ -43,19 +48,44 @@ def missing_hospitals(older: pd.DataFrame, present: set[str], filed: set[str], s
     return older[~ccn.isin(present) & ccn.isin(active) & (ccn.isin(filed) | nothing_due)]
 
 
-def why_missing(ccn: str, fy_end: pd.Timestamp, short: pd.DataFrame, latest_year: int) -> str:
-    """Why an added hospital has no report of its own in the latest year, as a sentence or two.
+def with_newest_identity(hospitals: pd.DataFrame, newer: pd.DataFrame, sold: Collection[str] = ()) -> pd.DataFrame:
+    """`hospitals` with IN_REPORT taken from a newer report where there is one: after a sale, it names the new owner.
 
-    `short` holds the metrics of the added hospitals' reports in the latest public file, which were too short to use.
+    `newer` holds the reports too short to use for anything else, one per hospital. A line it leaves blank changes
+    nothing, except that a hospital in `sold` does not keep its previous owner's home office.
     """
-    newer = short[short["ccn"] == ccn].sort_values("period_days")
-    if len(newer):
-        days, margin = int(newer["period_days"].iloc[-1]), newer["operating_margin"].iloc[-1]
-        shows = "" if pd.isna(margin) else f" It shows an operating margin of {margin:.1%}, but over so few days that proves little."
-        return f"Its newer report covers only {days} days, too short to use.{shows}"
-    if fy_end >= pd.Timestamp(latest_year, 9, 30):
+    out, facts = hospitals.copy(), newer.set_index("ccn")[IN_REPORT]
+    hit = out["ccn"].isin(facts.index)
+    was, now = out.loc[hit, IN_REPORT], facts.loc[out.loc[hit, "ccn"]].set_axis(out.index[hit])
+    was[HOME_OFFICE] = was[HOME_OFFICE].mask(out.loc[hit, "ccn"].isin(list(sold)) | now["home_office_name"].notna())
+    out.loc[hit, IN_REPORT] = now.where(now.notna(), was).to_numpy()
+    return out
+
+
+def why_older(short: pd.Series | None, latest_year: int) -> str:
+    """Why no newer report is used for a hospital, as a sentence or two.
+
+    `short` is the metrics of its newer report, which was too short to use. None: it had nothing due (missing_hospitals).
+    """
+    if short is None:
         return f"It had no report due in CMS's {latest_year} file, the latest one this tool uses."
-    return f"Its newer report is not in CMS's {latest_year} public file."
+    margin = short["operating_margin"]
+    shows = "" if pd.isna(margin) else f" It shows an operating margin of {margin:.1%}, but over so few days that proves little."
+    return f"Its newer report covers only {int(short['period_days'])} days, too short to use.{shows}"
+
+
+def next_report_due(fy_end: pd.Timestamp) -> pd.Timestamp:
+    """When the report for the year after `fy_end` is due: by the end of the fifth month after that year, or 150 days
+    after it if it does not end with a month (42 CFR 413.24(f)(2)(i))."""
+    if fy_end.is_month_end:
+        return fy_end + pd.offsets.MonthEnd(12 + 5)
+    return fy_end + pd.DateOffset(years=1, days=150)
+
+
+def overdue_note(fy_end: pd.Timestamp, file_ends: pd.Timestamp) -> str:
+    """The note on a hospital whose next report was due, but is not in CMS's file, which runs to `file_ends`."""
+    return (f"This hospital's next report was due by {certification.date_text(next_report_due(fy_end))}, but it is not in "
+            f"CMS's file, which runs to {certification.date_text(file_ends)}. These figures are from the report before it.")
 
 
 def period_ending(row: Mapping[str, Any]) -> str:
@@ -66,7 +96,7 @@ def period_ending(row: Mapping[str, Any]) -> str:
 
 
 def added_note(report: pd.Series, why: str, sold: str | None = None) -> str:
-    """The note on a hospital added from an older report. `sold` says who sold it to whom since, and when."""
+    """The note on a hospital with no newer report long enough to use. `sold` says who sold it to whom since, and when."""
     owner = f" {sold}, so these are the previous owner's figures." if sold else ""
     return f"These figures are from the report for {period_ending(report)}. {why}{owner}"
 
@@ -123,35 +153,34 @@ def safeguards(found: pd.DataFrame, cfg: dict) -> pd.DataFrame:
                         worse_since=worse & cfg["not_when_newest_margin_is_worse"])
 
 
-def older_rows(older: pd.DataFrame, who: pd.DataFrame, chosen: list[str]) -> pd.DataFrame:
-    """The older report's row for each `chosen` hospital, with IDENTITY taken from `who` instead."""
-    figures = older.set_index("ccn").loc[chosen].drop(columns=IDENTITY)
-    return figures.join(who.set_index("ccn")[IDENTITY]).reset_index()[list(older.columns)]
+def rows_from(reports: pd.DataFrame, who: pd.DataFrame, chosen: list[str]) -> pd.DataFrame:
+    """The row in `reports` for each `chosen` hospital, with IDENTITY taken from `who` instead."""
+    figures = reports.set_index("ccn").loc[chosen].drop(columns=IDENTITY)
+    return figures.join(who.set_index("ccn")[IDENTITY]).reset_index()[list(reports.columns)]
 
 
 def swap(latest: pd.DataFrame, older: pd.DataFrame, chosen: list[str]) -> pd.DataFrame:
     """`latest` with every figure of the `chosen` hospitals replaced by the older report's, in the same order."""
     if not chosen:
         return latest
-    rows = [latest[~latest["ccn"].isin(chosen)], older_rows(older, latest, chosen)]
+    rows = [latest[~latest["ccn"].isin(chosen)], rows_from(older, latest, chosen)]
     return pd.concat(rows, ignore_index=True).set_index("ccn").loc[latest["ccn"]].reset_index()[list(latest.columns)]
 
 
-def mark(df: pd.DataFrame, notes: dict[str, str], kind: str, year: int | None = None) -> pd.DataFrame:
-    """Record `kind` and a note for the hospitals in `notes`; `year` is the file year their figures come from, if older."""
+def mark(df: pd.DataFrame, notes: dict[str, str], kind: str) -> pd.DataFrame:
+    """Record `kind` and a note for the hospitals in `notes`, and a flag if their figures are from an older report."""
     hit = df["ccn"].isin(list(notes))
     out = df.assign(older_report=df["older_report"].mask(hit, kind),
                     older_report_note=df["older_report_note"].mask(hit, df["ccn"].map(notes)))
-    if year is not None:
-        out["report_year"] = out["report_year"].mask(hit, year)
+    if kind in (USED, ADDED):
         out["flags"] = prepare.add_flag(out["flags"], hit, FLAG)
     return out
 
 
-def unmarked(df: pd.DataFrame, latest_year: int) -> pd.DataFrame:
-    """`df` with COLUMNS added, as for hospitals whose latest report is used."""
+def unmarked(df: pd.DataFrame, year: int) -> pd.DataFrame:
+    """The metrics of one file year with COLUMNS added, and no hospital marked yet."""
     blank = pd.Series(None, index=df.index, dtype=object)
-    return df.assign(report_year=latest_year, older_report=blank, older_report_note=blank)
+    return df.assign(report_year=year, older_report=blank, older_report_note=blank)
 
 
 def table(df: pd.DataFrame, kind: str) -> pd.DataFrame:

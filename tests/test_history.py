@@ -10,11 +10,17 @@ from hcap import history, metrics
 INF = math.inf
 
 
-def years(rows: list[tuple]) -> pd.DataFrame:
-    """Yearly figures: (ccn, file_year, revenue, expense, margin, coverage). Debt payments are 1 a year."""
+def years(rows: list[tuple], newest: dict[str, int] | None = None) -> pd.DataFrame:
+    """Yearly figures: (ccn, file_year, revenue, expense, margin, coverage). Debt payments are 1 a year.
+
+    `newest` is the file year of each hospital's newest report, 2024 for a hospital it leaves out.
+    """
     frame = pd.DataFrame(rows, columns=["ccn", "file_year", "operating_revenue", "operating_expense",
                                         "operating_margin", "debt_service_coverage"])
-    frame = frame.assign(ebida=frame["debt_service_coverage"], existing_debt_service=1.0)
+    counted_from = frame["ccn"].map(newest or {}).fillna(2024).astype(int)
+    frame = frame.assign(ebida=frame["debt_service_coverage"], existing_debt_service=1.0,
+                         years_before_newest=counted_from - frame["file_year"],
+                         years_before_judged=counted_from - frame["file_year"])
     return frame.assign(fy_end=pd.to_datetime(frame["file_year"].astype(str) + "-06-30"),
                         uncounted_government_income=0.0)
 
@@ -23,7 +29,7 @@ def test_aggregate_margin_is_pooled_not_averaged() -> None:
     # Revenue 900 / 900 / 100 and operating income 90 / 90 / -50: pooled 130 / 1900 = 6.84%,
     # while the plain average of the margins (10%, 10%, -50%) is -10%.
     frame = years([("A", 2022, 900, 810, 0.10, 2.0), ("A", 2023, 900, 810, 0.10, 2.0), ("A", 2024, 100, 150, -0.50, 2.0)])
-    out = history.multi_year_summary(frame, 2024, 3).iloc[0]
+    out = history.multi_year_summary(frame, 3).iloc[0]
     assert out["aggregate_operating_margin"] == pytest.approx(130 / 1900)
 
 
@@ -70,7 +76,7 @@ def test_more_debt_never_raises_coverage_when_total_cash_flow_is_positive(ebida:
 def test_multi_year_summary_says_which_coverage_came_from_totals() -> None:
     frame = years([("A", y, 100, 95, 0.05, 2.0) for y in (2022, 2023, 2024)]
                   + [("B", 2022, 100, 95, 0.05, -1.0), ("B", 2023, 100, 95, 0.05, 4.0), ("B", 2024, 100, 95, 0.05, 6.0)])
-    out = history.multi_year_summary(frame, 2024, 3).set_index("ccn")
+    out = history.multi_year_summary(frame, 3).set_index("ccn")
     assert out["coverage_from_totals"].tolist() == [False, True]
     assert out["average_debt_service_coverage"].tolist() == pytest.approx([2.0, 3.0])
 
@@ -80,14 +86,46 @@ def test_usable_years_count_only_years_with_margin_and_coverage() -> None:
         ("A", 2022, 100, 95, 0.05, 2.0), ("A", 2023, 100, 95, 0.05, None), ("A", 2024, 100, 95, 0.05, 2.0),
         ("B", 2022, 100, 95, 0.05, 2.0), ("B", 2023, 100, 95, 0.05, 2.0), ("B", 2024, 100, 95, 0.05, 2.0),
     ])
-    out = history.multi_year_summary(frame, 2024, 3).set_index("ccn")
+    out = history.multi_year_summary(frame, 3).set_index("ccn")
     assert out.loc["A", "usable_years"] == 2 and pd.isna(out.loc["A", "aggregate_operating_margin"])
     assert out.loc["B", "usable_years"] == 3 and out.loc["B", "aggregate_operating_margin"] == pytest.approx(0.05)
 
 
 def test_years_outside_the_window_are_ignored() -> None:
     frame = years([("A", 2021, 100, 50, 0.5, 9.0), ("A", 2023, 100, 95, 0.05, 2.0), ("A", 2024, 100, 95, 0.05, 2.0)])
-    assert history.multi_year_summary(frame, 2024, 3).iloc[0]["usable_years"] == 2
+    assert history.multi_year_summary(frame, 3).iloc[0]["usable_years"] == 2
+
+
+def test_years_are_counted_back_from_each_hospitals_own_newest_report() -> None:
+    rows = [(ccn, year, 100, 95, 0.05, float(year - 2020)) for ccn in "ABC" for year in (2022, 2023, 2024, 2025)]
+    newest = pd.Series({"A": 2025, "B": 2024})
+    counted = history.count_back(years(rows).drop(columns=["years_before_newest", "years_before_judged"]), newest, newest)
+    assert counted.set_index(["ccn", "file_year"])["years_before_newest"].to_dict() == {
+        ("A", 2022): 3, ("A", 2023): 2, ("A", 2024): 1, ("A", 2025): 0,
+        ("B", 2022): 2, ("B", 2023): 1, ("B", 2024): 0, ("B", 2025): -1}  # C is not judged at all
+    recent = history.recent(counted, 3)
+    assert recent.groupby("ccn")["file_year"].agg(list).to_dict() == {"A": [2023, 2024, 2025], "B": [2022, 2023, 2024]}
+    out = history.multi_year_summary(counted, 3).set_index("ccn")["average_debt_service_coverage"]
+    assert out.to_dict() == {"A": pytest.approx(4.0), "B": pytest.approx(3.0)}  # means of 3, 4, 5 and of 2, 3, 4
+
+
+def test_huds_years_end_with_the_report_the_hospital_is_judged_on() -> None:
+    # The 2025 report cannot be used, so the hospital is judged on 2024: HUD's three years are 2022 to 2024.
+    rows = [("A", 2022, 100, 95, 0.05, 2.0), ("A", 2023, 100, 95, 0.05, 3.0), ("A", 2024, 100, 95, 0.05, 4.0),
+            ("A", 2025, 100, 95, 0.05, None)]
+    counted = history.count_back(years(rows), pd.Series({"A": 2025}), pd.Series({"A": 2024}))
+    out = history.multi_year_summary(counted, 3).iloc[0]
+    assert out["usable_years"] == 3 and out["average_debt_service_coverage"] == pytest.approx(3.0)
+    assert history.recent(counted, 3)["file_year"].tolist() == [2023, 2024, 2025]  # the cap counts from the newest
+    assert history.shown(counted, 3)["file_year"].tolist() == [2022, 2023, 2024, 2025]
+
+
+def test_the_earlier_of_two_reports_in_a_file_replaces_the_later_one_where_it_is_used() -> None:
+    frame = years([("A", 2024, 100, 95, None, None), ("A", 2023, 100, 95, 0.05, 2.0), ("B", 2024, 100, 95, 0.05, 2.0)])
+    earlier = years([("A", 2024, 60, 50, 0.1, 3.0), ("B", 2024, 60, 50, 0.1, 3.0)]).assign(fy_end=pd.Timestamp("2023-12-31"))
+    result = pd.DataFrame({"ccn": ["A", "B"], "report_year": 2024, "fy_end": pd.to_datetime(["2023-12-31", "2024-06-30"])})
+    out = history.with_reports_used(frame, earlier, result).set_index(["ccn", "file_year"])["operating_margin"]
+    assert out.to_dict() == {("A", 2024): 0.1, ("A", 2023): 0.05, ("B", 2024): 0.05}
 
 
 def test_recent_positive_margin_years_counts_back_from_the_latest() -> None:
@@ -95,7 +133,7 @@ def test_recent_positive_margin_years_counts_back_from_the_latest() -> None:
     assert history.positive_streak(pd.Series([-0.01, 0.05, 0.05])) == 0
     assert history.positive_streak(pd.Series([0.0, 0.05])) == 0  # zero is not positive
     frame = years([("A", 2022, 100, 120, -0.2, 1.0), ("A", 2023, 100, 99, 0.01, 1.0), ("A", 2024, 100, 98, 0.02, 1.0)])
-    assert history.multi_year_summary(frame, 2024, 3).iloc[0]["recent_positive_margin_years"] == 2
+    assert history.multi_year_summary(frame, 3).iloc[0]["recent_positive_margin_years"] == 2
 
 
 def test_wide_columns_are_named_by_year() -> None:
@@ -109,14 +147,21 @@ def test_wide_columns_are_named_by_year() -> None:
 def test_margin_trend_compares_first_and_last_year() -> None:
     frame = years([("A", 2022, 100, 95, 0.05, 2.0), ("A", 2024, 100, 90, 0.10, 2.0),
                    ("B", 2022, 100, 95, 0.05, 2.0), ("B", 2024, 100, 99, 0.01, 2.0)])
-    trend = history.margin_trend(frame, 2022, 2024).set_index("operating margin")["hospitals"]
+    trend = history.margin_trend(frame, 2).set_index("operating margin")["hospitals"]
     assert trend.to_dict() == {"improved": 1, "worsened": 1}
+
+
+def test_margin_trend_uses_each_hospitals_own_years() -> None:
+    # A is judged on 2025 and B on 2024, so A's 2022 and B's missing 2022 are not compared with anything.
+    frame = years([("A", 2022, 100, 50, 0.50, 2.0), ("A", 2023, 100, 95, 0.05, 2.0), ("A", 2025, 100, 90, 0.10, 2.0),
+                   ("B", 2023, 100, 95, 0.05, 2.0), ("B", 2024, 100, 99, 0.01, 2.0)], {"A": 2025})
+    assert history.margin_trend(frame, 2).values.tolist() == [["improved", 1]]
 
 
 def test_government_income_figures_sit_beside_the_real_ones() -> None:
     frame = years([("A", y, 100, 104, -0.04, 2.0) for y in (2022, 2023, 2024)])
     frame["uncounted_government_income"] = [0.0, 10.0, 10.0]
-    out = history.multi_year_summary(frame, 2024, 3).set_index("ccn").loc["A"]
+    out = history.multi_year_summary(frame, 3).set_index("ccn").loc["A"]
     assert out["aggregate_operating_margin"] == pytest.approx(-12 / 300)
     assert out["recent_positive_margin_years"] == 0
     assert out["aggregate_operating_margin_with_government"] == pytest.approx(8 / 320)
@@ -129,7 +174,7 @@ def test_average_non_operating_income_needs_every_year_but_not_a_usable_one() ->
                    ("C", 2022, 100, 95, 0.05, 2.0), ("C", 2023, 100, 95, 0.05, 2.0), ("C", 2024, 100, 95, 0.05, 2.0),
                    ("A", 2021, 100, 95, 0.05, 2.0)])
     frame["other_income_non_operating"] = [-30.0, 30.0, 60.0, 5.0, 5.0, 5.0, None, 5.0, 999.0]
-    out = history.average_non_operating_income(frame, 2024, 3)
+    out = history.average_non_operating_income(frame, 3)
     # A: 2022 has no coverage figure but still counts, and 2021 is outside the window.
     # B has only two years, and C has a blank one.
     assert out.to_dict() == {"A": pytest.approx(20.0)}
@@ -178,7 +223,7 @@ def test_spike_years_lose_their_income_statement_and_the_hud_test_falls_back() -
 
     margins = [1 - 95 / r for r in (900, 100, 100)]
     frame = years([("A", y, 100, 95, None if y == 2022 else m, 2.0) for y, m in zip((2022, 2023, 2024), margins)])
-    summary = history.multi_year_summary(frame, 2024, 3).iloc[0]
+    summary = history.multi_year_summary(frame, 3).iloc[0]
     assert summary["usable_years"] == 2 and pd.isna(summary["aggregate_operating_margin"])
 
 

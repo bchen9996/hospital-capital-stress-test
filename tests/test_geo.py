@@ -35,6 +35,33 @@ def test_candidate_addresses_use_each_hospitals_own_state() -> None:
     assert geo.candidate_addresses(no_care_compare) == ["1 ELM, CAMDEN, NJ 08103"]
 
 
+def at(address: str | None, mailing: str = "PO Box 9") -> pd.Series:
+    """A hospital at one address, with another on its cost report."""
+    return pd.Series({"ccn": "000001", "hgi_address": address, "hgi_city": "TOPEKA", "hgi_state": "KS", "hgi_zip": "66604",
+                      "street": mailing, "city": "TOPEKA", "state": "KS", "zip": "66604"})
+
+
+def test_a_hospital_has_moved_when_no_address_has_the_old_house_number() -> None:
+    located_at = "100 MAIN ST, TOPEKA, KS 66604"
+    assert geo.has_moved(at("200 Elm St"), located_at)
+    assert not geo.has_moved(at("100 Main Street"), located_at)  # the same place, spelled another way
+    assert not geo.has_moved(at("200 Elm St", mailing="100 Main St"), located_at)  # its cost report still has the old one
+    assert not geo.has_moved(at("Main St and Elm St"), located_at) and not geo.has_moved(at("200 Elm St"), None)
+
+
+def test_only_new_and_moved_hospitals_are_looked_up(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    asked = []
+    monkeypatch.setattr(geo, "locate_one", lambda row, *_: asked.append(row["ccn"]) or {"ccn": row["ccn"], "geocode_source": "census"})
+    cache = tmp_path / "geo_cache.csv"
+    geo.geocode_hospitals(pd.DataFrame([at("100 Main St")]), cache)
+    saved = geo.read_geo_cache(cache).assign(geocoded_address="100 MAIN ST, TOPEKA, KS 66604")
+    saved.to_csv(cache, index=False)
+    hospitals = pd.DataFrame([at("100 Main Street"), at("7 New Rd").replace("000001", "000002")])
+    geo.geocode_hospitals(hospitals, cache)
+    geo.geocode_hospitals(pd.DataFrame([at("200 Elm St")]), cache)
+    assert asked == ["000001", "000002", "000001"]
+
+
 def test_parse_geocoder_response() -> None:
     payload = {"result": {"addressMatches": [{
         "coordinates": {"x": -92.3, "y": 38.9},

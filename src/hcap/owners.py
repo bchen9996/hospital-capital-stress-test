@@ -38,7 +38,7 @@ def legal_entities(enrollments: pd.DataFrame) -> pd.DataFrame:
 def enrolled_as(enrollments: pd.DataFrame) -> pd.DataFrame:
     """Whether each hospital enrolled in Medicare as for-profit (P) or nonprofit (N). See ownership.py.
 
-    A hospital is left out if the file does not say, or if its enrollments disagree.
+    A hospital is left out if the file does not say, if it says "disregarded entity" (D), or if its enrollments disagree.
     """
     ingest.check_columns(enrollments, [columns.ENROLLMENTS["ccn"], columns.ENROLLED_AS], "Hospital Enrollments")
     known = enrollments[enrollments[columns.ENROLLMENTS["ccn"]].notna() & enrollments[columns.ENROLLED_AS].isin(["P", "N"])]

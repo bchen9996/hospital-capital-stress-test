@@ -4,7 +4,7 @@ Usage:  python scripts/phase4.py      (run phase1.py, phase2.py and phase3.py fi
 
 Sends hospital street addresses to the U.S. Census Bureau geocoder the first time it
 runs (and to OpenStreetMap for the few it cannot place); results are cached in
-data/geo_cache.csv, so later runs make no calls. A first national run takes a few hours
+data/geo_cache.csv, so later runs make no calls. A first national run takes an hour or more
 and can be stopped and restarted: it resumes from the cache.
 """
 
@@ -202,11 +202,9 @@ def summary(matches: pd.DataFrame, ladder_cfg: dict, cap: pd.DataFrame, moved: i
 
 def addresses(con: duckdb.DuckDBPyConnection) -> pd.DataFrame:
     """One address per hospital in the stress table, from its newest report of any length."""
-    columns = "ccn, hospital_name, state, hgi_state, hgi_address, hgi_city, hgi_zip, street, city, zip"
     return con.execute(
-        f"WITH reports AS (SELECT {columns}, fy_end FROM hospitals "
-        f"UNION ALL SELECT {columns}, fy_end FROM hospitals_history) "
-        f"SELECT {columns} FROM reports WHERE ccn IN (SELECT ccn FROM stress) "
+        "SELECT ccn, hospital_name, state, hgi_state, hgi_address, hgi_city, hgi_zip, street, city, zip FROM cost_reports "
+        "WHERE ccn IN (SELECT ccn FROM stress) "
         "QUALIFY row_number() OVER (PARTITION BY ccn ORDER BY fy_end DESC) = 1 ORDER BY ccn").df()
 
 

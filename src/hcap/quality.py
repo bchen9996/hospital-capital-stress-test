@@ -76,14 +76,17 @@ def hcris_agreement(df: pd.DataFrame, fields: list[str], tolerance: float = 1.0)
     """Compare public-file values with the same cells re-read from raw HCRIS.
 
     Split by whether the two sources hold the same version of the report. Same-version
-    rows should agree exactly; that is the proof the worksheet parsing is right.
+    rows should agree exactly; that is the proof the worksheet parsing is right. Reports the
+    public file leaves out (`from_raw`) are not compared.
     """
     rows = []
-    for same, group in df[df["hcris_matched"]].groupby("hcris_same_version"):
+    for same, group in df[df["hcris_matched"] & ~df["from_raw"]].groupby("hcris_same_version"):
         for field in fields:
             # A blank on one side only counts as a difference; blank on both sides is skipped.
             pair = group[[field, f"hcris_{field}"]].dropna(how="all")
-            agree = ((pair[field] - pair[f"hcris_{field}"]).abs() <= tolerance).sum()
+            ours, theirs = pair[f"hcris_{field}"], pair[field]
+            numeric = pd.api.types.is_numeric_dtype(theirs)
+            agree = (((theirs - ours).abs() <= tolerance) if numeric else (theirs.str.strip() == ours)).sum()
             rows.append({
                 "version": "same record number" if same else "different record number",
                 "field": field, "compared": len(pair), "agree": int(agree), "differ": int(len(pair) - agree),
@@ -107,9 +110,10 @@ def unmatched_hcris(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def year_coverage(df: pd.DataFrame) -> pd.DataFrame:
-    """Per CMS file year: reports, hospitals, and how many matched raw HCRIS (and in which version)."""
+    """Per CMS file year: reports, hospitals, reports only raw HCRIS has, and how many of all matched raw HCRIS (and in
+    which version)."""
     return (df.groupby("file_year")
-            .agg(reports=("ccn", "size"), hospitals=("ccn", "nunique"),
+            .agg(reports=("ccn", "size"), hospitals=("ccn", "nunique"), only_in_raw_hcris=("from_raw", "sum"),
                  matched_hcris=("hcris_matched", "sum"), same_version=("hcris_same_version", "sum"))
             .astype(int).reset_index())
 

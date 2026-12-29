@@ -11,31 +11,67 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from hcap import certification, hcris, ingest, other_income, owners, quality  # noqa: E402
-from hcap.config import load_config  # noqa: E402
+from hcap import certification, columns, hcris, ingest, other_income, owners, quality  # noqa: E402
+from hcap.config import load_config, newest_file_years  # noqa: E402
+
+REPORT_KEY = ["ccn", "fy_begin", "fy_end"]
 
 
-def add_hcris(hospitals: pd.DataFrame, url: str, year: int, raw_dir: Path, m: dict) -> pd.DataFrame:
-    """Download raw HCRIS, match each report by CCN + period, and attach the extra fields.
+def read_public_file(url: str, year: int, raw_dir: Path) -> pd.DataFrame:
+    """CMS's public-use file for one year, exactly as downloaded."""
+    return ingest.read_raw_csv(ingest.download(url, raw_dir / f"CostReport_{year}_Final.csv"))
 
-    `m` is config's `metrics`: its phrase lists sort other income and other expenses (see other_income.py)."""
-    folder = hcris.unzip(ingest.download(url, raw_dir / "hcris" / f"HOSP10FY{year}.ZIP"))
-    out = hcris.match_reports(hospitals, hcris.read_rpt(folder / f"HOSP10_{year}_rpt.csv"))
-    cells = hcris.read_cells(
-        folder / f"HOSP10_{year}_nmrc.csv",
-        out["hcris_rpt_rec_num"].dropna().tolist(),
-        hcris.worksheets_needed(),
-    )
-    checks = {**hcris.CHECKS, "gross_fixed_assets": hcris.GROSS_FIXED}
-    out = out.merge(hcris.build_fields(cells, hcris.FIELDS), on="hcris_rpt_rec_num", how="left")
-    out = out.merge(hcris.build_fields(cells, checks, prefix="hcris_"), on="hcris_rpt_rec_num", how="left")
-    alpha, matched = folder / f"HOSP10_{year}_alpha.csv", out["hcris_rpt_rec_num"].dropna().tolist()
-    labels = hcris.read_line_labels(alpha, matched, other_income.WORKSHEET)
-    income = other_income.group_totals(other_income.other_income_lines(cells, labels), m["other_income_labels"])
-    expenses = other_income.expense_totals(other_income.other_expense_lines(cells, labels), m["other_expense_labels"])
-    out = out.merge(income, on="hcris_rpt_rec_num", how="left").merge(expenses, on="hcris_rpt_rec_num", how="left")
-    home_office = hcris.read_home_office(alpha, matched)
-    return out.merge(home_office, on="hcris_rpt_rec_num", how="left")
+
+def print_columns(raw: pd.DataFrame, year: int) -> None:
+    """Show a public-use file's actual column names (columns.py was written from them, and ingest.check_columns checks them)."""
+    print(f"CMS's public-use file for {year}: {raw.shape[0]} rows x {raw.shape[1]} columns. Actual column names:")
+    for i, name in enumerate(raw.columns, 1):
+        print(f"  {i:>3}. {name}")
+
+
+def overlaps(reports: pd.DataFrame, others: pd.DataFrame) -> pd.Series:
+    """True for each of the `reports` that shares at least one day with one of the same hospital's `others`."""
+    pairs = reports[REPORT_KEY].reset_index().merge(others[REPORT_KEY], on="ccn", suffixes=("", "_other"))
+    shared = (pairs["fy_begin"] <= pairs["fy_end_other"]) & (pairs["fy_begin_other"] <= pairs["fy_end"])
+    return pd.Series(reports.index.isin(pairs.loc[shared, "index"]), index=reports.index)
+
+
+def every_report(public: pd.DataFrame | None, rebuilt: pd.DataFrame) -> pd.DataFrame:
+    """All of one year's reports: those in the public-use file, then the raw ones it leaves out.
+
+    `public` is None for a year CMS has not summarised yet. `from_raw` marks the reports taken from `rebuilt`
+    (hcris.summary_file). A listed report gives way to a raw one the file leaves out for the same days: CMS has since
+    corrected its dates.
+    """
+    if public is None:
+        return rebuilt.assign(from_raw=True)
+    in_raw, listed = (pd.MultiIndex.from_frame(a[REPORT_KEY]).isin(pd.MultiIndex.from_frame(b[REPORT_KEY]))
+                      for a, b in ((public, rebuilt), (rebuilt, public)))
+    added = rebuilt[~listed]
+    corrected = pd.Series(~in_raw, index=public.index) & overlaps(public, added)
+    return pd.concat([public[~corrected].assign(from_raw=False), added.assign(from_raw=True)], ignore_index=True)
+
+
+def add_hcris(reports: pd.DataFrame, raw: hcris.RawYear, rebuilt: pd.DataFrame, m: dict) -> pd.DataFrame:
+    """Match each report to raw HCRIS by CCN + period, and attach the fields the public-use file lacks.
+
+    The columns it does have are attached too, as raw HCRIS gives them (prefix `hcris_`). `m` is config's `metrics`:
+    its phrase lists sort other income and other expenses (see other_income.py).
+    """
+    income = other_income.other_income_lines(raw.cells, raw.labels)
+    expenses = other_income.other_expense_lines(raw.cells, raw.labels)
+    again = rebuilt.drop(columns=["rpt_rec_num", *REPORT_KEY]).add_prefix("hcris_")
+    out = hcris.match_reports(reports, raw.rpt)
+    for part in [
+        hcris.build_fields(raw.cells, hcris.FIELDS),
+        hcris.build_fields(raw.cells, {"gross_fixed_assets": hcris.GROSS_FIXED}, prefix="hcris_"),
+        again.assign(hcris_rpt_rec_num=rebuilt["rpt_rec_num"]),
+        other_income.group_totals(income, m["other_income_labels"]),
+        other_income.expense_totals(expenses, m["other_expense_labels"]),
+        raw.text[["hcris_rpt_rec_num", *hcris.HOME_OFFICE_TEXT]],
+    ]:
+        out = out.merge(part, on="hcris_rpt_rec_num", how="left")
+    return out
 
 
 def section(title: str, frame: pd.DataFrame, note: str = "") -> str:
@@ -52,27 +88,28 @@ def by_state(hospitals: pd.DataFrame) -> pd.DataFrame:
             .reset_index())
 
 
-def build_year(cost_raw: pd.DataFrame, hgi: pd.DataFrame, year: int, hcris_url: str,
-               raw_dir: Path, q: dict, m: dict) -> pd.DataFrame:
-    """One CMS file year: tidy the cost report, add period fields, join hospital info and
-    attach the raw HCRIS fields. No value is replaced yet (see hcris.apply_newer_version)."""
-    cost = ingest.tidy_cost_report(cost_raw)
-    cost = ingest.add_period_fields(cost, q["full_year_min_days"], q["full_year_max_days"])
-    return add_hcris(ingest.join_hgi(cost, hgi), hcris_url, year, raw_dir, m)
+def build_year(year: int, urls: dict[str, str], hgi: pd.DataFrame, raw_dir: Path, q: dict, m: dict) -> pd.DataFrame:
+    """One CMS file year: every report with its period fields, hospital info and raw HCRIS fields. No value is
+    replaced yet (see hcris.apply_newer_version).
+
+    `urls` is the year's entry under `cost_reports` in config. Without a cost_report_url, every report comes from raw HCRIS.
+    """
+    raw = hcris.read_year(hcris.unzip(ingest.download(urls["hcris_url"], raw_dir / "hcris" / f"HOSP10FY{year}.ZIP")), year)
+    rebuilt, url = hcris.summary_file(raw), urls.get("cost_report_url")
+    public = ingest.tidy_cost_report(read_public_file(url, year, raw_dir)) if url else None
+    reports = ingest.add_period_fields(every_report(public, rebuilt), q["full_year_min_days"], q["full_year_max_days"])
+    out = add_hcris(ingest.join_hgi(reports, hgi), raw, rebuilt, m).assign(file_year=year)
+    print(f"Cost report {year}: {len(out)} reports, {int(out['from_raw'].sum())} of them from raw HCRIS only.", flush=True)
+    return out
 
 
-def load_earlier_years(earlier: dict, hgi: pd.DataFrame, raw_dir: Path, q: dict, prefer_hcris: bool,
-                       m: dict) -> pd.DataFrame:
-    """Every earlier year in config, built like the latest year and stacked with a `file_year` column."""
-    frames = []
-    for year, urls in sorted(earlier.items()):
-        raw = ingest.read_raw_csv(ingest.download(urls["cost_report_url"], raw_dir / f"CostReport_{year}_Final.csv"))
-        frame = build_year(raw, hgi, int(year), urls["hcris_url"], raw_dir, q, m)
-        if prefer_hcris:
-            frame = hcris.apply_newer_version(frame, list(hcris.CHECKS))
-        frames.append(frame.assign(file_year=int(year)))
-        print(f"Cost report {year}: {len(frame)} reports.", flush=True)
-    return pd.concat(frames, ignore_index=True)
+def newest_reports(years: dict[int, pd.DataFrame], newest_years: list[int]) -> pd.DataFrame:
+    """For the quality checks: every report in the latest file, then those in the next one of hospitals the latest
+    one does not have, and so on through `newest_years` (latest first)."""
+    checked = years[newest_years[0]]
+    for year in newest_years[1:]:
+        checked = pd.concat([checked, years[year][~years[year]["ccn"].isin(checked["ccn"])]], ignore_index=True)
+    return checked
 
 
 def load_owners(data: dict, raw_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -90,56 +127,44 @@ def load_medicare_status(data: dict, raw_dir: Path) -> pd.DataFrame:
     return certification.read_status(ingest.read_raw_csv(ingest.download(url, raw_dir / url.rsplit("/", 1)[-1])))
 
 
-def reports_filed(year: int, raw_dir: Path) -> pd.DataFrame:
-    """Every report in one year's raw HCRIS, however short, including those the public file leaves out.
-    The file is already unzipped by add_hcris."""
-    return hcris.read_rpt(raw_dir / "hcris" / f"HOSP10_{year}_rpt.csv")[["ccn", "fy_begin", "fy_end"]]
-
-
 def main() -> None:
     cfg = load_config()
     data, q, m = cfg["data"], cfg["quality"], cfg["metrics"]
     raw_dir = ROOT / data["raw_dir"]
-    year = data["cost_report_year"]
-
-    cost_raw = ingest.read_raw_csv(ingest.download(data["cost_report_url"], raw_dir / f"CostReport_{year}_Final.csv"))
+    files, newest = data["cost_reports"], newest_file_years(data)
     hgi_raw = ingest.read_raw_csv(ingest.download(data["hgi_url"], raw_dir / "Hospital_General_Information.csv"))
-
-    print(f"Cost report {year}: {cost_raw.shape[0]} rows x {cost_raw.shape[1]} columns. Actual column names:")
-    for i, name in enumerate(cost_raw.columns, 1):
-        print(f"  {i:>3}. {name}")
 
     # Every state is loaded: health-system membership is counted nationwide in Phase 2,
     # which then keeps only the states named in config.yaml.
     hgi = ingest.tidy_hgi(hgi_raw)
-    hospitals = build_year(cost_raw, hgi, year, data["hcris_url"], raw_dir, q, m)
-    # Agreement is measured before any value is replaced.
-    agreement = quality.hcris_agreement(hospitals, list(hcris.CHECKS))
-    prefer_hcris = data["prefer_hcris_when_versions_differ"]
-    if prefer_hcris:
-        hospitals = hcris.apply_newer_version(hospitals, list(hcris.CHECKS))
-    # Earlier years feed only HUD's three-year test, the cap on non-operating income, the share that
-    # estimates loan principal, the check for years whose revenue and expenses do not fit, and the reports.
-    history = load_earlier_years(data.get("earlier_years") or {}, hgi, raw_dir, q, prefer_hcris, m)
+    years = {year: build_year(year, files[year], hgi, raw_dir, q, m) for year in sorted(files, reverse=True)}
+    # Agreement is measured before any value is replaced, on the latest year CMS has summarised.
+    summarised = max(year for year in files if files[year].get("cost_report_url"))
+    cost_raw = read_public_file(files[summarised]["cost_report_url"], summarised, raw_dir)
+    print_columns(cost_raw, summarised)
+    agreement = quality.hcris_agreement(years[summarised], columns.SUMMARY_COLUMNS)
+    fields = list(hcris.CHECKS) if data["prefer_hcris_when_versions_differ"] else []
+    years = {year: hcris.apply_newer_version(frame, fields) for year, frame in years.items()}
     hospital_owners, enrolled_as = load_owners(data, raw_dir)
     medicare_status = load_medicare_status(data, raw_dir)
-    every_year = pd.concat([hospitals.assign(file_year=year), history], ignore_index=True)
+    every_year, hospitals = pd.concat(years.values(), ignore_index=True), newest_reports(years, newest)
 
     ingest.write_duckdb(ROOT / data["db_path"], {
         "cost_report_raw": cost_raw,
         "hgi_raw": hgi_raw,
-        "hospitals": hospitals,
-        "hospitals_history": history,
+        "cost_reports": every_year,
         "hospital_owners": hospital_owners,
         "enrolled_as": enrolled_as,
         "medicare_status": medicare_status,
-        "reports_filed": reports_filed(year, raw_dir),
     })
 
     report = "\n".join([
-        f"# Phase 1 data quality report: all states, cost report file {year}\n",
-        f"{len(hospitals)} cost reports for {hospitals['ccn'].nunique()} hospitals (CCNs), every facility "
-        f"type. {int(hospitals['hgi_matched'].sum())} matched to Hospital General Information; "
+        f"# Phase 1 data quality report: all states, cost report file{'s' if len(newest) > 1 else ''} "
+        f"{', '.join(map(str, newest))}\n",
+        f"{len(hospitals)} cost reports for {hospitals['ccn'].nunique()} hospitals (CCNs), every facility type: each "
+        f"hospital's newest, from the latest of {'these files' if len(newest) > 1 else 'this file'} that has one. "
+        f"{int(hospitals['from_raw'].sum())} come from raw HCRIS, because CMS's public-use file does not have them. "
+        f"{int(hospitals['hgi_matched'].sum())} matched to Hospital General Information; "
         f"{int(hospitals['hcris_matched'].sum())} matched to raw HCRIS, of which "
         f"{int(hospitals['hcris_same_version'].sum())} are the same version of the report.\n",
         section("Reports by state", by_state(hospitals),
@@ -147,10 +172,12 @@ def main() -> None:
         section("Raw HCRIS: fields added", quality.missing_summary(hospitals, quality.HCRIS_FIELDS),
                 "Three candidate interest measures are pulled; none has been chosen yet. "
                 "A blank means the hospital reported nothing in that cell."),
-        section("Raw HCRIS: agreement with the public file on shared cells",
+        section(f"Raw HCRIS: agreement with CMS's public-use file, {summarised}",
                 agreement,
-                "Same-version rows prove the parsing. Different-version rows show how much a report "
-                "changed between the two CMS snapshots; for those reports the HCRIS value is used."),
+                "Every column this tool reads from the public-use file, rebuilt from raw HCRIS. Same-version rows prove "
+                "the rebuilding, which supplies every report of a year CMS has not summarised yet. Different-version "
+                "rows show how much a report changed between the two CMS snapshots; for those reports the HCRIS value "
+                "of the financial fields is used."),
         section("Raw HCRIS: fixed-asset roll-up failures", quality.fixed_asset_rollup(hospitals),
                 "Gross fixed assets minus accumulated depreciation should equal Worksheet G line 30."),
         section("Raw HCRIS: no matching record", quality.unmatched_hcris(hospitals)),
@@ -174,9 +201,8 @@ def main() -> None:
                 "drop double counts and connect earlier years, and Phase 4 to give closed hospitals no match."),
         section("Every year loaded",
                 quality.year_coverage(every_year),
-                "The earlier files are read and matched to raw HCRIS the same way as the latest. They feed "
-                "only HUD Section 242's three-year test, the cap on non-operating income, the share that estimates "
-                "loan principal and the three-year figures in the reports."),
+                "A CMS file holds the reports whose fiscal year begins in that federal fiscal year (October to "
+                "September). Every file is read the same way. Phase 2 judges each hospital on its newest usable report."),
         section("Other income by kind, every facility type", quality.other_income_by_year(every_year),
                 "Billions of dollars, from Worksheet G-3 lines 6 to 24, sorted by the rules in config.yaml "
                 "(`metrics.other_income_labels`). The last column counts reports whose lines do not add up to "

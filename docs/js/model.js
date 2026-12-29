@@ -273,12 +273,15 @@ export function hudTest(row, cfg) {
     fromTotals: row.coverage_from_totals === 1, latestYear: yearWords(row) };
 }
 
+// HUD's years end with the report the hospital is judged on, not the newest.
+const upToReportUsed = (test) => (test.latestYear === "the latest year" ? "" : " up to the one used here");
+
 function hudFigures(test, cfg) {
   const floor = cfg.min_debt_service_coverage;
   if (test.yearsUsed === 1) {
     const oneYear = test.latestYear === "the latest year" ? "the latest year" : "one year";
-    const have = test.available <= 1 ? `Only ${oneYear} of cost reports is usable`
-      : `Only ${test.available} usable years of cost reports`;
+    const have = test.available <= 1 ? `Only ${oneYear} of cost reports${upToReportUsed(test)} is usable`
+      : `Only ${test.available} usable years of cost reports${upToReportUsed(test)}`;
     return `${have}, so HUD's ${cfg.years}-year tests are applied to ${test.latestYear} alone (a one-year stand-in). ` +
       `Operating margin is ${percent(test.margin, 1)} and ${coverageText(test.coverage, floor)}`;
   }
@@ -533,8 +536,8 @@ export function hudSummary(row, ladder) {
   const cfg = ladder.hud_bank, test = hudTest(row, cfg);
   if (test === null) return "HUD's tests cannot be applied: the operating margin is missing.";
   if (test.yearsUsed === 1) {
-    return `HUD Section 242 looks at ${cfg.years} years; this hospital has ${test.available} usable, so the HUD/bank rung ` +
-      `uses ${test.latestYear} alone.`;
+    return `HUD Section 242 looks at ${cfg.years} years; this hospital has ${test.available} usable${upToReportUsed(test)}, ` +
+      `so the HUD/bank rung uses ${test.latestYear} alone.`;
   }
   return `HUD Section 242 looks at ${test.yearsUsed} years: the aggregate operating margin is ${percent(test.margin, 1)} ` +
     `and ${averageCoverageText(test.coverage, cfg.min_debt_service_coverage, test.fromTotals)}.`;

@@ -189,7 +189,7 @@ def test_the_site_data_matches_the_database() -> None:
     exported = read("hospitals.json")
     assert exported == json.loads(json.dumps(site.hospitals(matches)))
     assert exported["for_profit"].count(1) == matches["for_profit"].sum() and exported["for_profit"].count(None) == 0
-    assert read("history.json") == json.loads(json.dumps(site.history(years)))
+    assert read("history.json") == json.loads(json.dumps(site.history(years, CFG["capital_ladder"]["hud_bank"]["years"])))
 
 
 def test_the_site_settings_match_the_config() -> None:

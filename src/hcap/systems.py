@@ -130,6 +130,7 @@ def assign_systems(
     keys = [group_key(n, c, chain_aliases, name_aliases or {}) for n, c in zip(raw_names, chains)]
     groups = pd.Series([k for k, _ in keys], index=out.index, dtype=object).where(corrected.isna(), corrected)
     aliased = pd.Series([a for _, a in keys], index=out.index, dtype=bool) | corrected.notna()
+    aliased |= groups.isin(groups[aliased])  # a home office typed exactly like a system an alias names belongs to it
     shared_chain = chains.map(chains.value_counts()).fillna(0) >= min_hospitals
     shared_name = names.map(names.value_counts()).fillna(0) >= min_hospitals
     out["system_member"] = groups.notna() & (aliased | shared_chain | shared_name)

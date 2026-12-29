@@ -10,32 +10,40 @@ data:
   raw_dir: data/raw
   db_path: data/hospitals.duckdb
   report_dir: reports
-  # CMS "Hospital Provider Cost Report". The year is the CMS file label: it holds
-  # cost reports whose fiscal year BEGINS in that federal fiscal year (Oct 2023 - Sep 2024).
-  cost_report_year: 2024
-  # Raw HCRIS (Form CMS-2552-10) for the same federal fiscal year. Supplies interest
-  # expense and accumulated depreciation, which the public-use file leaves out.
-  hcris_url: "https://downloads.cms.gov/FILES/HCRIS/HOSP10FY2024.ZIP"
+  # CMS cost reports (Form CMS-2552-10), by CMS's file year. A file holds the reports whose fiscal year BEGINS in that
+  # federal fiscal year: 2025 means October 2024 to September 2025.
+  #   hcris_url        the raw reports (HCRIS), one row per cell. CMS updates this file in place every quarter.
+  #   cost_report_url  CMS's summary of them, the "Hospital Provider Cost Report" public-use file. It has no interest
+  #                    expense or accumulated depreciation, so the raw file is always needed too. Leave it out for a
+  #                    year CMS has not summarised yet (as of December 2026, that is 2025): Phase 1 then builds the same
+  #                    columns from the raw file. Once CMS posts it, add the link here and rerun phases 1-4.
+  # Each hospital is judged on its newest report. The years before feed HUD Section 242's three-year test
+  # (24 CFR 242.16(a)(2)), the average that caps non-operating income, the share that estimates missing loan principal,
+  # and the check for years whose revenue and expenses do not fit (metrics.spike_ratio).
+  cost_reports:
+    2025:
+      hcris_url: "https://downloads.cms.gov/FILES/HCRIS/HOSP10FY2025.ZIP"
+    2024:
+      hcris_url: "https://downloads.cms.gov/FILES/HCRIS/HOSP10FY2024.ZIP"
+      cost_report_url: "https://data.cms.gov/sites/default/files/2026-10/46b1f5a0-a9dd-4431-beee-2ee7194b4135/CostReport_2024_Final.csv"
+    2023:
+      hcris_url: "https://downloads.cms.gov/FILES/HCRIS/HOSP10FY2023.ZIP"
+      cost_report_url: "https://data.cms.gov/sites/default/files/2026-10/e48e1326-aeeb-4ad4-acf6-a506871b6d20/CostReport_2023_Final.csv"
+    2022:
+      hcris_url: "https://downloads.cms.gov/FILES/HCRIS/HOSP10FY2022.ZIP"
+      cost_report_url: "https://data.cms.gov/sites/default/files/2026-10/1be4ec08-6d9d-4e05-b871-c4d74fe81089/CostReport_2022_Final.csv"
+  # How many of the latest files a hospital's newest report may come from. 2: the 2025 file or, for a hospital whose 2025
+  # report CMS has not posted yet, the 2024 file. With 1, hospitals the 2025 file does not have yet would be left out, and some
+  # of the rest would no longer count as system members, because their sister hospitals would be missing.
+  newest_report_years: 2
   # When HCRIS holds a newer version of a report than the public-use file, take the
   # overlapping fields from HCRIS so every input comes from the same version.
   prefer_hcris_when_versions_differ: true
-  cost_report_url: "https://data.cms.gov/sites/default/files/2026-10/46b1f5a0-a9dd-4431-beee-2ee7194b4135/CostReport_2024_Final.csv"
-  # Earlier years, read the same way and cleaned by the same rules. They feed only HUD
-  # Section 242's three-year test (24 CFR 242.16(a)(2)) on the capital ladder, the average that
-  # caps non-operating income in the stress test, the share that estimates missing loan principal,
-  # the check for years whose revenue and expenses do not fit (metrics.spike_ratio), and the three-year
-  # figures shown in the Phase 2 report and the dashboard. The latest year above drives everything else.
-  earlier_years:
-    2023:
-      cost_report_url: "https://data.cms.gov/sites/default/files/2026-10/e48e1326-aeeb-4ad4-acf6-a506871b6d20/CostReport_2023_Final.csv"
-      hcris_url: "https://downloads.cms.gov/FILES/HCRIS/HOSP10FY2023.ZIP"
-    2022:
-      cost_report_url: "https://data.cms.gov/sites/default/files/2026-10/1be4ec08-6d9d-4e05-b871-c4d74fe81089/CostReport_2022_Final.csv"
-      hcris_url: "https://downloads.cms.gov/FILES/HCRIS/HOSP10FY2022.ZIP"
   # CMS "Hospital All Owners" and "Hospital Enrollments" (from PECOS, Medicare's enrollment system), one pair of
-  # files a month. January 2025 falls inside the fiscal years the 2024 cost reports cover. Use the same month for both.
-  owners_url: "https://data.cms.gov/sites/default/files/2026-06/f12912ed-0e27-4061-ab20-8fd5d8058b29/Hospital_All_Owners_2025.01.02.csv"
-  enrollments_url: "https://data.cms.gov/sites/default/files/2025-01/0ef8ef0d-bf93-4b00-a542-a4e2853947cc/Hospital_Enrollments_2025.01.02.csv"
+  # files a month. January 2026 falls inside or just after the fiscal years the 2025 cost reports cover. Use the same
+  # month for both. After changing it, check the health systems again (see "Refresh the data" in the README).
+  owners_url: "https://data.cms.gov/sites/default/files/2026-06/508521ae-0446-4c26-9c31-bc312f03af9d/Hospital_All_Owners_2026.01.02.csv"
+  enrollments_url: "https://data.cms.gov/sites/default/files/2026-01/55178f33-8d2c-42e0-8664-fbadf918c69d/Hospital_Enrollments_2026.01.02.csv"
   # CMS "Hospital General Information" (Care Compare), dataset xubh-q36u. This address always gives the current
   # version: CMS removes each dated file when it posts the next, so a dated link stops working. A later download may
   # show newer star ratings. The file supplies descriptions and addresses, no dollar figures.
@@ -86,27 +94,43 @@ medicare_status:
     # Now a psychiatric hospital:
     "040164": "044025"  # UNITY HEALTH - JACKSONVILLE (AR): the two numbers overlap by three months
     "230013": "234048"  # PONTIAC GENERAL HOSPITAL (MI): removed by CMS in November 2024, back under a new number in September 2025
+    # Merged into another hospital's number, which now covers both. CMS's file does not mark the old number as ended:
+    "050125": "050038"  # REGIONAL MEDICAL CENTER OF SAN JOSE (CA), which HCA sold to Santa Clara County in April 2025: https://www.svvoice.com/santa-clara-county-takes-over-regional-medical-center/
     # Sold, and still open: https://wearememorial.com/2025/01/memorial-health-system-completes-acquisition-of-merit-health-biloxi/
     "250007": "250175"  # MEMORIAL HOSPITAL BILOXI (MS), formerly MERIT HEALTH BILOXI
 
-# What to do when a hospital's latest report (data.cost_report_year) cannot be used. An older report replaces it
-# whole, and the hospital carries a note saying so. Rerun phases 2-4 after a change.
+# What to do when a hospital's newest report cannot be used. An older report replaces it whole, and the hospital
+# carries a note saying so. Rerun phases 2-4 after a change.
 older_report:
-  # ASSUMPTION: a report one year older is still worth showing. 0 turns off everything below. 2 would add reports
-  # from the 2022 file, whose figures are three to four years old.
+  # ASSUMPTION: a report one file year older is still worth showing. 0 turns off the next four settings. 2 would add
+  # reports whose figures are three to four years old.
   max_years_back: 1
-  # A hospital whose latest report leaves out something the stress test needs, usually interest, uses the older one.
+  # A hospital whose newest report leaves out something the stress test needs, usually interest, uses the one before. That is
+  # sometimes an earlier report in the same file, if a hospital has two there of at least scope.min_period_days.
   use_when_latest_unusable: true
   # ...but not if its newest operating margin is negative and lower than the older one, so that an older, better year
-  # never hides newer bad news. Brockton Hospital (MA) would get bonds on its 2023 report; its margin has since
-  # fallen from -18% to -28%.
+  # never hides newer bad news. Hospital for Special Surgery (NY) would get bonds on its 2024 report; its margin
+  # has since fallen from -1.2% to -14.2%.
   not_when_newest_margin_is_worse: true
   # ...and not if the older report was filed under an earlier Medicare number. Most such hospitals became critical
   # access or Rural Emergency Hospitals, so the older figures describe a different kind of hospital.
   not_from_an_old_number: true
-  # An operating hospital with no report of scope.min_period_days in the latest file is added from its older one.
-  # Operating = CMS lists its number as active, and it filed something in the latest year or had nothing due.
+  # An operating hospital with no report of scope.min_period_days in the newest files (data.newest_report_years) is
+  # added from its last older one. Operating = CMS lists its number as active, and it filed something in those files or
+  # had nothing due.
   add_missing_hospitals: true
+  # A hospital whose next report is missing from the newest file gets a note, if that report was due at least this many
+  # days before the file ends. Medicare's due dates are in 42 CFR 413.24(f)(2)(i): five months after the year ends.
+  # SOURCED (from the data): the 2025 file runs to September 30, 2026. Of the hospitals whose report was due by
+  # August 31, 99.6% have one in it. Of those due on September 30, 17% do.
+  overdue_after_days: 30
+  # Hand-checked: hospitals sold since the older report they are judged on. The note then says that the figures are the
+  # previous owner's. CCN (keep the quotes) -> who sold it to whom, and when.
+  sold_since:
+    "050342": The Imperial Valley Healthcare District took it over from the Pioneers Memorial Healthcare District in January 2025  # IMPERIAL VALLEY HEALTHCARE DISTRICT (CA): https://imperialvalleyhealth.com/wp-content/uploads/2025/02/January-23-2025-IVHD-Special-Meeting-Agenda.pdf
+    "250038": Community Health Systems sold it to the University of Mississippi Medical Center on May 1, 2025  # UMMC-MADISON (MS): https://umc.edu/news/News_Articles/2025/06/UMMC-Madison.html
+    "340129": Community Health Systems sold it to Duke Health on April 1, 2025  # DUKE HEALTH LAKE NORMAN HOSPITAL (NC): https://www.sec.gov/Archives/edgar/data/1108109/000095017025048582/cyh-20250401.htm
+    "390211": Steward sold it to Tenor Health Foundation in January 2025  # SHARON REGIONAL HEALTH SYSTEM (PA): https://www.recordargusnews.com/news/tenor-health-deal-to-buy-sharon-regional-finalized/article_c9e8c1b4-d907-11ef-82e4-6b7ed6f5ad0c.html
 
 # Who owns each hospital. For-profit owners cannot use tax-exempt bonds or USDA Community Facilities loans (see
 # for_profit_allowed under capital_ladder.usda and capital_ladder.bonds). Rerun phases 2-4 after a change.
@@ -114,7 +138,8 @@ ownership:
   # CMS has three records of the owner: the cost report, its hospital list (data.hgi_url) and its enrollment file
   # (data.enrollments_url). A hospital counts as for-profit when at least this many say so, or every record it has, if
   # it has fewer. ASSUMPTION: two, because each record is wrong for some hospitals. The hospital list calls Eisenhower
-  # Medical Center (CA) for-profit; the IRS has listed it as a 501(c)(3) organization since 1966.
+  # Medical Center (CA) for-profit; the IRS has listed it as a 501(c)(3) organization since 1966. The enrollment file
+  # gives no answer for a "disregarded entity", which is taxed as part of its one owner.
   min_records: 2
   # Checked by hand, and used instead of the records. Quote the numbers. The IRS's list of exempt organizations, by
   # state: https://www.irs.gov/charities-non-profits/exempt-organizations-business-master-file-extract-eo-bmf
@@ -128,6 +153,16 @@ ownership:
     "040781":  # HELENA REGIONAL MEDICAL CENTER (AR): https://www.arkansasbusiness.com/article/helena-hospital-under-new-ownership/
       for_profit: false
       source: "the nonprofit Helena Health Foundation bought it on May 31, 2025"
+    # Disregarded entities, whose other two records disagree:
+    "110003":  # MEMORIAL SATILLA HEALTH (GA)
+      for_profit: true
+      source: "CMS's ownership file says HCA Healthcare, a publicly traded company, owns all of it"
+    "110128":  # MEADOWS REGIONAL MEDICAL CENTER (GA)
+      for_profit: true
+      source: "CMS's ownership file says HCA Healthcare, a publicly traded company, owns all of it"
+    "490107":  # RESTON HOSPITAL (VA)
+      for_profit: true
+      source: "CMS's ownership file says HCA Healthcare, a publicly traded company, owns all of it"
 
 # Which hospitals are analysed (Phase 2 onward).
 scope:
@@ -203,7 +238,7 @@ metrics:
   blank_lines_are_zero_when_statement_filed: true
   # Every facility type is compared, including those left out of scope (a psychiatric or children's hospital).
   # ASSUMPTION: hospitals whose balance sheets agree on the figures below each filed one
-  # balance sheet for all of them (SGMC Berrien, with $10M of patient revenue, reports its group's $285M of
+  # balance sheet for all of them (SGMC Berrien, with $13M of patient revenue, reports its group's $274M of
   # debt). true: every balance sheet line where any of them reports an amount is treated as missing for all
   # of them, and they count as one health system. A line that is zero for all stays zero. false: use the
   # figures as filed.
@@ -212,11 +247,14 @@ metrics:
   # cash, investments, each debt line, other liabilities, fixed assets, depreciation, net assets).
   shared_balance_sheet_min_figures: 2
   # Figures smaller than this (in dollars) are not compared. Petty cash and round sums can agree by
-  # chance: two Baptist Health hospitals in Florida both show $1,000 of cash and $204,000 of other liabilities.
+  # chance: two Baptist Health hospitals in Florida both showed $1,000 of cash and $204,000 of other liabilities for 2024.
   shared_balance_sheet_smallest_figure: 1000000
   # Figures this many dollars apart still agree, because copies of one balance sheet are rounded
-  # differently. Anything from 2 to 100 finds the same hospitals in all three files; at 1,000, unrelated ones pair up.
+  # differently. Anything from 2 to 100 finds the same hospitals in every file; at 1,000, unrelated ones pair up.
   shared_balance_sheet_rounding: 2
+  # Large figures may be this share apart instead, if that is more. Advocate Christ's copy of its group's $37.9 billion
+  # balance sheet is $1,000 off on each line. One part in a million adds that hospital and no other.
+  shared_balance_sheet_rounding_share: 0.000001
   # ASSUMPTION: a hospital that reports no interest and shows no debt on its balance
   # sheet pays zero interest. Others with no reported interest stay blank.
   assume_zero_interest_when_no_debt: true
@@ -226,7 +264,8 @@ metrics:
   estimate_missing_interest_from_debt: true
   # SOURCED (from the data): "median_reported" = the median of booked interest / long-term
   # debt across every in-scope hospital in the file (territories included) that reports both
-  # above zero: 4.29% over 1,484 hospitals in the FY2024 file. Computed before the state filter,
+  # above zero: 4.44% over 906 hospitals in the 2025 file, 4.30% over 1,484 in the 2024 file. Each
+  # report uses its own file's rate. Computed before the state filter,
   # so a one-state run uses the same rate. A number here (e.g. 0.05) overrides it.
   estimated_interest_rate: median_reported
   # ASSUMPTION: the cost report has no loan-principal line, so short-term notes and loans stand in
@@ -238,12 +277,12 @@ metrics:
   estimate_missing_principal: true
   # ASSUMPTION: long-term debt is too small to be the debt behind a hospital's interest when booked
   # interest is more than this share of it. Principal is then estimated from the interest instead.
-  # Texas Health Harris Methodist books $18.7M of interest against $39K of debt. No ordinary loan
-  # costs 25% a year. The cutoff matters little: it catches 45 hospitals at 25%, 48 at 20%, 40 at 30%.
+  # Texas Health Harris Methodist books $16.7M of interest against $3,103 of debt. No ordinary loan
+  # costs 25% a year. The cutoff matters little: it catches 45 hospitals at 25%, 46 at 20%, 43 at 30%.
   max_believable_interest_rate: 0.25
   # SOURCED (from the data): "median_observed" = the median yearly fall in long-term debt across
   # the loaded years, for in-scope hospitals nationwide with debt in both years and no short-term
-  # notes in the first: 3.15% over 1,249 comparisons in the FY2022-24 files. It is net of new
+  # notes in the first: 3.43% over 1,652 comparisons in the 2022-2025 files. It is net of new
   # borrowing, so scheduled principal is probably higher. The same share is used for every year.
   # A number here (e.g. 0.04) overrides it.
   estimated_principal_share: median_observed
@@ -251,7 +290,7 @@ metrics:
   # spike_ratio times that of every other year loaded, and above spike_min_ratio. A hospital can lose revenue
   # overnight, but not double it against its costs for one year: usually it left out its discounts, so its net
   # revenue is its list prices. That year's patient revenue and net income are treated as missing. A ratio of
-  # 1.5 catches 24 hospitals, 2 catches 19 and 3 catches 16. A spike_ratio of 0 turns this off. Rerun phases
+  # 1.5 catches 32 hospitals, 2 catches 25 and 3 catches 18. A spike_ratio of 0 turns this off. Rerun phases
   # 2-4 after a change.
   spike_ratio: 2
   spike_min_ratio: 1.5
@@ -269,21 +308,27 @@ systems:
   # hospital joins a system when it and at least min_hospitals - 1 other in-scope hospitals have the same legal
   # entity, or the same organization as an owner of more than min_ownership_percent (direct or indirect).
   use_ownership_records: true
-  # ASSUMPTION: only a majority owner is a parent. At 80 percent, 18 fewer hospitals would be members; counting
-  # every stake of 5 percent or more would add 26. "Operational/managerial control" is ignored because it also
+  # ASSUMPTION: only a majority owner is a parent. At 80 percent, 19 fewer hospitals would be members; counting
+  # every stake of 5 percent or more would add 21. "Operational/managerial control" is ignored because it also
   # covers companies that only run a hospital under contract.
   min_ownership_percent: 50
   # Hand-checked: hospitals the records miss, where a public source shows that the system owns or controls the
-  # hospital and at least one other in-scope hospital. Judged as of early 2025. CCN (keep the quotes) -> system.
+  # hospital and at least one other in-scope hospital. Judged as of January 2026. CCN (keep the quotes) -> system.
   # Checked: hospitals CMS links to another only by "control", the 100 largest that were still independent, and
   # independents that AHRQ's 2023 hospital linkage file ties to a system (a lead only, never the proof).
   # Unclear cases are left out, and so stay independent: see "Health systems" in the README.
   confirmed_members:
-    "030037": HONORHEALTH  # TEMPE ST. LUKES HOSPITAL (AZ): https://www.beckershospitalreview.com/hospital-transactions-and-valuation/honorhealth-acquires-3-steward-arizona-hospitals-6-things-to-know/
-    "030121": HONORHEALTH  # MOUNTAIN VISTA MEDICAL CENTER (AZ): https://www.beckershospitalreview.com/hospital-transactions-and-valuation/honorhealth-acquires-3-steward-arizona-hospitals-6-things-to-know/
     "110001": Vitruvian Health  # HAMILTON MEDICAL CENTER (GA): https://vitruvianhealth.com/https-vitruvianhealth-com-vitruvian-health-formerly-hamilton-health-completes-acquisition-tennova-healthcare-cleveland/
     "440185": Vitruvian Health  # SKYRIDGE MEDICAL CENTER (TN), now Bradley Medical Center: https://vitruvianhealth.com/https-vitruvianhealth-com-vitruvian-health-formerly-hamilton-health-completes-acquisition-tennova-healthcare-cleveland/
     "341322": ADVENTHEALTH  # ST LUKES HOSPITAL (NC): https://info.ncdhhs.gov/dhsr/coneed/reviews/2024/jun/4467-Polk-St-Luke-Hospital-943469-No-Review-CORRECTED.pdf
+    "030196": EHC 2, LLP  # PRESCOTT COMMUNITY HOSPITAL (AZ), an Exceptional hospital, enrolled after January 2026: https://data.cms.gov/sites/default/files/2026-11/937b8468-6c43-423e-bdd0-853e3e969020/Hospital_Owners_2026.11.12.csv
+    "190160": Healthcare Systems of America  # GLENWOOD REGIONAL MEDICAL CENTER (LA): https://hsahospitals.com/wp-content/uploads/2026/11/HSA_Press_Release_and_Operations_Nov18_2026.pdf
+    "220010": Merrimack Health  # LAWRENCE GENERAL HOSPITAL (MA): https://www.prnewswire.com/news-releases/goulston--storrs-represents-lawrence-general-hospital-in-holy-family-hospital-acquisition-302270396.html
+    "220080": Merrimack Health  # HOLY FAMILY HOSPITAL (MA), filed as LG NEWCORP INC: https://www.prnewswire.com/news-releases/goulston--storrs-represents-lawrence-general-hospital-in-holy-family-hospital-acquisition-302270396.html
+    "320057": ALBUQUERQUE AREA OFFICE  # SANTA FE INDIAN HOSPITAL (NM), run by the Indian Health Service: https://www.ihs.gov/quality/national-accountability-dashboard-for-quality/health-care-accreditation-status-of-federally-operated-ihs-facilities/
+    "320060": ALBUQUERQUE AREA OFFICE  # ZUNI COMPREHENSIVE HEALTH CENTER (NM), run by the Indian Health Service: https://www.ihs.gov/quality/national-accountability-dashboard-for-quality/health-care-accreditation-status-of-federally-operated-ihs-facilities/
+    "330166": ALLEGHENY HEALTH NETWORK  # WESTFIELD MEMORIAL HOSPITAL (NY), listed under its new number, 330801: https://data.cms.gov/sites/default/files/2026-11/937b8468-6c43-423e-bdd0-853e3e969020/Hospital_Owners_2026.11.12.csv
+    "670331": MID COAST HEALTH SYSTEM  # MID COAST MEDICAL CENTER - TRINITY (TX), which stopped treating patients in April 2025: https://www.ktre.com/2025/04/19/medical-center-trinity-close/
     "050608": ADVENTIST HEALTH  # DELANO REGIONAL MED. CTR. (CA): https://oag.ca.gov/system/files/media/drmc-public-notice-and-request-for-2nd-amendment.pdf
     "050002": ALAMEDA HEALTH SYSTEM  # ST ROSE HOSPITAL (CA): https://www.alamedahealthsystem.org/st-rose-hospital-news-2024/
     "050783": American Advanced Management  # COLUSA MEDICAL CENTER (CA): https://kffhealthnews.org/health-industry/modesto-company-madera-hospital-takeover-newsom-hearing/
@@ -294,7 +339,6 @@ systems:
     "420011": AnMed  # CANNON MEMORIAL HOSPITAL (SC): https://anmed.org/about/history
     "420027": AnMed  # ANMED HEALTH (SC): https://anmed.org/about/history
     "330090": Arnot Health  # ARNOT-OGDEN MEDICAL CENTER (NY): https://cayugahealth.org/arnot-health-and-cayuga-health-announce-affliation/
-    "330144": Arnot Health  # IRA DAVENPORT MEMORIAL HOSPITAL  INC (NY): https://cayugahealth.org/arnot-health-and-cayuga-health-announce-affliation/
     "360125": Ashtabula County Medical Center  # ASHTABULA COUNTY MEDICAL CENTER (OH): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202523149349304697_public.xml
     "360245": Ashtabula County Medical Center  # GLENBEIGH HEALTH SOURCES (OH): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202523149349304697_public.xml
     "450422": BAYLOR SCOTT WHITE HEALTH  # BAYLOR MEDICAL CENTER AT UPTOWN (TX): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202511339349307906_public.xml
@@ -318,7 +362,7 @@ systems:
     "080001": ChristianaCare  # CHRISTIANA CARE HEALTH SYSTEM (DE): https://hscrc.maryland.gov/Documents/Strong%20als%20Folder/Audited%20Financials%20-%20ar-rev/FY%202024/ChristianaCare%20Union%20of%20Cecil%20%20FY2024%20AFS.pdf
     "210032": ChristianaCare  # UNION HOSPITAL OF CECIL COUNTY (MD): https://health.maryland.gov/pharmacy/docs/FormalOrders/U/Union%20Hospital%20of%20Cecil%20County%20Pharmacy%20%20%20%201-29-24.pdf
     "050146": City of Hope  # CITY OF HOPE NATIONAL MEDICAL CTR (CA): https://www.fdpclearinghouse.org/file/get?id=5021
-    "500021": COMMONSPIRIT HEALTH  # ST CLARE HOSPITAL (WA): https://doh.wa.gov/sites/default/files/2024-03/CN24-20.pdf
+    "500021": CommonSpirit Health  # ST CLARE HOSPITAL (WA): https://doh.wa.gov/sites/default/files/2024-03/CN24-20.pdf
     "300001": CONCORD REGIONAL HEALTHCARE  # CONCORD HOSPITAL  INC. (NH): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202541819349300929_public.xml
     "310011": Cooper University Health Care  # CAPE REGIONAL MEDICAL CENTER (NJ): https://whyy.org/articles/cooper-health-cape-regional-hospital-new-jersey/
     "310014": Cooper University Health Care  # COOPER UNIVERSITY HOSPITAL (NJ): https://whyy.org/articles/cooper-health-cape-regional-hospital-new-jersey/
@@ -330,7 +374,6 @@ systems:
     "010099": Escambia County Health Care Authority  # D W MCMILLAN MEMORIAL HOSPITAL (AL): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202502279349300545_public.xml
     "010169": Escambia County Health Care Authority  # ATMORE COMMUNITY HOSPITAL (AL): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202502279349300545_public.xml
     "390168": EXCELA HEALTH  # BUTLER MEMORIAL HOSPITAL (PA): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202501349349303525_public.xml
-    "251306": FORREST COUNTY GENERAL HOSPITAL  # PERRY COUNTY GENERAL HOSPITAL (MS): https://www.mshospitaltransparency.com/media/wx5lyw2m/fy24-fgh-audited-financials.pdf
     "251324": FORREST COUNTY GENERAL HOSPITAL  # WALTHALL COUNTY GENERAL HOSPITAL (MS): https://www.mshospitaltransparency.com/media/wx5lyw2m/fy24-fgh-audited-financials.pdf
     "190125": FRANCISCAN MISSIONARIES OF OUR LADY  # ST. FRANCIS MEDICAL CENTER (LA): https://lla.la.gov/publicreports.nsf/0/2468fe995fff90fd86258c2100675594/$file/00006b3b.pdf
     "190312": FRANCISCAN MISSIONARIES OF OUR LADY  # OUR LADY OF THE ANGELS HOSPITAL MC (LA): CMS Hospital All Owners, January 2025 (100 percent direct owner)
@@ -350,8 +393,10 @@ systems:
     "330103": Kaleida Health  # UPPER ALLEGHENY HEALTH SYSTEM (NY): https://fac.procurementexpress.com/audits/384242
     "390198": LECOM Health  # MILLCREEK COMMUNITY HOSPITAL (PA): IRS Form 990 202621349349302417, in https://apps.irs.gov/pub/epostcard/990/xml/2026/2026_TEOS_XML_05B.zip
     "391308": LECOM Health  # CORRY MEMORIAL HOSPITAL (PA): IRS Form 990 202631349349302028, in https://apps.irs.gov/pub/epostcard/990/xml/2026/2026_TEOS_XML_05B.zip
-    "390133": LEHIGH VALLEY HEALTH NETWORK  # LEHIGH VALLEY (PA): https://www.jeffersonhealth.org/content/dam/health2021/documents/financial/tjuh-financial-statements/tjuh-audited-financial-statements-2025.pdf
-    "390185": LEHIGH VALLEY HEALTH NETWORK  # LEHIGH VALLEY HOSPITAL-HAZLETON (PA): IRS Form 990 202631329349303383, in https://apps.irs.gov/pub/epostcard/990/xml/2026/2026_TEOS_XML_05B.zip
+    "390133": Jefferson Health  # LEHIGH VALLEY (PA): https://www.jeffersonhealth.org/content/dam/health2021/documents/financial/tjuh-financial-statements/tjuh-audited-financial-statements-2025.pdf
+    "390185": Jefferson Health  # LEHIGH VALLEY HOSPITAL-HAZLETON (PA): IRS Form 990 202631329349303383, in https://apps.irs.gov/pub/epostcard/990/xml/2026/2026_TEOS_XML_05B.zip
+    "390030": Jefferson Health  # LEHIGH VALLEY HOSPITAL - SCHUYLKILL (PA): CMS Hospital All Owners, January 2026 (half Jefferson Health Corporation, half Thomas Jefferson University)
+    "390430": Jefferson Health  # LEHIGH VALLEY HOSPITAL MACUNGIE (PA): CMS Hospital All Owners, January 2026 (80 percent Lehigh Valley Health Network, which is Jefferson's)
     "210023": Luminis Health  # ANNE ARUNDEL MEDICAL CENTER INC. (MD): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202511219349300841_public.xml
     "210051": Luminis Health  # DOCTORS COMMUNITY HOSPITAL (MD): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202511219349300841_public.xml
     "100151": Mayo Clinic  # MAYO CLINIC FLORIDA (FL): https://pdf.guidestar.org/PDF_Images/2022/416/011/2022-416011702-202343189349313034-9.pdf
@@ -380,14 +425,14 @@ systems:
     "180004": Owensboro Health  # MUHLENBERG COMMUNITY HOSPITAL (KY): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202440829349300129_public.xml
     "180038": Owensboro Health  # OWENSBORO HEALTH REGIONAL HOSPITAL (KY): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202420829349300072_public.xml
     "180070": Owensboro Health  # OWENSBORO HEALTH TWIN LAKES MEDICAL (KY): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202420829349300072_public.xml
-    "450162": PROVIDENCE HEALTH SERVICES  # GRACE MEDICAL CENTER (TX): https://www.chausa.org/news-and-publications/publications/catholic-health-world/archives/june-15-2018/covenant-celebrates-its-centennial
+    "450162": Providence  # GRACE MEDICAL CENTER (TX): https://www.chausa.org/news-and-publications/publications/catholic-health-world/archives/june-15-2018/covenant-celebrates-its-centennial
     "371318": RURAL WELLNESS HEALTHCARE LLC  # FAIRFAX COMMUNITY HOSPITAL (OK): CMS Hospital All Owners, January 2025 (same owner as Stroud and Anadarko)
     "310027": RWJBARNABAS HEALTH  # TRINITAS HOSPITAL (NJ): https://njbiz.com/its-official-trinitas-regional-medical-center-joins-rwjbarnabas-health/
     "330157": Samaritan Health (Watertown)  # SAMARITAN MEDICAL CENTER (NY): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202513109349303571_public.xml
-    "331307": Samaritan Health (Watertown)  # CLIFTON-FINE HOSPITAL (NY): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202513109349303571_public.xml
+    "330799": Samaritan Health (Watertown)  # CLIFTON-FINE HOSPITAL (NY): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202513109349303571_public.xml
     "140018": Sinai Chicago  # MOUNT SINAI HOSPITAL MEDICAL CENTER (IL): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202521359349311472_public.xml
     "140133": Sinai Chicago  # HOLY CROSS HOSPITAL (IL): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202521359349311442_public.xml
-    "440218": ST THOMAS HEALTH SERVICES  # THE CENTER FOR SPINAL SURGERY (TN): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202401359349308490_public.xml
+    "440218": Ascension  # THE CENTER FOR SPINAL SURGERY (TN): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202401359349308490_public.xml
     "260176": "St. Luke's Hospital (Chesterfield)"  # ST. LUKES DES PERES HOSPITAL (MO): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202531339349307023_public.xml
     "260179": "St. Luke's Hospital (Chesterfield)"  # ST. LUKES HOSPITAL (MO): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202531339349307023_public.xml
     "050283": Stanford Health Care  # STANFORD HEALTH CARE TRI-VALLEY (CA): https://stanfordhealthcare.org/content/dam/SHC/about-us/bondholder-information/docs/FY25-Annual-Disclosure-Report---with-AFS.pdf
@@ -403,6 +448,7 @@ systems:
     "111320": Tanner Health System  # HIGGINS GENERAL HOSPITAL (GA): https://www.tanner.org/upload/docs/Community%20Impact/2024%20FS%20-%20Tanner%20(Secured).pdf
     "030107": TENET HEALTHCARE CORPORATION  # AZ SPINE & JOINT HOSPITAL (AZ): https://www.sec.gov/Archives/edgar/data/70318/000007031825000009/thc-20241231x10kex21.htm
     "390316": TENET HEALTHCARE CORPORATION  # SURGICAL INSTITUTE OF READING (PA): https://www.sec.gov/Archives/edgar/data/70318/000007031825000009/thc-20241231x10kex21.htm
+    "030112": TENET HEALTHCARE CORPORATION  # ARIZONA SPECIALTY HOSPITAL (AZ), a joint venture with Dignity Health: https://www.sec.gov/Archives/edgar/data/70318/000007031826000012/thc-20251231x10kex21.htm
     "450774": TENET HEALTHCARE CORPORATION  # TOPS SURGICAL SPECIALTY HOSPITAL (TX): https://www.sec.gov/Archives/edgar/data/70318/000007031825000009/thc-20241231x10kex21.htm
     "670054": TENET HEALTHCARE CORPORATION  # FOUNDATION SURGICAL OF SAN ANTONIO (TX): https://www.sec.gov/Archives/edgar/data/70318/000007031825000009/thc-20241231x10kex21.htm
     "190241": "TERREBONNE PARISH HOSPITAL SERVICE DISTRICT #1"  # PHYSICIANS MEDICAL CENTER (LA): CMS Hospital All Owners, January 2025
@@ -424,6 +470,7 @@ systems:
     "330394": United Health Services  # UHS HOSPITALS (NY): https://projects.propublica.org/nonprofits/full_text/202443189349305454/IRS990ScheduleR
     "331312": United Health Services  # DELAWARE VALLEY HOSPITAL (NY): https://projects.propublica.org/nonprofits/full_text/202443189349305454/IRS990ScheduleR
     "050152": University of California  # SAINT FRANCIS MEMORIAL HOSPITAL (CA): https://www.ucop.edu/uc-controller/financial-reports/systemwide-reports/medical-center-reports/23-24/medical-center-report-2024.pdf
+    "050457": University of California  # ST. MARYS MEDICAL CENTER (CA): https://www.ucop.edu/uc-controller/financial-reports/systemwide-reports/medical-center-reports/23-24/medical-center-report-2024.pdf
     "050454": University of California  # UCSF MEDICAL CENTER (CA): https://www.ucop.edu/uc-controller/financial-reports/systemwide-reports/medical-center-reports/23-24/medical-center-report-2024.pdf
     "450018": University of Texas System  # THE UNIVERSITY OF TEXAS MEDICAL BR. (TX): https://texas.public.law/statutes/tex._educ._code_section_74.001
     "450044": University of Texas System  # UT SOUTHWESTERN UNIVERSITY HOSP (TX): https://texas.public.law/statutes/tex._educ._code_section_74.101
@@ -447,13 +494,12 @@ systems:
     "510050": WVUHS  # WHEELING HOSPITAL (WV): https://hscrc.maryland.gov/Documents/Strong%20als%20Folder/Audited%20Financials%20-%20ar-rev/FY%202024/Garrett%20Regional%20WVUHS%20Financial%20Statements%20FY%202024.pdf
     "511319": WVUHS  # JEFFERSON MEMORIAL HOSPITAL (WV): https://hscrc.maryland.gov/Documents/Strong%20als%20Folder/Audited%20Financials%20-%20ar-rev/FY%202024/Garrett%20Regional%20WVUHS%20Financial%20Statements%20FY%202024.pdf
   # Hand-checked the other way: hospitals whose home office (or owner on record) is not a parent, because a public
-  # source shows only management, shared services or an affiliation, or that the tie ended before 2025.
+  # source shows only management, shared services or an affiliation, or that the tie has ended.
   # Neither their home office nor their owners are used. A hospital one system sold to another is listed here and,
   # with its new system, in confirmed_members. CCN (keep the quotes) -> reason, with the source after it.
   not_members:
-    "030037": Steward sold it to HonorHealth in October 2024  # TEMPE ST. LUKES HOSPITAL (AZ): https://www.beckershospitalreview.com/hospital-transactions-and-valuation/honorhealth-acquires-3-steward-arizona-hospitals-6-things-to-know/
-    "030121": Steward sold it to HonorHealth in October 2024  # MOUNTAIN VISTA MEDICAL CENTER (AZ): https://www.beckershospitalreview.com/hospital-transactions-and-valuation/honorhealth-acquires-3-steward-arizona-hospitals-6-things-to-know/
     "031320": Owned and run by the San Carlos Apache Tribe, not the Indian Health Service  # SAN CARLOS APACHE HEALTHCARE CORP (AZ): https://ihs.gov/newsroom/pressreleases/2015pressreleases/sancarlosapachehealthcenter
+    "050457": Dignity Health sold it to the University of California in August 2024  # ST. MARYS MEDICAL CENTER (CA): https://www.ucop.edu/uc-controller/financial-reports/systemwide-reports/medical-center-reports/23-24/medical-center-report-2024.pdf
     "140077": Its parent is Southern Illinois Healthcare Foundation, a health center group, not Southern Illinois Healthcare  # TOUCHETTE REGIONAL HOSPITAL (IL): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202613139349305826_public.xml
     "141324": Independent, Deaconess provides management services  # FERRELL HOSPITAL (IL): https://ferrellhosp.org/about-us
     "161317": A network affiliate of UnityPoint, not one of its own hospitals  # COMPASS MEMORIAL HEALTHCARE (IA): https://files.unitypoint.org/api/public/content/2808e24d3d6446cfaad04dc2353b1f52
@@ -467,6 +513,7 @@ systems:
     "171382": Amberwell Health is an affiliation and owns neither hospital  # ATCHISON HOSPITAL ASSOCIATION (KS): https://amberwellhealth.org/about-us/
     "181320": Independent, Deaconess provides management services  # LIVINGSTON HOSPITAL (KY): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202513189349305901_public.xml
     "190040": Owned by a public hospital district, Ochsner has a joint operating agreement  # SLIDELL MEMORIAL HOSPITAL (LA): https://www.slidellmemorial.org/blog/understanding-the-joint-operating-agreement-with-ochsner-health
+    "220080": Steward sold it to Lawrence General Hospital in October 2024  # HOLY FAMILY HOSPITAL (MA), filed as LG NEWCORP INC: https://www.prnewswire.com/news-releases/goulston--storrs-represents-lawrence-general-hospital-in-holy-family-hospital-acquisition-302270396.html
     "260195": A public hospital district of its own, which only manages Ellett Memorial  # CITIZENS MEMORIAL HOSPITAL DISTRICT (MO): https://citizensmemorial.com/_common/documents/2025-cmh-community-health-needs-assessment.pdf
     "261301": Citizens Memorial only manages it  # ELLETT MEMORIAL HOSPITAL (MO): https://citizensmemorial.com/_common/documents/2025-cmh-community-health-needs-assessment.pdf
     "271332": Billings Clinic is paid to manage it and names two board members  # GLENDIVE MEDICAL CENTER INC (MT): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202531359349304348_public.xml
@@ -474,39 +521,41 @@ systems:
     "281302": Owned by Pawnee County, CHI Health is a network partner  # PAWNEE COUNTY MEMORIAL HOSPITAL (NE): https://mscnews.net/local-news/836212/pawnee-county-hospital-board-appointments-confirmed
     "281304": Owned by Thayer County, CHI Health is a network partner  # THAYER COUNTY HEALTH SERVICES (NE): https://www.thayercountyhealth.com/our-history/
     "281305": Owned by the county, Regional West has a joint operating agreement  # KIMBALL COUNTY HOSPITAL (NE): https://kimballhealth.org/about-us/
-    "440185": Community Health Systems sold it to Vitruvian Health in August 2024  # SKYRIDGE MEDICAL CENTER (TN): https://vitruvianhealth.com/https-vitruvianhealth-com-vitruvian-health-formerly-hamilton-health-completes-acquisition-tennova-healthcare-cleveland/
-    "300034": GraniteOne Health ended before 2025 (HCA bought the hospital on February 1, 2025)  # CATHOLIC MEDICAL CENTER (NH): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202522279349303467_public.xml
-    "301309": GraniteOne Health ended before 2025  # MONADNOCK COMMUNITY HOSPITAL (NH): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202532259349303103_public.xml
-    "301312": GraniteOne Health ended before 2025  # HUGGINS HOSPITAL (NH): https://gt990datalake-rawdata.s3.amazonaws.com/EfileData/XmlFiles/202542209349300309_public.xml
     "370112": A public trust whose board the city of Sallisaw appoints, Tahlequah Hospital Authority only manages it  # SEQUOYAH COUNTY CITY OF SALLISAW HOSPITAL (OK): https://www.sai.ok.gov/olps/uploads/aa_2024_sequoyah_memorial_hospital_final_financials_o1t9.pdf
     "370781": Owned by Harper County, SSM Health only manages it  # HARPER COUNTY COMMUNITY HOSPITAL (OK): https://www.sai.ok.gov/olps/uploads/harper_co_com_hosp_2024_fs_final_g60u.pdf
     "371322": A county authority, SSM Health only manages it  # BEAVER COUNTY MEMORIAL HOSPITAL (OK): https://www.sai.ok.gov/olps/uploads/beaver_county_hospital_2024_final_financials_ps0m.pdf
     "371337": Owned by Leflore County, Tahlequah Hospital Authority only manages it  # EASTERN OKLAHOMA MEDICAL CENTER (OK): https://www.sai.ok.gov/olps/uploads/leflore_aa_24_fs_nafz.pdf
-    "501308": A public hospital district of its own, in a shared-services alliance  # COULEE MEDICAL CENTER (WA): https://doh.wa.gov/sites/default/files/2026-03/609-NonDOH-Coulee%20MedicalCenterSnapshot.pdf
     "501320": A public hospital district of its own, in a shared-services alliance  # QUINCY VALLEY MEDICAL CENTER (WA): https://doh.wa.gov/sites/default/files/2026-03/609-NonDOH-QuincyValleyMedicalCenterSnapshot.pdf
-  # Hand-checked: hospitals whose cost report names their owner but gives another system's chain number, which
-  # would show them under the wrong system. The number is ignored and the system named here is used. The report's own
-  # home office name and AHRQ's 2023 hospital linkage file agree on each one, except where the comment says otherwise.
+  # Hand-checked: hospitals whose cost report names their owner but gives another system's chain number (or, in three
+  # cases, names an old or minority owner, or none), which would show them under the wrong system. What the report says is ignored
+  # and the system named here is used. Except where the comment says otherwise, the report's own home office name agrees,
+  # and so does AHRQ's 2023 hospital linkage file or, for a later sale, CMS's Hospital All Owners file of January 2026.
   # CCN (keep the quotes) -> system.
   wrong_chain_numbers:
+    "010139": ORLANDO HEALTH HOME OFFICE  # BROOKWOOD BAPTIST MEDICAL CENTER (AL), gives Tenet's, which sold it in October 2024
+    "050152": University of California  # SAINT FRANCIS MEMORIAL HOSPITAL (CA), gives Dignity Health's, which sold it in August 2024
     "050506": ADVENTIST HEALTH  # ADVENTIST HEALTH SIERRA VISTA (CA), gives Tenet's: Tenet sold it in early 2024, after AHRQ's file
-    "151334": NORTON HEALTHCARE INC  # SCOTT MEMORIAL HOSPITAL (IN), gives LifePoint's
     "160032": TRINITY HEALTH  # MERCYONE NEWTON (IA), gives CommonSpirit's: its report says MercyOne, all Trinity's since September 2022
-    "161328": AVERA HEALTH  # REGIONAL HEALTH SERVICES OF HOWARD COUNTY (IA), gives MercyOne's
     "161377": TRINITY HEALTH  # MERCYONE CENTERVILLE (IA), gives CommonSpirit's: its report says MercyOne, all Trinity's since September 2022
-    "190164": ALLEGIANCE HEALTH MANAGEMENT  # BYRD REGIONAL HOSPITAL (LA), gives Community Health Systems'
-    "190167": ALLEGIANCE HEALTH MANAGEMENT  # MERCY REGIONAL MEDICAL CENTER (LA), gives LifePoint's
+    "170006": Mercy  # MERCY HOSPITAL PITTSBURG (KS), gives Via Christi's, which owned it until September 2024
+    "190167": Allegiance Health Management  # MERCY REGIONAL MEDICAL CENTER (LA), gives LifePoint's
     "190201": CHRISTUS HEALTH  # LAKE AREA MEDICAL CENTER (LA), gives Community Health Systems'
+    "220020": Brown University Health  # ST. ANNE'S HOSPITAL (MA), gives Steward's, which sold it in October 2024. Lifespan is Brown University Health's old name
+    "220036": BMC Health System  # ST. ELIZABETH'S MEDICAL CENTER (MA), gives Steward's, which gave it up in October 2024
+    "220073": Brown University Health  # MORTON HOSPITAL (MA), gives Steward's, which sold it in October 2024
     "250093": KINDRED HEALTHCARE OPERATING LLC  # BOLIVAR MEDICAL CENTER (MS), gives LifePoint's. AHRQ calls the owner ScionHealth
     "310115": ATLANTIC HEALTH SYSTEM  # HACKETTSTOWN MEDICAL CENTER (NJ), gives Adventist HealthCare's
+    "330011": THE GUTHRIE CLINIC  # OUR LADY OF LOURDES MEMORIAL HOSPITAL (NY), still names Ascension, which sold it in 2024: https://www.guthrie.org/about-us/guthrie-history
     "340075": UNC HEALTHCARE SYSTEM  # BLUE RIDGE HEALTHCARE HOSPITALS (NC), gives Atrium's
     "360175": KINDRED HEALTHCARE OPERATING LLC  # CLINTON MEMORIAL HOSPITAL (OH), gives LifePoint's. AHRQ calls the owner ScionHealth
     "390004": PENN STATE HEALTH  # HOLY SPIRIT HOSPITAL (PA), gives Geisinger's
+    "390115": Jefferson Health  # ARIA HEALTH (PA), names only "AHS", as an unrelated hospital in Iowa does. Its owner in CMS's file is Jefferson Health Corporation
     "420010": KINDRED HEALTHCARE OPERATING LLC  # CAROLINA PINES REGIONAL (SC), gives LifePoint's. AHRQ calls the owner ScionHealth
     "420089": NOVANT HEALTH INC  # EAST COOPER REGIONAL MEDICAL CENTER (SC), gives Tenet's: Tenet sold it in early 2024, after AHRQ's file
-    "440148": ST THOMAS HEALTH SERVICES  # ST THOMAS DEKALB HOSPITAL (TN), gives MultiCare's. AHRQ lists its parent, Ascension
+    "440148": Ascension  # ST THOMAS DEKALB HOSPITAL (TN), gives MultiCare's
     "450747": KINDRED HEALTHCARE OPERATING LLC  # PALESTINE REGIONAL (TX), gives LifePoint's. AHRQ calls the owner ScionHealth
     "451381": CHRISTUS HEALTH  # CHRISTUS MOTHER FRANCES WINNSBORO (TX), gives Texas Health Resources'
+    "520107": Froedtert ThedaCare Health  # HOLY FAMILY MEMORIAL (WI), still names the Franciscan Sisters of Christian Charity. Froedtert ThedaCare has owned 80 percent since March 2021, in CMS's file
   # Chain number -> system. Large systems file under regional home offices, each with
   # its own number; these merge them. Unambiguous, so preferred over name keywords.
   chain_aliases:
@@ -544,11 +593,62 @@ systems:
     14H130: City of Hope              # Cancer Treatment Centers of America
     HB0578: UAB Health System         # St. Vincent's (Alabama), bought in November 2024
     H58570: UnityPoint Health         # St. Luke's, Cedar Rapids
+    HB0754: UnityPoint Health         # St. Luke's, Sioux City. St. Luke's in Boise files the same name
+    # Systems whose hospitals file several numbers or names.
+    14H036: Advocate Health
+    HB2027: Advocate Health           # Atrium Health
+    HB2169: Brown University Health   # Lifespan until 2024
+    HB2628: BMC Health System
+    HB1184: CommonSpirit Health       # Dignity Health
+    HB1601: CommonSpirit Health       # Catholic Health Initiatives
+    "069010": CommonSpirit Health     # Catholic Health Initiatives
+    HB1596: CommonSpirit Health       # Mountain Region
+    HB2317: CommonSpirit Health
+    15H014: Franciscan Alliance
+    "158014": Franciscan Alliance
+    "902130": Henry Ford Health
+    HB1354: Henry Ford Health
+    HF1354: Henry Ford Health
+    46H001: Intermountain Health
+    H08001: Intermountain Health
+    HF8213: Lee Health
+    "229974": Mass General Brigham
+    HB2203: Mass General Brigham
+    HB0667: Sanford Health
+    HF8044: UF Health                 # Shands
+    HB2125: Universal Health Services
+    HB0405: University Hospitals (Cleveland)
+    H00164: UPMC
+    HB1842: Ardent Health             # AHS Management Company
+    HB0184: Allegiance Health Management
+    HB0089: Northern Light Health     # Eastern Maine Healthcare Systems
+    HB1264: Franciscan Sisters of Christian Charity
+    "901006": Franciscan Sisters of Christian Charity
+    H00189: Avera Health              # Avera Sacred Heart
+    15H046: Ascension                 # St. Vincent (Indiana)
+    H08035: Ascension                 # St. Vincent's (Florida)
+    HF8035: Ascension                 # St. Vincent's (Florida)
+    HF8193: Ascension                 # Sacred Heart (Florida)
+    H09582: Ascension                 # Texas
+    HB0808: Ascension                 # Wisconsin
+    HB1733: Ascension                 # Alexian Brothers (Illinois)
+    37H011: Ascension                 # St. John (Oklahoma)
+    H58430: Ascension                 # St. Thomas (Tennessee)
+    "178006": Ascension               # Via Christi (Kansas)
+    H08006: Ascension                 # Via Christi (Kansas)
+    # Different organizations that file the same name: Baptist Health, Trinity Health and St. Joseph Health.
+    HB0280: Baptist Health (Arkansas)
+    HB1916: Baptist Health (Montgomery)
+    HB2396: Trinity Health (Minot)
+    H09484: CommonSpirit Health       # St. Joseph, Bryan TX
+    HB0456: Providence
+    HB0533: Providence                # St. Joseph, California, and Covenant, west Texas
   # Keyword in the home office (or owner) name -> system, for hospitals that filed no chain number
   # (or a number not listed above). Whole words; the first match wins. Only keywords that
   # mean one system nationwide belong here: "MERCY" alone would also catch Bon Secours
   # Mercy Health and MercyOne, which are different systems.
   name_aliases:
+    HEALTHSPAN PARTNERS: BON SECOURS MERCY HEALTH  # its affiliate, which owns 51% of Ohio Valley Medical Center (OH): https://bsmhealth.org/wp-content/uploads/12.31.24-BSMH-15c2.12-EMMA-Disclosure.pdf
     BJC: BJC HealthCare
     SAINT LUKES HEALTH SYSTEM: BJC HealthCare
     SSM HEALTH: SSM Health
@@ -567,7 +667,8 @@ systems:
     TUFTS MEDICINE: Tufts Medicine
     ERLANGER HEALTH: Erlanger Health
     MONTEFIORE: Montefiore
-    ASCENSION VIA CHRISTI: VIA CHRISTI HEALTH
+    ASCENSION: Ascension
+    VIA CHRISTI: Ascension
     ROYAL BLUE HEALTH: UK HealthCare    # University of Kentucky
     UNIVERSITY OF KENTUCKY: UK HealthCare
     IOWA HEALTH SYSTEM: UnityPoint Health
@@ -576,11 +677,13 @@ systems:
     VANDALIA HEALTH: Vandalia Health
     HEALTHGROUP OF ALABAMA: Huntsville Hospital Health System
     HEALTH CARE AUTHORITY OF THE CITY OF HUNTSVILLE: Huntsville Hospital Health System
-    SWEDISH HEALTH SERVICES: PROVIDENCE HEALTH SERVICES
+    PROVIDENCE HEALTH: Providence
+    SWEDISH HEALTH SERVICES: Providence
     VICTOR VALLEY HOSPITAL ACQUISITION: KPC HEALTHCARE INC
     TEXAS HEALTH ARLINGTON MEMORIAL: TEXAS HEALTH RESOURCES
-    POCONO MEDICAL CENTER: LEHIGH VALLEY HEALTH NETWORK
-    AVERA MCKENNAN: AVERA MCKENNAN HOSPITAL
+    LEHIGH VALLEY: Jefferson Health     # joined on August 1, 2024
+    POCONO MEDICAL CENTER: Jefferson Health
+    AVERA: Avera Health
     ST LUKES HOSPITAL OF KANSAS CITY: BJC HealthCare
     # Mostly systems with a hospital in confirmed_members, so that all their hospitals show one name.
     SHANDS TEACHING HOSPITAL: UF Health
@@ -593,6 +696,39 @@ systems:
     # Mercy hospitals that file no chain number.
     SOUTHEAST HOSPITAL: Mercy
     MERCY HEALTH OKLAHOMA: Mercy
+    # Systems whose hospitals file several names, or whose owners on record have another.
+    ALLEGIANCE HEALTH MANAGEMENT: Allegiance Health Management
+    ARDENT HEALTH: Ardent Health
+    ARNOT OGDEN: Arnot Health
+    ATRIUM HEALTH: Advocate Health
+    BANNER HEALTH: Banner Health
+    CARTHAGE AREA HOSPITAL: North Star Health Alliance
+    COMMONSPIRIT: CommonSpirit Health
+    DIGNITY HEALTH: CommonSpirit Health
+    COMMUNITY HEALTH SYSTEMS: Community Health Systems
+    DEACONESS HEALTH KENTUCKY: DEACONESS HEALTH SYSTEM
+    DEKALB MEDICAL CENTER: Emory Healthcare
+    EASTERN MAINE: Northern Light Health
+    FRANCISCAN ALLIANCE: Franciscan Alliance
+    HAMILTON HEALTH CARE SYSTEM: Vitruvian Health
+    HEALTHCARE SYSTEMS OF AMERICA: Healthcare Systems of America
+    HH HEALTH SYSTEM: Huntsville Hospital Health System
+    MARSHALL HEALTH NETWORK: Marshall Health Network
+    MARSHFIELD CLINIC: Sanford Health   # joined on January 1, 2025
+    SANFORD: Sanford Health
+    MEMORIAL HERMANN: MEMORIAL HERMANN HEALTH SYSTEM
+    NORTON HEALTHCARE: Norton Healthcare
+    OCHSNER CLINIC FOUNDATION: OCHSNER HEALTH SYSTEM
+    OUR LADY OF LOURDES REGIONAL: FRANCISCAN MISSIONARIES OF OUR LADY
+    PRIME HEALTHCARE: Prime Healthcare
+    PRISMA HEALTH: Prisma Health
+    SSM HEALTHCARE: SSM Health
+    UC OFFICE OF THE PRESIDENT: University of California
+    UNIVERSITY HOSPITALS HEALTH SYSTEM: University Hospitals (Cleveland)
+    UNIVERSITY HOSPITALS HEALTH SYSTEMS: University Hospitals (Cleveland)
+    UPMC: UPMC
+    VALLEY MEDICAL FACILITIES: Heritage Valley Health System
+    WAKE FOREST UNIVERSITY BAPTIST: Advocate Health
   # Keywords that make a home office name meaningless, so it is treated as blank: some
   # hospitals typed their Medicare Administrative Contractor's name instead.
   ignore_names:
@@ -616,8 +752,8 @@ stress:
   # No public source used. (A 1999 JAMA study of one Chicago hospital, Roberts et al., put its short-run
   # variable costs at about 16% of total; that would make the volume scenario much harsher.)
   # ASSUMPTION: the savings are never more than the revenue lost, so a volume drop cannot raise
-  # cash flow. At the 0.40 share this matters only where costs are far above patient revenue (17
-  # hospitals). At much higher shares it applies to many more, and a volume drop then costs them nothing.
+  # cash flow. At the 0.40 share this matters only where costs are far above patient revenue (20
+  # open hospitals in the combined scenario). At much higher shares it applies to many more, and a volume drop then costs them nothing.
   variable_cost_share: 0.40
   # ASSUMPTION: headroom counts non-operating income (gifts, investments and similar; see
   # metrics.other_income_labels) only up to the hospital's own average over this many years, so one
@@ -627,7 +763,7 @@ stress:
   # (December 2005, p. 72) counts non-operating income but leaves out unrealized gains, asset sales
   # and extraordinary items. The cost report does not separate those, so an average stands in.
   # A hospital without every year is not capped, and is flagged. 0 turns the cap off. At most the
-  # number of years loaded (data.earlier_years + 1). Rerun phases 2-4 after a change.
+  # number of years every hospital has: the file years in data.cost_reports, less newest_report_years, plus 1. Rerun phases 2-4 after a change.
   non_operating_income_average_years: 3
   # Each scenario lists the shocks it applies; a shock left out is zero.
   #   medicaid_cut:   fractional fall in Medicaid net revenue

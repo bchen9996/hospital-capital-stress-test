@@ -13,6 +13,7 @@ from typing import Any
 import pandas as pd
 
 from hcap import dashboard, hcris, matcher, states, stress
+from hcap.history import shown
 
 # Columns of the `matches` table the page reads. Results are left out, because the page works them out.
 TEXT = ["ccn", "hospital_name", "state", "fy_end", "system_name", "system_source", "flags", "older_report",
@@ -90,9 +91,9 @@ def hospitals(matches: pd.DataFrame) -> dict[str, list]:
     return {**table(df, TEXT, TRUE_FALSE, NUMBERS), "x": [x for x, _ in places], "y": [y for _, y in places]}
 
 
-def history(years: pd.DataFrame) -> dict[str, list]:
-    """Every hospital's figures for each year of cost reports, latest first."""
-    df = years.sort_values(["ccn", "file_year"], ascending=[True, False])
+def history(years: pd.DataFrame, years_shown: int) -> dict[str, list]:
+    """Every hospital's figures for its most recent years of cost reports (see history.shown), latest first."""
+    df = shown(years, years_shown).sort_values(["ccn", "file_year"], ascending=[True, False])
     return table(df, HISTORY_TEXT, HISTORY_TRUE_FALSE, HISTORY_NUMBERS)
 
 

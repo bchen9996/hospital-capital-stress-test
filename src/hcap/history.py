@@ -1,15 +1,17 @@
 """Several years of cost reports, for HUD Section 242's three-year test (24 CFR 242.16(a)(2)),
 the average that caps non-operating income, and the share of debt repaid in a year.
 
-The latest year drives every other part of the tool, except for hospitals whose latest report cannot
-be used (fallback.py). For the rest, the earlier years feed only the HUD/bank rung, the cap on non-operating income (average_non_operating_income), the share that
-estimates missing loan principal (median_principal_share), the check for years whose revenue and
-expenses do not fit (spike_years) and the multi-year figures shown in the Phase 2 report and the dashboard.
+Each hospital's newest report drives every other part of the tool, except where it cannot be used
+(fallback.py). The years before it feed only the HUD/bank rung, the cap on non-operating income
+(average_non_operating_income), the share that estimates missing loan principal (median_principal_share),
+the check for years whose revenue and expenses do not fit (spike_years) and the multi-year figures shown
+in the Phase 2 report, the dashboard and the website.
 
-A "year" is a hospital's report in one CMS file, chosen and cleaned by the same rules as
-the latest year (prepare.py). A year is *usable* when both its operating margin and its
-debt service coverage can be calculated. A year whose revenue is far out of line with its expenses,
-next to the hospital's other years, is dropped first (spike_years, drop_spikes).
+A "year" is a hospital's report in one CMS file, and every file is cleaned by the same rules (prepare.py).
+Hospitals do not all have a report in the newest file yet, so years are counted back from each hospital's own
+newest report, and for HUD's test from the report it is judged on (count_back). A year is *usable* when both its operating margin and its debt service coverage
+can be calculated. A year whose revenue is far out of line with its expenses, next to the hospital's other
+years, is dropped first (spike_years, drop_spikes).
 """
 
 import numpy as np
@@ -98,6 +100,39 @@ def yearly_figures(df: pd.DataFrame, file_year: int) -> pd.DataFrame:
                      other_income_non_operating=df["other_income_non_operating"].where(itemised))[YEAR_COLUMNS]
 
 
+def count_back(years: pd.DataFrame, newest: pd.Series, judged_on: pd.Series) -> pd.DataFrame:
+    """Add `years_before_newest`: 0 for a hospital's newest report, 1 for the file year before it, and so on. Also
+    `years_before_judged`, the same from the report it is judged on, which is older where the newest cannot be used.
+
+    `newest` and `judged_on` are each hospital's file years, by ccn. Other hospitals are dropped.
+    """
+    known = years[years["ccn"].isin(newest.index)].reset_index(drop=True)
+    return known.assign(years_before_newest=known["ccn"].map(newest).astype(int) - known["file_year"],
+                        years_before_judged=known["ccn"].map(judged_on).astype(int) - known["file_year"])
+
+
+def with_reports_used(years: pd.DataFrame, earlier: pd.DataFrame, result: pd.DataFrame) -> pd.DataFrame:
+    """`years` with the report a hospital is judged on in place of the later one from the same file.
+
+    `earlier` holds the yearly figures of the earlier of two reports in one file. `result` has one row per hospital,
+    with the `report_year` and `fy_end` of the report it is judged on.
+    """
+    used = earlier.merge(result[["ccn", "report_year", "fy_end"]].rename(columns={"report_year": "file_year"}))[list(years)]
+    keys = ["ccn", "file_year"]
+    replaced = pd.MultiIndex.from_frame(years[keys]).isin(pd.MultiIndex.from_frame(used[keys]))
+    return pd.concat([years[~replaced], used], ignore_index=True) if len(used) else years
+
+
+def recent(years: pd.DataFrame, years_needed: int) -> pd.DataFrame:
+    """Each hospital's `years_needed` most recent file years, counted back from its newest report."""
+    return years[years["years_before_newest"].between(0, years_needed - 1)]
+
+
+def shown(years: pd.DataFrame, years_needed: int) -> pd.DataFrame:
+    """The years to list for each hospital: its newest report down to the last of the `years_needed` HUD's test reads."""
+    return years[(years["years_before_newest"] >= 0) & (years["years_before_judged"] < years_needed)]
+
+
 def usable(years: pd.DataFrame) -> pd.Series:
     """True where a year has both an operating margin and a debt service coverage figure."""
     return years["operating_margin"].notna() & years["debt_service_coverage"].notna()
@@ -132,20 +167,19 @@ def positive_streak(margins_latest_first: pd.Series) -> int:
     return count
 
 
-def window(years: pd.DataFrame, latest_year: int, years_needed: int) -> pd.DataFrame:
-    """The usable years among the `years_needed` most recent file years, latest first."""
-    recent = years["file_year"].between(latest_year - years_needed + 1, latest_year)
-    return years[recent & usable(years)].sort_values(["ccn", "file_year"], ascending=[True, False])
+def window(years: pd.DataFrame, years_needed: int) -> pd.DataFrame:
+    """The usable years among the `years_needed` that end with the report each hospital is judged on, latest first."""
+    in_window = years["years_before_judged"].between(0, years_needed - 1)
+    return years[usable(years) & in_window].sort_values(["ccn", "file_year"], ascending=[True, False])
 
 
-def average_non_operating_income(years: pd.DataFrame, latest_year: int, years_needed: int) -> pd.Series:
-    """Mean yearly non-operating income per hospital (index: ccn) over the most recent file years.
+def average_non_operating_income(years: pd.DataFrame, years_needed: int) -> pd.Series:
+    """Mean yearly non-operating income per hospital (index: ccn) over its most recent file years.
 
     Only hospitals with a figure in every one of the `years_needed` years are returned. Unlike
     window(), a year counts even when its margin or coverage cannot be calculated.
     """
-    recent = years[years["file_year"].between(latest_year - years_needed + 1, latest_year)]
-    grouped = recent.groupby("ccn")["other_income_non_operating"].agg(["count", "mean"])
+    grouped = recent(years, years_needed).groupby("ccn")["other_income_non_operating"].agg(["count", "mean"])
     return grouped.loc[grouped["count"] == years_needed, "mean"].rename("average_non_operating_income")
 
 
@@ -214,7 +248,7 @@ def margin_figures(complete: pd.DataFrame, suffix: str = "") -> pd.DataFrame:
     })
 
 
-def multi_year_summary(years: pd.DataFrame, latest_year: int, years_needed: int) -> pd.DataFrame:
+def multi_year_summary(years: pd.DataFrame, years_needed: int) -> pd.DataFrame:
     """Per hospital: usable years in the window, and HUD's figures where every year is usable.
 
     Columns: usable_years; aggregate_operating_margin (total operating income / total operating
@@ -223,7 +257,7 @@ def multi_year_summary(years: pd.DataFrame, latest_year: int, years_needed: int)
     repeated with the suffix `_with_government`, as they would be if government appropriations
     counted. All but usable_years are missing unless all `years_needed` years are usable.
     """
-    usable_years = window(years, latest_year, years_needed)
+    usable_years = window(years, years_needed)
     counts = usable_years.groupby("ccn").size().rename("usable_years")
     complete = usable_years[usable_years["ccn"].map(counts) == years_needed]
     margins = margin_figures(complete)
@@ -255,10 +289,11 @@ def year_table(years: pd.DataFrame) -> pd.DataFrame:
     ).reset_index()
 
 
-def margin_trend(years: pd.DataFrame, first_year: int, last_year: int) -> pd.DataFrame:
-    """How many hospitals' operating margin rose, fell or held between two years (both usable)."""
-    both = years[usable(years)].pivot(index="ccn", columns="file_year", values="operating_margin")
-    both = both[[first_year, last_year]].dropna()
-    change = both[last_year] - both[first_year]
+def margin_trend(years: pd.DataFrame, years_apart: int) -> pd.DataFrame:
+    """How many hospitals' operating margin rose, fell or held between their newest report and the one `years_apart`
+    file years before it (both usable)."""
+    both = years[usable(years)].pivot(index="ccn", columns="years_before_newest", values="operating_margin")
+    both = both.reindex(columns=[0, years_apart]).dropna()
+    change = both[0] - both[years_apart]
     labels = np.select([change > 0, change < 0], ["improved", "worsened"], "unchanged")
     return pd.Series(labels).value_counts().rename_axis("operating margin").reset_index(name="hospitals")

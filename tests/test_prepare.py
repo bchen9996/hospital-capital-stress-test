@@ -13,15 +13,15 @@ def s(*values: float | None) -> pd.Series:
     return pd.Series(values, dtype="float64")
 
 
-def test_select_reports_latest_and_minimum_length() -> None:
+def test_select_reports_takes_the_latest_one_that_is_long_enough() -> None:
     df = pd.DataFrame({
-        "ccn": ["1", "2", "3", "3", "4"],
-        "is_latest_for_ccn": [True, True, False, True, True],
-        "period_days": [365, 365, 274, 365, 43],
+        "ccn": ["1", "2", "3", "3", "4", "5", "5"],
+        "fy_end": pd.to_datetime(["2024-12-31", "2024-06-30", "2024-03-31", "2025-03-31", "2024-02-12", "2024-06-30", "2024-08-12"]),
+        "period_days": [365, 366, 274, 365, 43, 364, 43],
     })
     out = prepare.select_reports(df, 180)
-    # the first row of 3 is superseded, and 4 is only 43 days
-    assert out[["ccn", "period_days"]].values.tolist() == [["1", 365], ["2", 365], ["3", 365]]
+    # the first report of 3 is superseded. 4 has only a 43-day one, and 5 keeps its full year although a 43-day one follows.
+    assert out[["ccn", "period_days"]].values.tolist() == [["1", 365], ["2", 366], ["3", 365], ["5", 364]]
 
 
 def test_keep_facility_types_drops_excluded_hospitals_but_names_those_that_shared() -> None:
@@ -93,7 +93,7 @@ def test_every_year_is_cleaned_of_unusable_patient_revenue() -> None:
     clean_year = runpy.run_path(str(script))["clean_year"]
     reports = pd.DataFrame({
         **{c: [100.0, 100.0] for c in prepare.FLOW_FIELDS}, "ccn": ["000001", "000002"], "hospital_name": ["A", "B"],
-        "ccn_facility_type": ["STH", "STH"], "is_latest_for_ccn": [True, True], "period_days": [365, 365],
+        "ccn_facility_type": ["STH", "STH"], "fy_end": pd.Timestamp("2024-12-31"), "period_days": [365, 365],
         "is_full_year": [True, True]}).assign(net_patient_revenue=[-7.0, 7.0])
     out = clean_year(reports, {"facility_types": ["STH"], "min_period_days": 180},
                      {"blank_lines_are_zero_when_statement_filed": False, "days_in_year": 365,
@@ -252,6 +252,15 @@ def test_agreeing_pairs_allow_for_rounding_and_skip_small_blank_and_zero_amounts
     assert sorted(prepare.agreeing_pairs(s(5000, 5001, 5002), 1000, 2)) == [(0, 1), (0, 2), (1, 2)]
 
 
+def test_large_amounts_may_differ_by_a_share_instead_of_a_few_dollars() -> None:
+    # Advocate Christ's copy of its group's balance sheet is $1,000 off on each line.
+    group, copy = 37_900_000_000, 37_900_001_000
+    assert prepare.agreeing_pairs(s(group, copy), 1_000_000, 2) == []
+    assert prepare.agreeing_pairs(s(group, copy), 1_000_000, 2, 1e-6) == [(0, 1)]
+    assert prepare.agreeing_pairs(s(5_000_000, 5_000_006), 1_000_000, 2, 1e-6) == []  # a millionth of it is only $5
+    assert prepare.agreeing_pairs(s(1_500_000, 1_500_002), 1_000_000, 2, 1e-6) == [(0, 1)]  # $2 is still allowed below that
+
+
 def _sheets(**lines: list[float]) -> pd.DataFrame:
     """Balance sheets with the given lines; every other line is zero."""
     count = len(next(iter(lines.values())))
@@ -347,6 +356,17 @@ def test_shared_balance_sheet_with_no_debt_still_means_no_interest() -> None:
     df = _campuses(notes_payable=0.0, interest_ws_a=float("nan"), interest_a7_booked=float("nan"))
     out = prepare.compute_metrics(_drop_shared(df), ["operating"], 365, True, 0.05)
     assert (out["interest_source"] == "assumed zero").all() and (out["existing_debt_service"] == 0).all()
+    assert out["flags"].str.contains("none reported, no debt on balance sheet").all()
+    absent = prepare.compute_metrics(_drop_shared(df).assign(hcris_matched=False), ["operating"], 365, True, 0.05)
+    assert absent["flags"].str.contains("raw report not available, no debt on balance sheet").all()
+    assert not absent["flags"].str.contains("none reported, no debt").any()
+
+
+def test_the_earlier_of_two_long_reports_in_a_file_is_found() -> None:
+    df = pd.DataFrame({"ccn": ["1", "1", "1", "2"], "period_days": [182, 365, 60, 365],
+                       "fy_end": pd.to_datetime(["2024-06-30", "2025-06-30", "2023-12-31", "2024-12-31"])})
+    assert prepare.earlier_reports(df, 180)["fy_end"].tolist() == [pd.Timestamp("2024-06-30")]
+    assert prepare.select_reports(df, 180)["fy_end"].tolist() == [pd.Timestamp("2025-06-30"), pd.Timestamp("2024-12-31")]
 
 
 def test_shared_balance_sheet_has_one_flag_of_its_own() -> None:
@@ -360,14 +380,15 @@ def test_every_year_drops_shared_balance_sheets_only_when_told_to() -> None:
     script = Path(__file__).parents[1] / "scripts" / "phase2.py"
     clean_year = runpy.run_path(str(script))["clean_year"]
     reports = _campuses().assign(ccn=["1", "2", "3"], hospital_name=["A", "B", "C"], ccn_facility_type="STH",
-                                 is_latest_for_ccn=True, period_days=365, is_full_year=True)
+                                 fy_end=pd.Timestamp("2024-12-31"), period_days=365, is_full_year=True)
     for column in prepare.FLOW_FIELDS:
         reports[column] = reports.get(column, 0.0)
     for on, expected in ((True, [True, True, False]), (False, [False] * 3)):
         out = clean_year(reports, {"facility_types": ["STH"], "min_period_days": 180},
                          {"blank_lines_are_zero_when_statement_filed": True, "days_in_year": 365,
                           "shared_balance_sheet_is_missing": on, "shared_balance_sheet_min_figures": 2,
-                          "shared_balance_sheet_smallest_figure": 1000, "shared_balance_sheet_rounding": 2})
+                          "shared_balance_sheet_smallest_figure": 1000, "shared_balance_sheet_rounding": 2,
+                          "shared_balance_sheet_rounding_share": 0})
         assert out["notes_payable"].isna().tolist() == expected == out["shared_balance_sheet"].tolist()
 
 
@@ -375,15 +396,16 @@ def test_balance_sheet_shared_with_an_excluded_hospital_is_caught_without_making
     phase2 = runpy.run_path(str(Path(__file__).parents[1] / "scripts" / "phase2.py"))
     reports = _campuses().assign(
         ccn=["1", "2", "3"], hospital_name=["MAIN", "MIND", "C"], state="GA", home_office_name=None,
-        home_office_chain=None, ccn_facility_type=["STH", "PH", "STH"], is_latest_for_ccn=True, period_days=365,
-        is_full_year=True)
+        home_office_chain=None, ccn_facility_type=["STH", "PH", "STH"], fy_end=pd.Timestamp("2024-12-31"),
+        period_days=365, is_full_year=True)
     for column in prepare.FLOW_FIELDS:
         reports[column] = reports.get(column, 0.0)
     cleaned = phase2["clean_year"](
         reports, {"facility_types": ["STH"], "min_period_days": 180},
         {"blank_lines_are_zero_when_statement_filed": True, "days_in_year": 365,
          "shared_balance_sheet_is_missing": True, "shared_balance_sheet_min_figures": 2,
-         "shared_balance_sheet_smallest_figure": 1000, "shared_balance_sheet_rounding": 2})
+         "shared_balance_sheet_smallest_figure": 1000, "shared_balance_sheet_rounding": 2,
+         "shared_balance_sheet_rounding_share": 0})
     assert cleaned["ccn"].tolist() == ["1", "3"] and cleaned["notes_payable"].isna().tolist() == [True, False]
     out = phase2["with_systems"](cleaned, {"chain_aliases": {}, "name_aliases": {}, "ignore_names": [],
                                            "min_hospitals": 2, "use_ownership_records": False,
@@ -446,7 +468,7 @@ def test_phase2_still_runs_with_the_shared_balance_sheet_rule_off() -> None:
     reports = _campuses().assign(
         ccn=["1", "2", "3"], hospital_name=["A", "B", "C"], state="GA", home_office_name=[None, None, "SOLO"],
         home_office_chain=None,
-        ccn_facility_type="STH", is_latest_for_ccn=True, period_days=365, is_full_year=True)
+        ccn_facility_type="STH", fy_end=pd.Timestamp("2024-12-31"), period_days=365, is_full_year=True)
     for column in prepare.FLOW_FIELDS:
         reports[column] = reports.get(column, 0.0)
     cleaned = phase2["clean_year"](reports, {"facility_types": ["STH"], "min_period_days": 180},
@@ -531,8 +553,8 @@ def test_phase2_applies_one_principal_share_to_every_year() -> None:
                                    patient_revenue_unusable=False)
     share, note = phase2["principal_share"]({2022: report, 2023: report}, m)
     assert share == 0.04 and "config.yaml" in note
-    frames, _ = phase2["earlier_years"]({2022: report, 2023: report}, m, share)
-    assert [frames[year]["existing_debt_service"].iloc[0] for year in (2022, 2023)] == [240.0, 240.0]  # interest 200 + principal 40
+    rate, _ = phase2["interest_rate"](report, m)
+    assert phase2["year_metrics"](report, m, rate, share)["existing_debt_service"].iloc[0] == 240.0  # interest 200 + principal 40
     assert {"principal_due", "principal_source"} <= set(phase2["OUTPUT"])
 
 

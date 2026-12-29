@@ -271,7 +271,7 @@ def hud_summary(row: pd.Series, ladder_cfg: dict) -> str:
         return "HUD's tests cannot be applied: the operating margin is missing."
     if test.years_used == 1:
         return (f"HUD Section 242 looks at {ladder_cfg['hud_bank']['years']} years; this hospital has "
-                f"{test.years_available} usable, so the HUD/bank rung uses {test.latest_year} alone.")
+                f"{test.years_available} usable{matcher.up_to_report_used(test)}, so the HUD/bank rung uses {test.latest_year} alone.")
     coverage = matcher.average_coverage_text(
         test.coverage, ladder_cfg["hud_bank"]["min_debt_service_coverage"], test.coverage_from_totals)
     return (f"HUD Section 242 looks at {test.years_used} years: the aggregate operating margin is {test.margin:.1%} "

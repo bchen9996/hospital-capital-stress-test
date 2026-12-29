@@ -3,7 +3,7 @@
 import re
 
 from hcap import other_income, stress
-from hcap.config import load_config
+from hcap.config import load_config, newest_file_years, unused_entries
 
 CFG = load_config()
 
@@ -47,18 +47,26 @@ def test_sale_leaseback_rent_floor_is_inside_the_sourced_range() -> None:
     assert "Medical Properties Trust" in rent["rent_share_source"]
 
 
-def test_earlier_years_name_both_files_and_precede_the_latest() -> None:
-    data = CFG["data"]
-    assert data["earlier_years"], "HUD's three-year test needs earlier years"
-    for year, urls in data["earlier_years"].items():
-        assert int(year) < data["cost_report_year"], year
-        assert urls["cost_report_url"].startswith("https://") and urls["hcris_url"].startswith("https://"), year
-        assert str(year) in urls["cost_report_url"] and str(year) in urls["hcris_url"], year
+def test_every_file_year_names_its_raw_file_and_one_has_cms_summary() -> None:
+    files = CFG["data"]["cost_reports"]
+    assert sorted(files) == list(range(min(files), max(files) + 1))  # years are counted back one at a time
+    for year, urls in files.items():
+        assert set(urls) <= {"hcris_url", "cost_report_url"} and "hcris_url" in urls, year
+        assert all(url.startswith("https://") and str(year) in url for url in urls.values()), year
+    assert any("cost_report_url" in urls for urls in files.values())  # Phase 1 checks the raw files against it
+
+
+def test_newest_file_years_are_the_latest_ones_first() -> None:
+    files = {2022: {}, 2025: {}, 2023: {}, 2024: {}}
+    assert newest_file_years({"cost_reports": files, "newest_report_years": 2}) == [2025, 2024]
+    assert newest_file_years({"cost_reports": files, "newest_report_years": 1}) == [2025]
+    assert 1 <= CFG["data"]["newest_report_years"] <= len(CFG["data"]["cost_reports"])
 
 
 def test_hud_rung_has_its_years_and_turnaround_exceptions() -> None:
     hud = CFG["capital_ladder"]["hud_bank"]
-    assert hud["years"] == 3 and len(CFG["data"]["earlier_years"]) >= hud["years"] - 1
+    # A hospital whose newest report is in the oldest of the newest files needs its three years, too.
+    assert hud["years"] == 3 and min(newest_file_years(CFG["data"])) - (hud["years"] - 1) in CFG["data"]["cost_reports"]
     assert hud["turnaround_min_debt_service_coverage"] >= hud["min_debt_service_coverage"]
     assert hud["turnaround_positive_margin_years"] >= 1
 
@@ -95,9 +103,27 @@ def test_older_report_settings_are_switches_and_a_loaded_year() -> None:
     for switch in ["use_when_latest_unusable", "not_when_newest_margin_is_worse", "not_from_an_old_number",
                    "add_missing_hospitals"]:
         assert isinstance(older[switch], bool), switch
-    latest = CFG["data"]["cost_report_year"]
-    assert older["max_years_back"] >= 0
-    assert all(latest - back in CFG["data"]["earlier_years"] for back in range(1, older["max_years_back"] + 1))
+    oldest = min(newest_file_years(CFG["data"]))
+    assert older["max_years_back"] >= 0 and isinstance(older["overdue_after_days"], int) and older["overdue_after_days"] >= 0
+    assert all(oldest - back in CFG["data"]["cost_reports"] for back in range(1, older["max_years_back"] + 1))
+
+
+def test_hospitals_sold_since_have_quoted_ccns_and_read_as_the_start_of_a_sentence() -> None:
+    for ccn, sale in (CFG["older_report"]["sold_since"] or {}).items():
+        assert isinstance(ccn, str) and re.fullmatch(r"\d{6}", ccn), ccn
+        # The note continues ", so these are the previous owner's figures." and goes into a report table.
+        assert re.search(r" (in|on) .*20\d\d$", sale) and "|" not in sale, ccn
+
+
+def test_unused_entries_are_those_no_hospital_fits() -> None:
+    cfg = {"systems": {"confirmed_members": {"000001": "BIG", "000009": "GONE"}, "not_members": None, "wrong_chain_numbers": {}},
+           "ownership": {"checked": {"000009": {"for_profit": False}}},
+           "older_report": {"sold_since": {"000001": "A sold it to B in 2025", "000002": "B sold it to C in 2025"}},
+           "medicare_status": {"replaced_by": {"000008": "000001", "000007": "000002"}}}
+    unused = unused_entries(cfg, judged={"000001", "000002"}, older={"000002"}, filed={"000001", "000002", "000008"})
+    assert [(entry["setting"], entry["ccn"]) for entry in unused] == [
+        ("systems.confirmed_members", "000009"), ("ownership.checked", "000009"), ("older_report.sold_since", "000001"),
+        ("medicare_status.replaced_by", "000007")]
 
 
 def test_hud_fee_is_part_of_the_all_in_rate() -> None:
@@ -108,7 +134,7 @@ def test_hud_fee_is_part_of_the_all_in_rate() -> None:
 def test_non_operating_income_cap_uses_years_that_are_loaded() -> None:
     years = CFG["stress"]["non_operating_income_average_years"]
     assert isinstance(years, int) and not isinstance(years, bool)
-    assert 0 <= years <= len(CFG["data"]["earlier_years"]) + 1
+    assert 0 <= years and (years == 0 or min(newest_file_years(CFG["data"])) - (years - 1) in CFG["data"]["cost_reports"])
 
 
 def test_shared_balance_sheet_setting_is_a_switch() -> None:
@@ -121,6 +147,7 @@ def test_shared_balance_sheet_rule_needs_several_large_figures_to_agree_closely(
     assert m["shared_balance_sheet_smallest_figure"] > 0  # or every pair of zeros would agree
     # wide enough for rounding, and far too narrow to pair unrelated hospitals
     assert 0 <= m["shared_balance_sheet_rounding"] <= m["shared_balance_sheet_smallest_figure"] / 10_000
+    assert 0 <= m["shared_balance_sheet_rounding_share"] <= 0.00001
 
 
 def test_missing_principal_setting_is_measured_or_a_small_share() -> None:

@@ -172,6 +172,9 @@ def cdfi_nmtc(row: Row) -> Verdict:
     return Verdict("cdfi_nmtc", False, f"Census tract {tract} is not on the CDFI Fund's list of NMTC low-income communities.")
 
 
+LATEST_YEAR = "the latest year"  # how reasons name the year of a hospital's newest report
+
+
 @dataclass(frozen=True)
 class HudTest:
     """HUD Section 242's two tests for one hospital (24 CFR 242.16(a)(2)).
@@ -193,7 +196,7 @@ class HudTest:
     margin_turnaround: bool = False
     coverage_turnaround: bool = False
     coverage_from_totals: bool = False
-    latest_year: str = "the latest year"  # how to name the year behind latest_coverage
+    latest_year: str = LATEST_YEAR  # how to name the year behind latest_coverage
 
 
 def uses_older_report(row: Row) -> bool:
@@ -203,7 +206,7 @@ def uses_older_report(row: Row) -> bool:
 
 def year_words(row: Row) -> str:
     """How to name the year the hospital's own figures cover."""
-    return fallback.period_ending(row) if uses_older_report(row) else "the latest year"
+    return fallback.period_ending(row) if uses_older_report(row) else LATEST_YEAR
 
 
 def usable_years(row: Row) -> int:
@@ -244,13 +247,18 @@ def hud_test(row: Row, cfg: dict) -> HudTest | None:
                    margin_turn, coverage_turn, coverage_from_totals(row), year_words(row))
 
 
+def up_to_report_used(test: HudTest) -> str:
+    """Where a hospital is judged on an older report: a reminder that HUD's years end with that one, not the newest."""
+    return "" if test.latest_year == LATEST_YEAR else " up to the one used here"
+
+
 def hud_figures(test: HudTest, cfg: dict) -> str:
     """The figures HUD's tests read, as a sentence (with the one-year stand-in noted first)."""
     floor = cfg["min_debt_service_coverage"]
     if test.years_used == 1:
-        one_year = "the latest year" if test.latest_year == "the latest year" else "one year"
-        have = (f"Only {one_year} of cost reports is usable" if test.years_available <= 1
-                else f"Only {test.years_available} usable years of cost reports")
+        one_year = "the latest year" if test.latest_year == LATEST_YEAR else "one year"
+        have = (f"Only {one_year} of cost reports{up_to_report_used(test)} is usable" if test.years_available <= 1
+                else f"Only {test.years_available} usable years of cost reports{up_to_report_used(test)}")
         return (f"{have}, so HUD's {cfg['years']}-year tests are applied to {test.latest_year} alone "
                 f"(a one-year stand-in). Operating margin is {test.margin:.1%} and {coverage_text(test.coverage, floor)}")
     return (f"Over {test.years_used} years the aggregate operating margin is {test.margin:.1%} and "

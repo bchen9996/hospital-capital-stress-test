@@ -21,7 +21,8 @@ def main() -> None:
         matches = con.execute("SELECT * FROM matches").df()
         years = con.execute("SELECT * FROM metrics_history").df()
     folder = ROOT / "docs" / "data"
-    for name, content in {"hospitals.json": site.hospitals(matches), "history.json": site.history(years),
+    history = site.history(years, cfg["capital_ladder"]["hud_bank"]["years"])
+    for name, content in {"hospitals.json": site.hospitals(matches), "history.json": history,
                           "settings.json": site.settings(cfg)}.items():
         path = site.write(folder, name, content)
         print(f"Wrote {path.relative_to(ROOT)} ({path.stat().st_size / 1e6:.1f} MB)")

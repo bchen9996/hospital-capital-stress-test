@@ -184,10 +184,25 @@ def locate_one(row: pd.Series, session: requests.Session, osm_user_agent: str | 
     return {"ccn": row["ccn"], "geocode_source": "not found"}
 
 
+def house_number(address: object) -> str | None:
+    """The number an address starts with, or None."""
+    found = re.match(r"\d+", address) if isinstance(address, str) else None
+    return found.group() if found else None
+
+
+def has_moved(row: pd.Series, located_at: object) -> bool:
+    """True when none of a hospital's addresses has the house number of the one it was located at (`located_at`).
+
+    A different spelling of the same address (ST for STREET) is not a move, and an address without a number says nothing.
+    """
+    saved, current = house_number(located_at), {house_number(address) for address in candidate_addresses(row)} - {None}
+    return bool(saved and current) and saved not in current
+
+
 def geocode_hospitals(
     hospitals: pd.DataFrame, cache_path: Path, osm_user_agent: str | None = None, save_every: int = 25
 ) -> pd.DataFrame:
-    """Geocode every hospital once; results are cached in a CSV so reruns make no calls.
+    """Geocode every hospital once, and again if it moves; results are cached in a CSV so reruns make no calls.
 
     The Census geocoder is tried first. If it has no match and `osm_user_agent` is given,
     OpenStreetMap is tried. `geocode_source` records which service placed the hospital.
@@ -195,14 +210,15 @@ def geocode_hospitals(
     where it stopped.
     """
     cache = read_geo_cache(cache_path)
-    todo = hospitals[~hospitals["ccn"].isin(cache.loc[cache["geocode_source"].notna(), "ccn"])]
+    done = cache[cache["geocode_source"].notna()].set_index("ccn")["geocoded_address"]
+    todo = hospitals[[row["ccn"] not in done.index or has_moved(row, done[row["ccn"]]) for _, row in hospitals.iterrows()]]
     rows: list[dict] = []
     with requests.Session() as session:
-        for done, (_, row) in enumerate(todo.iterrows(), 1):
+        for count, (_, row) in enumerate(todo.iterrows(), 1):
             rows.append(locate_one(row, session, osm_user_agent))
-            if done % save_every == 0 or done == len(todo):
+            if count % save_every == 0 or count == len(todo):
                 cache, rows = save_geo_cache(cache, rows, cache_path), []
-                print(f"  geocoded {done} of {len(todo)}", flush=True)
+                print(f"  geocoded {count} of {len(todo)}", flush=True)
     return cache
 
 

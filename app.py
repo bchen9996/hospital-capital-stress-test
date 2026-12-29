@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from hcap import dashboard as dash  # noqa: E402
 from hcap import matcher, states  # noqa: E402
 from hcap.config import load_config  # noqa: E402
+from hcap.history import recent  # noqa: E402
 
 LOCATION = ["ccn", "latitude", "longitude", "geocoded", "geocode_source", "tract_geoid", "nmtc_eligible",
             "town_name", "town_population", "town_source"]
@@ -106,8 +107,8 @@ def draw_map(hospitals: pd.DataFrame, cfg: dict, state: str) -> str | None:
 
 
 def show_history(row: pd.Series, history: pd.DataFrame, cfg: dict) -> None:
-    """The hospital's operating margin and debt coverage in each year of cost reports."""
-    years = history[history["ccn"] == row["ccn"]]
+    """The hospital's operating margin and debt coverage in its most recent years of cost reports."""
+    years = recent(history[history["ccn"] == row["ccn"]], cfg["capital_ladder"]["hud_bank"]["years"])
     st.markdown("**Last three years of cost reports**")
     if years.empty:
         st.write("No cost reports from earlier years.")
