@@ -57,16 +57,23 @@ files in place, so a fresh setup may read later versions of some reports.
 CMS updates the raw cost reports every quarter. The files used here were posted in October 2026 and hold reports processed up to
 September 30, 2026. Their 2025 file is still filling up: it has 3,805 reports, against 6,114 for 2024.
 
-1. **Raw cost reports.** Delete the year's zip in `data/raw/hcris` (such as `HOSP10FY2025.ZIP`). Its link never changes, so
-   Phase 1 downloads the new version and unzips it again.
+GitHub checks CMS's date once a day (`.github/workflows/check-cms.yml`). When CMS posts new files, it opens an issue in this
+repository. GitHub pauses the check after 60 days without activity here. The repository's Actions page turns it back on.
+
+1. **Raw cost reports.** CMS reissues every year's file at once, so replace all four. Move the zips from `data/raw/hcris` to
+   `data/raw/previous` and keep them until the new results are published: CMS overwrites its files, so the old ones cannot be
+   downloaded again. The links never change, so Phase 1 downloads the new versions and unzips them again. Then set
+   `data.hcris_posted` in `config.yaml` to the date CMS posted them.
 2. **Files with a date in their link** (cost report summaries, ownership, Provider of Services). Change the link in `config.yaml`,
    and delete the old copy if the new file has the same name. Take both ownership files from the same month.
 3. **When CMS posts its 2025 summary,** add the link as `cost_report_url` under `2025`. Until then Phase 1 builds the
    same columns from the raw reports.
 4. **Rerun** phases 1 to 4, then `python scripts/build_site.py`, then `pytest`.
-5. **Review.** Hospitals get sold, so the hand-kept lists in `config.yaml` go out of date. Compare `system_name` in
-   `reports/phase2_metrics.csv` with the last committed version, and check each hospital that changed. In
-   `reports/phase2_summary.md`, look at "Systems to check" and "Hand-checked entries that fit no hospital".
+5. **Review.** Before committing, run `python scripts/compare_refresh.py`. It compares the results with the last commit and writes
+   `data/refresh_changes.md`: hospitals added or dropped, new matches, new owners and systems, and the largest moves in
+   operating margin. It also says when a change is large enough to explain before publishing (`refresh` in `config.yaml`).
+   Hospitals get sold, so the hand-kept lists in `config.yaml` go out of date: check each hospital whose system or owner
+   changed. In `reports/phase2_summary.md`, look at "Systems to check" and "Hand-checked entries that fit no hospital".
 6. **Check the disclaimer.** It says the data may be up to 3 years old, which describes the reports hospitals are judged on.
    `reports/phase2_summary.md` gives the oldest year-end. HUD's three-year test and the average that caps non-operating income
    also read the years before.
@@ -93,10 +100,13 @@ the latest two files, and every other year moves back by one.
 | `src/hcap/quality.py` | Data quality checks (report only; nothing is corrected) |
 | `src/hcap/other_income.py` | Sorts other income into operating, government and non-operating, and other expenses into operating and non-operating |
 | `src/hcap/history.py` | The earlier years: HUD's aggregate operating margin and average coverage, average non-operating income, the share of debt repaid in a year, and years whose revenue and expenses do not fit |
+| `src/hcap/refresh.py` | Compares the results before and after new CMS files |
 | `src/hcap/site.py` | What the website needs from the database and `config.yaml`: the data files, map positions and table of sources |
 | `docs/` | The public website. `docs/js/model.js` repeats the stress test and the capital ladder in the browser |
 | `scripts/phase1.py` | Runs Phase 1 end to end |
 | `scripts/build_site.py` | Writes `docs/data/` for the website |
+| `scripts/compare_refresh.py` | Lists what changed since the last commit, to review before publishing |
+| `.github/workflows/check-cms.yml` | Opens an issue when CMS posts new cost reports |
 | `tests/test_site.py` | Checks that the website and the Python tool give the same answers |
 | `reports/phase1_data_quality.md` | The data quality report |
 | `data/hospitals.duckdb` | Tables `cost_report_raw`, `hgi_raw`, `cost_reports` (every report of every file, joined; `file_year` says which), `hospital_owners` (organizations behind several hospitals), `enrolled_as` (for-profit or nonprofit, from the enrollment file), `medicare_status` (which Medicare numbers have ended), then `metrics`, `metrics_history` (each hospital's figures for every year), `stress`, `matches`, `match_details` |

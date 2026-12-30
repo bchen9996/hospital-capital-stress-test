@@ -1,0 +1,46 @@
+# Once a day, asks CMS for the date on its newest hospital cost report file. If that is later than the date in
+# config.yaml (data.hcris_posted), it opens one issue. It downloads no data and changes nothing in the repository.
+name: Check for new CMS files
+
+on:
+  schedule:
+    - cron: "17 15 * * *"  # 15:17 UTC, mid-morning in the United States
+  workflow_dispatch:
+    inputs:
+      pretend_posted:
+        description: "Test only: use this date (YYYY-MM-DD) in place of the one in config.yaml, and open no issue"
+        default: ""
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare CMS's date with ours
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+          PRETEND: ${{ inputs.pretend_posted }}
+        run: |
+          used="${PRETEND:-$(sed -nE 's/^  hcris_posted: ([0-9-]{10}).*/\1/p' config.yaml)}"
+          url="$(sed -nE 's/^      hcris_url: "([^"]+)".*/\1/p' config.yaml | sed -n 1p)"
+          modified="$(curl -sSfIL --retry 3 --max-time 60 "$url" | tr -d '\r' | sed -nE 's/^last-modified: (.*)/\1/Ip' | tail -1)"
+          if [[ -z "$used" || -z "$url" || -z "$modified" ]]; then
+            echo "::error::Could not read a date (ours: '$used', address: '$url', CMS's: '$modified')"; exit 1
+          fi
+          posted="$(date -u -d "$modified" +%F)"
+          echo "We use the files of $used. CMS's are from $posted."
+          if [[ ! "$posted" > "$used" ]]; then echo "Nothing new."; exit 0; fi
+          title="CMS posted new cost reports on $posted"
+          body="The site uses the files of $used. To update it, follow \"Refresh the data\" in the README. CMS's file: $url"
+          if [[ -n "$PRETEND" ]]; then printf 'Test only. The issue would be:\n%s\n%s\n' "$title" "$body"; exit 0; fi
+          open="$(gh issue list --state open --limit 200 --json title --jq '[.[] | select(.title | startswith("CMS posted new cost reports"))] | length')"
+          same="$(gh issue list --state all --limit 200 --json title --jq "[.[] | select(.title == \"$title\")] | length")"
+          if [[ "$open" != 0 || "$same" != 0 ]]; then echo "There is already an issue about this."; exit 0; fi
+          gh issue create --title "$title" --body "$body" --assignee "$OWNER"

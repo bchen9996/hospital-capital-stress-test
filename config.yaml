@@ -10,6 +10,9 @@ data:
   raw_dir: data/raw
   db_path: data/hospitals.duckdb
   report_dir: reports
+  # When CMS posted the raw files in use (it reissues every year's file at once). .github/workflows/check-cms.yml opens an
+  # issue once CMS's date is later. Change it with every refresh.
+  hcris_posted: 2026-10-05
   # CMS cost reports (Form CMS-2552-10), by CMS's file year. A file holds the reports whose fiscal year BEGINS in that
   # federal fiscal year: 2025 means October 2024 to September 2025.
   #   hcris_url        the raw reports (HCRIS), one row per cell. CMS updates this file in place every quarter.
@@ -1018,3 +1021,11 @@ quality:
   full_year_max_days: 371
   # Balance sheet is flagged if assets differ from liabilities + fund balances by more than this ($).
   balance_tolerance_dollars: 1000
+
+# What scripts/compare_refresh.py checks after new CMS files are loaded. Passing one of the first three limits means: find out
+# why before publishing. They are ASSUMPTIONS about what a normal quarter looks like, and change no result.
+refresh:
+  max_hospital_change: 0.02           # the number of hospitals, up or down
+  max_same_report_match_change: 0.10  # main matches that changed, among hospitals still judged on the same report
+  max_report_age_years: 3             # the oldest report's year-end; the disclaimer says "up to 3 years old"
+  margin_moves_shown: 50              # how many of the largest moves in operating margin to list
